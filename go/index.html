@@ -167,7 +167,7 @@
   .resume-bar .info strong { color: var(--green); display: block; }
 
   /* Lists (Lessons / Tsumego) */
-  .list-scroll { display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; padding-right: 2px; }
+  .list-scroll { display: flex; flex-direction: column; gap: 8px; max-height: min(520px, 56vh); overflow-y: auto; padding-right: 2px; }
   .list-item {
     display: flex; align-items: center; gap: 12px; text-align: left;
     padding: 10px 12px; border-radius: 11px;
@@ -175,6 +175,8 @@
     transition: border-color .15s, background .15s;
   }
   .list-item:hover { border-color: var(--gold); background: rgba(230,191,120,0.10); }
+  .track-label { margin: 8px 0 0; }
+  .track-label:first-child { margin-top: 0; }
   .list-num {
     width: 32px; height: 32px; border-radius: 9px; flex: none;
     display: grid; place-items: center; font-weight: 700; font-size: 13px;
@@ -209,7 +211,7 @@
     #hud { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 6px; }
     #hud-left, #hud-tools, #coach-banner, #actions-bar { grid-column: 1; }
     #hud-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; flex-wrap: wrap; grid-row: 1; }
-    #coach-banner { grid-row: 3; align-self: end; height: clamp(148px, 27vh, 250px); }
+    #coach-banner { grid-row: 3; align-self: end; height: clamp(148px, 29vh, 250px); }
     #actions-bar { grid-row: 4; }
     #inspect-pill { display: none; }
   }
@@ -581,7 +583,7 @@
 
       <!-- Tab: Learn -->
       <div id="tab-learn" hidden>
-        <div class="sec-label">Lições Interativas em 3D (<span id="learn-prog">0/7</span> concluídas)</div>
+        <div class="sec-label">Veja, faça com ajuda e faça sozinho (<span id="learn-prog"></span> lições concluídas)</div>
         <div class="list-scroll" id="lesson-list"></div>
       </div>
 
@@ -1592,28 +1594,148 @@ function moveRisk(N, cells, ko, idx, color) {
   return bad >= (off ? 1 : 2) ? null : { type: 'eye', stones: s.own.stones };
 }
 
-// Problemas de captura: depois do lance preto, as brancas ainda escapam?
+// Problemas e lições de captura: depois do lance de `idx`, os alvos ainda escapam?
 // { captured } resolveu · { escape } por onde fogem · { reply } melhor resistência
-function judgeHunt(N, st, idx, target) {
-  const color = opp(st.cells[target]);
-  const s = simPlay(N, st, idx, color);
+function judgeHunt(N, st, idx, targets) {
+  const list = [].concat(targets);
+  const foe = st.cells[list[0]];
+  const s = simPlay(N, st, idx, opp(foe));
   if (!s) return null;
-  if (s.cells[target] === EMPTY) return { captured: true };
+  if (list.some(t => s.cells[t] === EMPTY)) return { captured: true };
+  const caught = r => list.some(t => canCapture(N, r, t, { n: 3000 }));
   const { nbr, ncnt } = getMeta(N);
-  const g = getGroupInfo(N, s.cells, target);
-  const cand = new Set(directDefenses(N, s.cells, g));
-  for (const l of g.libs) for (let k = 0; k < ncnt[l]; k++) cand.add(nbr[l * 4 + k]);
+  const cand = new Set();
+  for (const t of list) {
+    const g = getGroupInfo(N, s.cells, t);
+    for (const m of directDefenses(N, s.cells, g)) cand.add(m);
+    for (const l of g.libs) for (let k = 0; k < ncnt[l]; k++) cand.add(nbr[l * 4 + k]);
+  }
   let best = null;
   for (const m of cand) {
-    const r = simPlay(N, s, m, g.color);
+    const r = simPlay(N, s, m, foe);
     if (!r) continue;
-    if (!canCapture(N, r, target, { n: 3000 })) return { escape: m };
-    const after = getGroupInfo(N, r.cells, target);
-    const score = r.captured.length * 20 + after.libs.length * 5 + after.stones.length;
+    if (!caught(r)) return { escape: m };
+    const score = r.captured.length * 20 + list.reduce((a, t) => {
+      const g = getGroupInfo(N, r.cells, t);
+      return a + g.libs.length * 5 + g.stones.length;
+    }, 0);
     if (!best || score > best.score) best = { idx: m, score };
   }
-  if (!canCapture(N, s, target, { n: 3000 })) return { escape: g.libs[0] };
-  return { reply: best ? best.idx : g.libs[0] };
+  if (!caught(s)) return { escape: getGroupInfo(N, s.cells, list[0]).libs[0] };
+  return { reply: best ? best.idx : getGroupInfo(N, s.cells, list[0]).libs[0] };
+}
+
+// Lições de defesa: com o lance `idx`, o grupo de `target` sobrevive?
+// { safe, reply, again } · reply: novo ataque; again: ele exige outra defesa · { lost }
+function judgeSave(N, st, idx, target) {
+  const color = st.cells[target];
+  const s = simPlay(N, st, idx, color);
+  if (!s) return null;
+  if (canCapture(N, s, target, { n: 3000 })) return { lost: true };
+  let best = null;
+  for (const l of getGroupInfo(N, s.cells, target).libs) {
+    const r = simPlay(N, s, l, opp(color));
+    if (!r || (r.own.libs.length < 2 && !r.captured.length)) continue;
+    const libs = getGroupInfo(N, r.cells, target).libs.length;
+    const score = libs * 10 - r.own.libs.length;
+    if (!best || score < best.score) {
+      best = { idx: l, score, again: canCapture(N, { cells: r.cells, ko: -1 }, target, { n: 3000 }) };
+    }
+  }
+  return { safe: true, reply: best ? best.idx : -1, again: !!best && best.again };
+}
+
+// Sequência com que o atacante, jogando agora, captura o grupo (para mostrar o erro).
+// Alterna atacante e defensor; -1 é passe.
+function attackLine(N, st, target) {
+  const color = st.cells[target], line = [];
+  for (let k = 0; k < 24; k++) {
+    const g = getGroupInfo(N, st.cells, target);
+    let next = null;
+    for (const l of g.libs) {
+      const s = simPlay(N, st, l, opp(color));
+      if (s && (s.cells[target] === EMPTY || !canEscape(N, s, target, { n: 3000 }))) {
+        next = s;
+        line.push(l);
+        break;
+      }
+    }
+    if (!next || next.cells[target] === EMPTY) return line;
+    let def = null;
+    for (const m of directDefenses(N, next.cells, getGroupInfo(N, next.cells, target))) {
+      const s = simPlay(N, next, m, color);
+      if (!s) continue;
+      const score = getGroupInfo(N, s.cells, target).libs.length;
+      if (!def || score > def.score) def = { s, m, score };
+    }
+    line.push(def ? def.m : -1);
+    st = def ? def.s : { cells: next.cells, ko: -1 };
+  }
+  return line;
+}
+
+// Vida e morte por busca completa num espaço fechado pequeno (até 5 pontos).
+// Devolve true se `att` captura o grupo de `target`, com `turn` para jogar.
+function killsIn(N, st, target, space, turn, att, depth = 16, passes = 0, memo = new Map()) {
+  if (st.cells[target] !== opp(att)) return true;
+  if (depth <= 0 || passes >= 2) return false;
+  const key = space.map(p => st.cells[p]).join('') + `|${st.ko}|${turn}|${passes}|${depth}`;
+  if (memo.has(key)) return memo.get(key);
+  const mine = turn === att;
+  let res = killsIn(N, { cells: st.cells, ko: -1 }, target, space, opp(turn), att, depth - 1, passes + 1, memo);
+  for (const p of space) {
+    if (res === mine) break;
+    const s = simPlay(N, st, p, turn);
+    if (s) res = killsIn(N, s, target, space, opp(turn), att, depth - 1, 0, memo);
+  }
+  memo.set(key, res);
+  return res;
+}
+
+// Lições de olhos: { ok } ou { reply } com o ponto vital que o adversário ocupa
+function judgeEyes(N, st, idx, target, space, color) {
+  const s = simPlay(N, st, idx, color);
+  if (!s) return null;
+  const live = st.cells[target] === color, foe = opp(color), att = live ? foe : color;
+  if (killsIn(N, s, target, space, foe, att) !== live) return { ok: true };
+  for (const p of space) {
+    const r = simPlay(N, s, p, foe);
+    if (r && killsIn(N, r, target, space, color, att) === live) return { reply: p };
+  }
+  return { reply: -1 };
+}
+
+// CPU da "primeira captura": ataca e defende por leitura direta, sem pensar em território.
+// skill 1 deixa passar ameaças; 3 aproveita todas.
+function raceMove(N, cells, ko, color, skill) {
+  const st = { cells, ko }, enemy = opp(color), see = p => Math.random() < p;
+  const { dangers, prey } = readDangers(N, cells, ko, color);
+  if (prey.length && see([0, 0.9, 1, 1][skill])) return prey[0].lib;
+  const mine = dangers.find(d => d.atari && d.saves.length) || dangers.find(d => d.saves.length);
+  if (mine && see(mine.atari ? [0, 0.7, 1, 1][skill] : [0, 0.25, 0.6, 1][skill])) return mine.saves[0].idx;
+  if (see([0, 0.15, 0.6, 1][skill])) {
+    const hunt = readDangers(N, cells, -1, enemy).dangers.find(d => !d.atari && simPlay(N, st, d.killer, color));
+    if (hunt) return hunt.killer;
+  }
+  let best = -1, bestScore = -1e9;
+  for (let i = 0; i < N * N; i++) {
+    if (cells[i] !== EMPTY) continue;
+    const x = i % N, y = (i / N) | 0;
+    let near = false;
+    for (let dy = -2; dy <= 2 && !near; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const xx = x + dx, yy = y + dy;
+      if (xx >= 0 && yy >= 0 && xx < N && yy < N && cells[yy * N + xx]) { near = true; break; }
+    }
+    if (!near || moveRisk(N, cells, ko, i, color)) continue;
+    const s = simPlay(N, st, i, color);
+    if (!s) continue;
+    let score = Math.min(s.own.libs.length, 6) * 1.2 + Math.random() * [0, 7, 3, 1.5][skill];
+    for (const e of touchingGroups(N, s.cells, [i], enemy)) score += Math.max(0, 5 - e.libs.length) * 1.6;
+    if (canCapture(N, s, i, { n: READ_BUDGET })) score -= [0, 4, 12, 30][skill];
+    if (x === 0 || y === 0 || x === N - 1 || y === N - 1) score -= 3;
+    if (score > bestScore) { bestScore = score; best = i; }
+  }
+  return best;
 }
 
 // Estimativa rápida de território e grupos mortos por playouts Monte Carlo
@@ -1876,11 +1998,11 @@ if (typeof self !== 'undefined' && typeof window === 'undefined') {
 
 // Carrega o núcleo na página principal para regras síncronas
 const coreSrc = document.getElementById('nucleo').textContent;
-const coreExports = new Function(coreSrc + '\nreturn { EMPTY, BLACK, WHITE, COLS_STR, opp, defaultKomi, getStarPoints, getHandicapPoints, idxToCoord, getMeta, hashBoard, getGroupInfo, getAllAtariStones, GoGame, scoreChinese, explainMove, findSaves, readDangers, moveRisk, judgeHunt, touchingGroups };')();
+const coreExports = new Function(coreSrc + '\nreturn { EMPTY, BLACK, WHITE, COLS_STR, opp, defaultKomi, getStarPoints, getHandicapPoints, idxToCoord, getMeta, hashBoard, getGroupInfo, getAllAtariStones, GoGame, scoreChinese, explainMove, findSaves, readDangers, moveRisk, judgeHunt, judgeSave, judgeEyes, attackLine, raceMove, touchingGroups };')();
 const {
   EMPTY, BLACK, WHITE, COLS_STR, opp, defaultKomi, getStarPoints, getHandicapPoints,
   idxToCoord, getMeta, hashBoard, getGroupInfo, getAllAtariStones, GoGame, scoreChinese, explainMove,
-  findSaves, readDangers, moveRisk, judgeHunt, touchingGroups
+  findSaves, readDangers, moveRisk, judgeHunt, judgeSave, judgeEyes, attackLine, raceMove, touchingGroups
 } = coreExports;
 
 // Cria Web Worker dedicado para a IA (zero travamento na cena 3D)
@@ -1902,79 +2024,261 @@ function askWorker(payload) {
 }
 
 // ========================================================================
-// DADOS DIDÁTICOS: 7 LIÇÕES INTERATIVAS + 10 PROBLEMAS (TSUMEGO)
-// Coordenadas (x, y) em 9×9: x=0..8 (esq->dir), y=0..8 (topo->baixo)
+// DADOS DIDÁTICOS: LIÇÕES EM 3 TRILHAS + 10 PROBLEMAS (TSUMEGO)
+// Nas lições, os pontos são escritos como no tabuleiro 9×9: 'E5' é o centro e
+// a coluna I não existe. As pretas são sempre o jogador.
+// ------------------------------------------------------------------------
+// Passo `ver`: quadros { t: texto, play: 'bE4 wE3', focus: grupo em destaque,
+//   set: { b, w } nova posição, terr: pinta o território, dots: pontos a marcar }
+// Passos `ajuda` e `sozinho`: o programa julga o lance pela `goal`:
+//   hunt: capturar um dos alvos (now: já neste lance) · save: salvar o grupo
+//   eyes + space: viver ou matar num espaço fechado · dead: marcar grupos mortos
+//   at: jogar num destes pontos (refute e bad: a resposta e o texto do erro) · pass
 // ========================================================================
+const ver = (b, w, frames) => ({ kind: 'ver', b, w, frames });
+const ajuda = (b, w, ask, goal, hint, ok) => ({ kind: 'ajuda', b, w, ask, goal, hint, ok });
+const sozinho = (b, w, ask, goal, hint, ok) => ({ kind: 'sozinho', b, w, ask, goal, hint, ok });
+
+const TRACKS = [
+  { id: 'perder', title: 'Trilha 1 · Como se perdem pedras' },
+  { id: 'proteger', title: 'Trilha 2 · Como se proteger' },
+  { id: 'ganhar', title: 'Trilha 3 · Como se ganha a partida' }
+];
+
 const LESSONS = [
+  // ------------------------------------------------ Trilha 1
   {
-    id: 'l1', title: '1. Liberdades e Captura',
-    sub: 'As pedras vivem nas interseções e respiram pelas linhas ligadas.',
-    N: 9,
-    black: [[4,3],[3,4],[5,4]],
-    white: [[4,4]],
-    prompt: 'A pedra branca no centro tem apenas 1 liberdade (o ponto logo abaixo dela). Clique nessa interseção para cercá-la e capturá-la!',
-    targets: [[4,5]],
-    success: 'Perfeito! Sem nenhuma liberdade restante, a pedra branca foi capturada e foi para a tampa da sua tigela.'
+    id: 'p1', track: 'perder', title: 'Cercado no centro, na borda e no canto',
+    sub: 'Liberdades, atari e captura.',
+    steps: [
+      ver('E5 J5 A1', '', [
+        { t: 'Os pontos vazios ligados por uma linha à pedra são as liberdades dela. No centro são 4.', focus: 'E5' },
+        { t: 'Na borda do tabuleiro sobram 3.', focus: 'J5' },
+        { t: 'No canto, só 2. Perto das bordas é mais fácil perder pedras.', focus: 'A1' },
+        { t: 'As brancas ocuparam A2. Sua pedra ficou com 1 liberdade: isso se chama atari, e ela cai no próximo lance.', play: 'wA2', focus: 'A1' },
+        { t: 'Você não defendeu, e as brancas fecharam em B1. Sem nenhuma liberdade, a pedra sai do tabuleiro.', play: 'wB1' },
+        { t: 'No centro são precisos 4 lances para fazer o mesmo. Mesmo com 3 brancas em volta, você ainda pode reagir.', play: 'wE6 wD5 wF5', focus: 'E5' }
+      ]),
+      ajuda('J6 H5', 'J5', 'Agora é você quem captura. A pedra branca na borda está em atari.', { hunt: 'J5', now: true },
+        'Ocupe o único ponto vermelho.', 'A branca perdeu a última liberdade. Na borda, 3 pedras bastaram.'),
+      sozinho('B9 D5 E6 H4', 'A9 E5 J4', 'Só uma destas três pedras brancas pode ser capturada neste lance. Encontre-a.', { hunt: 'A9 E5 J4', now: true },
+        'Conte as liberdades de cada branca. Procure a que tem só 1.', 'Isso: no canto, 2 pedras bastam para capturar.')
+    ]
   },
   {
-    id: 'l2', title: '2. Atari e Fuga',
-    sub: 'Quando um grupo fica com 1 liberdade, dizemos que está em Atari.',
-    N: 9,
-    black: [[4,4]],
-    white: [[3,4],[5,4],[4,3]],
-    prompt: 'Sua pedra preta está em Atari (apenas 1 liberdade embaixo)! Jogue na liberdade dela para estender o grupo e ganhar novas liberdades.',
-    targets: [[4,5]],
-    success: 'Muito bem! Agora suas duas pedras pretas conectadas compartilham 3 liberdades e escaparam da captura.'
+    id: 'p2', track: 'perder', title: 'O grupo respira junto',
+    sub: 'Pedras encostadas somam as liberdades e caem juntas.',
+    steps: [
+      ver('D5 E5', '', [
+        { t: 'Pedras da mesma cor ligadas por uma linha formam um grupo. As duas somam 6 liberdades.', focus: 'D5' },
+        { t: 'F6 está na diagonal de E5. Diagonal não liga: F6 é outro grupo, com liberdades próprias.', play: 'bF6', focus: 'F6' },
+        { t: 'As brancas cercam o par. Restam 3 liberdades.', play: 'wC5 wD6 wD4', focus: 'D5' },
+        { t: 'Agora só F5. O grupo inteiro está em atari, não só uma pedra.', play: 'wE6 wE4', focus: 'D5' },
+        { t: 'As brancas fecharam, e as duas pedras saíram juntas. F6 ficou, porque não fazia parte do grupo.', play: 'wF5' }
+      ]),
+      ajuda('D7 E7 C6 F6 D5', 'D6 E6', 'Capture as duas brancas de uma vez.', { hunt: 'D6', now: true },
+        'O grupo branco tem uma liberdade só, marcada em vermelho.', 'As duas dividiam a mesma liberdade e caíram juntas.'),
+      sozinho('D6 C5 D4 E6 F5 G4 F3 H7', 'D5 E5 E4 F4 H6', 'Um grupo branco de 4 pedras está em atari. Ache a última liberdade dele.', { hunt: 'D5', now: true },
+        'Percorra o contorno do grupo e procure o ponto vazio que sobrou.', 'Quatro pedras com um lance só. Grupo grande também cai quando fica sem ar.')
+    ]
   },
   {
-    id: 'l3', title: '3. Capturando um Grupo',
-    sub: 'Pedras da mesma cor ligadas na horizontal ou vertical formam um único grupo.',
-    N: 9,
-    black: [[3,2],[4,2],[2,3],[5,3],[3,4]],
-    white: [[3,3],[4,3]],
-    prompt: 'As duas pedras brancas no centro (D6 e E6) estão conectadas e compartilham uma única liberdade restante (logo abaixo de E6). Capture as duas de uma vez!',
-    targets: [[4,4]],
-    success: 'Isso aí! Ao tirar a última liberdade de um grupo conectado, todas as pedras dele são capturadas juntas.'
+    id: 'p3', track: 'perder', title: 'Duplo atari',
+    sub: 'Um lance ameaça dois grupos, e só dá para salvar um.',
+    steps: [
+      ver('E6 D5', 'D6 E7 C5', [
+        { t: 'Você tem duas pedras soltas, cada uma com 2 liberdades. O ponto E5 encosta nas duas.', focus: 'E6' },
+        { t: 'As brancas jogaram em E5: as duas pedras ficaram em atari ao mesmo tempo.', play: 'wE5', focus: 'D5' },
+        { t: 'Você salva E6...', play: 'bF6', focus: 'E6' },
+        { t: '...e perde D5. Para evitar, ocupe antes o ponto que encosta nas suas duas pedras: elas se conectam ali.', play: 'wD4' }
+      ]),
+      ajuda('D6 E7 C5', 'E6 D5', 'Ameace as duas brancas com um lance só e capture a que sobrar.', { hunt: 'E6 D5' },
+        'Procure o ponto vazio que encosta em E6 e em D5 ao mesmo tempo.', 'As brancas salvaram uma, e você levou a outra.'),
+      sozinho('F3 G5 H3', 'G3 F4', 'Faça um duplo atari e capture uma das brancas.', { hunt: 'G3 F4' },
+        'As duas brancas têm uma liberdade em comum.', 'Duplo atari funciona porque o adversário só tem um lance por vez.')
+    ]
   },
   {
-    id: 'l4', title: '4. Suicídio e Regra do Ko',
-    sub: 'Você não pode se suicidar, mas pode jogar sem liberdades se isso capturar o oponente!',
-    N: 9,
-    black: [[3,4],[4,3],[4,5]],
-    white: [[5,3],[5,5],[6,4],[4,4]],
-    prompt: 'A pedra branca no meio (E5) está cercada em 3 lados, e o único ponto restante (F5) parece cercado de brancas! Mas jogar lá captura a branca e cria uma situação de Ko. Tente jogar em F5!',
-    targets: [[5,4]],
-    success: 'Excelente! Como o lance capturou a pedra branca, não é suicídio. Na regra do Ko, as brancas agora não podem recapturar imediatamente no mesmo ponto — precisam jogar em outro lugar primeiro.'
+    id: 'p4', track: 'perder', title: 'A escada',
+    sub: 'Fugir em zigue-zague pode custar muito mais pedras.',
+    steps: [
+      ver('F4', 'F5 E4 E3', [
+        { t: 'Sua pedra em F4 tem 2 liberdades, e as brancas vão atacar.', focus: 'F4' },
+        { t: 'Atari em G4. A única saída é F3.', play: 'wG4', focus: 'F4' },
+        { t: 'Você foge e ganha 2 liberdades, mas as brancas dão atari de novo.', play: 'bF3 wF2', focus: 'F4' },
+        { t: 'Outra fuga, outro atari. O desenho lembra uma escada.', play: 'bG3 wH3', focus: 'F4' },
+        { t: 'O grupo cresce, mas nunca passa de 2 liberdades.', play: 'bG2 wH2', focus: 'F4' },
+        { t: 'A borda chegou, e não há mais para onde correr.', play: 'bG1 wF1', focus: 'F4' },
+        { t: 'Você perdeu 6 pedras em vez de 1. Se a escada vai até a borda sem achar uma pedra sua no caminho, não fuja.', play: 'bH1 wJ1' }
+      ]),
+      ajuda('G4 F3 F2', 'G3', 'Agora persiga a branca, sempre em atari, até a borda.', { hunt: 'G3' },
+        'Dê atari do lado que empurra a branca contra as suas pedras: comece em H3.', 'A branca correu até a borda e não achou saída.'),
+      sozinho('D5 E6 E7', 'D6', 'Capture a branca com uma escada. Escolha bem o lado do primeiro atari.', { hunt: 'D6' },
+        'Do lado errado, a branca sai para o espaço aberto e ganha 3 liberdades.', 'Cada atari precisava ser do lado certo, e você acertou todos.')
+    ]
   },
   {
-    id: 'l5', title: '5. Vida e Morte (Dois Olhos)',
-    sub: 'Um grupo com 2 olhos separados nunca pode ser capturado.',
-    N: 9,
-    black: [[0,1],[1,1],[2,1],[3,1],[3,0]],
-    white: [[0,2],[1,2],[2,2],[3,2],[4,2],[4,1],[4,0]],
-    prompt: 'Seu grupo preto no canto está totalmente cercado pelas brancas, mas tem um espaço de 3 casas no topo (A9, B9, C9). Jogue no meio desse espaço (B9) para dividi-lo em DOIS olhos!',
-    targets: [[1,0]],
-    success: 'Grupo vivo para sempre! As brancas nunca podem jogar em A9 nem em C9 (ambos seriam suicídio), logo o grupo preto é imortal.'
+    id: 'p5', track: 'perder', title: 'A rede',
+    sub: 'Capturar à distância, sem dar atari.',
+    steps: [
+      ver('E5 H2', 'D5 E6 F6 D4', [
+        { t: 'Sua pedra em E5 tem 2 liberdades. Você conta com H2 para escapar de uma escada.', focus: 'E5' },
+        { t: 'As brancas não dão atari. Jogam em F4, na diagonal, e vigiam os dois lados.', play: 'wF4', focus: 'E5' },
+        { t: 'Você tenta por F5, e elas bloqueiam em G5.', play: 'bF5 wG5', focus: 'E5' },
+        { t: 'Tenta por E4, e elas fecham em E3. As 3 pedras caem.', play: 'bE4 wE3' },
+        { t: 'Isto é a rede. Antes de fugir, veja se o adversário já fechou as saídas mais adiante.' }
+      ]),
+      ajuda('D5 E6 F6 D4', 'E5 H2', 'Jogue a mesma rede contra a branca E5.', { hunt: 'E5' },
+        'Atari direto não funciona, porque H2 ajuda a branca. Jogue na diagonal de E5, em F4.', 'Sem encostar, você fechou todas as saídas.'),
+      sozinho('F5 E6 D6 F4', 'E5 B2', 'Prenda a branca E5. Cuidado com a ajudante em B2.', { hunt: 'E5' },
+        'Qual ponto, na diagonal de E5, vigia as duas saídas ao mesmo tempo?', 'A rede vale em qualquer direção: uma pedra só cobre as duas saídas.')
+    ]
   },
   {
-    id: 'l6', title: '6. Corte e Conexão',
-    sub: 'Conectar seus grupos os torna fortes; deixar o adversário cortar divide suas forças.',
-    N: 9,
-    black: [[3,2],[3,3],[4,4],[5,4]],
-    white: [[4,3],[2,4]],
-    prompt: 'As brancas empurraram em E6 e ameaçam cortar em D5, dividindo suas pedras pretas em dois grupos separados. Jogue em D5 para conectar seus grupos!',
-    targets: [[3,4]],
-    success: 'Conexão sólida! Agora todas as suas pedras formam um único grupo forte com muitas liberdades.'
+    id: 'p6', track: 'perder', title: 'Grupo sem dois olhos',
+    sub: 'Um grupo cercado com um olho só está morto.',
+    steps: [
+      ver('A8 B8 B9', 'A7 B7 C8 C9', [
+        { t: 'Seu grupo está cercado e tem um único ponto por dentro, A9. Esse espaço é um olho.', focus: 'A8' },
+        { t: 'Esse olho é também a última liberdade. As brancas jogaram ali dentro e capturaram tudo.', play: 'wA9' },
+        { t: 'Aqui o grupo tem dois olhos separados, A9 e C9.', set: { b: 'A8 B8 C8 D8 B9 D9', w: 'A7 B7 C7 D7 E7 E8 E9' }, focus: 'A8' },
+        { t: 'As brancas não podem jogar em nenhum dos dois: a pedra entraria sem liberdade, o que é proibido. Com dois olhos, o grupo está vivo para sempre.', dots: 'A9 C9' }
+      ]),
+      ajuda('A7 B7 C7 D7 E7 E8 E9', 'A8 B8 C8 D8 D9', 'O grupo branco tem 3 pontos por dentro. Impeça que eles virem dois olhos.', { eyes: 'A8', space: 'A9 B9 C9' },
+        'Se as brancas jogarem no meio, em B9, dividem o espaço em dois. Chegue antes.', 'Com sua pedra no meio, as brancas só conseguem um olho. O grupo está morto, mesmo continuando no tabuleiro.'),
+      sozinho('D9 D8 C7 C6 B6 A6', 'C9 C8 B8 B7 A7', 'Mate o grupo branco do canto.', { eyes: 'B8', space: 'A9 B9 A8' },
+        'O espaço tem 3 pontos em curva. Qual deles encosta nos outros dois?', 'O ponto vital do adversário é o seu ponto vital.')
+    ]
+  },
+  // ------------------------------------------------ Trilha 2
+  {
+    id: 'd1', track: 'proteger', title: 'Estender para fugir',
+    sub: 'Ganhar liberdades antes que fechem o cerco.',
+    steps: [
+      ver('E5', 'D5 F5 E6', [
+        { t: 'Sua pedra está em atari. Sobrou só E4.', focus: 'E5' },
+        { t: 'Estenda em E4: as duas pedras formam um grupo, agora com 3 liberdades.', play: 'bE4', focus: 'E5' },
+        { t: 'As brancas continuam o ataque, mas ainda há 2 liberdades.', play: 'wE3', focus: 'E5' },
+        { t: 'Você estende de novo e sai para o espaço aberto. Três liberdades ou mais dão tempo de pensar.', play: 'bF4', focus: 'E5' }
+      ]),
+      ajuda('D4', 'D5 C4 D3', 'Salve sua pedra em atari.', { save: 'D4' },
+        'Jogue na única liberdade dela, o ponto vermelho.', 'Seu grupo saiu do cerco com liberdades de sobra.'),
+      sozinho('G6 C3 C4', 'G7 H6 G5 B4', 'Um dos seus grupos está em atari. Descubra qual e salve-o.', { save: 'G6' },
+        'Conte as liberdades de cada grupo preto.', 'Você achou o perigo e reagiu a tempo. Faça essa conta a cada lance do adversário.')
+    ]
   },
   {
-    id: 'l7', title: '7. Fechando Território',
-    sub: 'No Go, vence quem controla mais área (interseções cercadas + pedras + komi).',
-    N: 9,
-    black: [[3,0],[3,1],[3,2],[3,3],[3,4],[3,5],[3,6],[3,7]],
-    white: [[4,0],[4,1],[4,2],[4,3],[4,4],[4,5],[4,6],[4,7],[4,8]],
-    prompt: 'Sua parede preta cerca todo o lado esquerdo, mas falta o último ponto, na borda de baixo (D1). Por essa fresta as brancas entram no seu território. Feche a fronteira em D1!',
-    targets: [[3,8]],
-    success: 'Território garantido: 27 pontos, com espaço de sobra para fazer dois olhos se as brancas invadirem. Agora você já sabe o essencial para jogar partidas completas de 9×9 contra a CPU.'
+    id: 'd2', track: 'proteger', title: 'Conectar',
+    sub: 'Dois grupos fracos viram um grupo forte.',
+    steps: [
+      ver('D7 D6 E5 F5', 'E6 C5', [
+        { t: 'Suas pedras formam dois grupos. D5 é o ponto que liga os dois.', focus: 'D6' },
+        { t: 'Se as brancas jogam em D5, cortam você em dois. Cada parte terá de se defender sozinha.', play: 'wD5', focus: 'E5' },
+        { t: 'Voltando: se você joga em D5 antes, tudo vira um grupo só, com muitas liberdades.', set: { b: 'D7 D6 E5 F5 D5', w: 'E6 C5' }, focus: 'D5' }
+      ]),
+      ajuda('E5 E3 F3', 'D5 F5 E6', 'Sua pedra em E5 está em atari. Salve-a ligando-a às companheiras.', { save: 'E5' },
+        'E4 fica entre E5 e E3.', 'Com a conexão, as pedras somaram as liberdades.'),
+      sozinho('C6 C5 D4 E4', 'D6 C4 B5 E5', 'As brancas querem cortar suas pedras. Conecte os dois grupos.', { at: 'D5', refute: 'wD5', bad: 'As brancas jogaram em D5 e cortaram suas pedras em dois grupos fracos.' },
+        'Procure o ponto vazio que encosta nos dois grupos.', 'Conectado: as brancas não têm mais por onde cortar.')
+    ]
+  },
+  {
+    id: 'd3', track: 'proteger', title: 'Capturar quem ataca',
+    sub: 'Às vezes a melhor defesa é tirar o atacante do tabuleiro.',
+    steps: [
+      ver('E5 D6 C5', 'D5 E6 F5 E3', [
+        { t: 'Sua pedra em E5 está em atari.', focus: 'E5' },
+        { t: 'Mas olhe a branca D5, que ajuda no cerco: ela também está em atari!', focus: 'D5' },
+        { t: 'Você capturou em D4. O cerco se abriu, e E5 respira de novo.', play: 'bD4', focus: 'E5' }
+      ]),
+      ajuda('E2 E1 G1', 'E3 D2 D1 F1', 'Seu grupo em E2 está em atari na borda. Salve-o.', { save: 'E2' },
+        'Olhe a branca F1: ela também tem 1 liberdade só, F2.', 'Você capturou F1, e o cerco se abriu.'),
+      sozinho('C2 C1 E2 E1', 'E3 D2 D1 F2', 'Seu grupo em E2 está em atari, e fugir pela borda não adianta. Ache o lance que salva.', { save: 'E2' },
+        'Conte as liberdades de cada grupo branco em volta de E2.', 'Duas brancas capturadas, e seus dois grupos respiram.')
+    ]
+  },
+  {
+    id: 'd4', track: 'proteger', title: 'Fazer dois olhos',
+    sub: 'Cercado e sem fuga, ainda dá para viver.',
+    steps: [
+      ver('A8 B8 C8 D8 D9', 'A7 B7 C7 D7 E7 E8 E9', [
+        { t: 'Seu grupo está todo cercado. Não há fuga nem conexão, mas há 3 pontos por dentro.', focus: 'A8' },
+        { t: 'Se as brancas jogam no meio, em B9, você não consegue mais separar dois olhos. O grupo está morto.', play: 'wB9', focus: 'A8' },
+        { t: 'Se você joga em B9 antes, A9 e C9 viram dois olhos. O grupo nunca mais será capturado.', set: { b: 'A8 B8 C8 D8 D9 B9', w: 'A7 B7 C7 D7 E7 E8 E9' }, dots: 'A9 C9' }
+      ]),
+      ajuda('J2 H2 G2 F2 F1', 'J3 H3 G3 F3 E3 E2 E1', 'Faça dois olhos para o seu grupo do canto.', { eyes: 'J2', space: 'J1 H1 G1' },
+        'Divida os 3 pontos ao meio.', 'J1 e G1 são dois olhos. O grupo vive para sempre.'),
+      sozinho('C1 C2 B2 B3 A3', 'D1 D2 C3 C4 B4 A4', 'Salve o grupo preto do canto.', { eyes: 'B2', space: 'A1 B1 A2' },
+        'O espaço é uma curva de 3 pontos. Jogue no meio da curva.', 'Vivo! Grupo com dois olhos não precisa de mais nenhum lance.')
+    ]
+  },
+  {
+    id: 'd5', track: 'proteger', title: 'Quando abandonar',
+    sub: 'Perder uma pedra de propósito é melhor que perder seis.',
+    steps: [
+      ver('A5 G5', 'A6 B5', [
+        { t: 'Sua pedra em A5 está em atari na primeira linha.', focus: 'A5' },
+        { t: 'Você foge, e as brancas acompanham.', play: 'bA4 wB4', focus: 'A5' },
+        { t: 'Na primeira linha, cada fuga só dá 1 liberdade nova.', play: 'bA3 wB3', focus: 'A5' },
+        { t: 'Assim até o canto: 5 pedras perdidas.', play: 'bA2 wB2 bA1 wB1' },
+        { t: 'Voltando: abandone A5 e jogue num lugar grande. Você perde 1 pedra e ganha um lance no resto do tabuleiro.', set: { b: 'A5 G5', w: 'A6 B5' }, play: 'bC3 wA4' }
+      ]),
+      ajuda('A7 F5 F4 G4', 'A8 B7 E5 F6 G5 E4 F3 G3', 'Dois grupos seus estão em perigo, e você só tem um lance. Salve o que vale mais.', { save: 'F5' },
+        'A7 está na primeira linha e vale 1 pedra. O outro grupo tem 3.', 'Você abandonou 1 pedra e salvou 3.'),
+      sozinho('J5 D4 E4', 'J6 H5 D5 E5 C4 D3 E3', 'De novo: um lance e dois grupos em atari. Qual dá para salvar?', { save: 'D4' },
+        'Imagine a fuga de cada um. Qual deles sai para o espaço aberto?', 'Certo. Antes de fugir, pergunte se o grupo tem para onde ir.')
+    ]
+  },
+  // ------------------------------------------------ Trilha 3
+  {
+    id: 'g1', track: 'ganhar', title: 'Cercar território',
+    sub: 'Cantos primeiro, depois lados, e por fim o centro.',
+    steps: [
+      ver('D9 D8 D7 C6 B6 A6', 'H5', [
+        { t: 'Vence quem controla mais pontos: os vazios que cercou mais as pedras no tabuleiro. No canto, 6 pedras cercam 9 pontos.', terr: true },
+        { t: 'No lado, os mesmos 9 pontos pedem 9 pedras.', set: { b: 'C9 C8 C7 D6 E6 F6 G9 G8 G7', w: 'E2' }, terr: true },
+        { t: 'No centro, 12. Por isso as partidas costumam começar perto dos cantos.', set: { b: 'D7 E7 F7 C6 C5 C4 G6 G5 G4 D3 E3 F3', w: 'J1' }, terr: true }
+      ]),
+      ajuda('D9 D8 D7 D6 D5 D4 D3 D2', 'E9 E8 E7 E6 E5 E4 E3 E2 E1', 'Sua parede cerca o lado esquerdo, mas falta um ponto. Feche a fronteira.', { at: 'D1', terr: true, refute: 'wD1', bad: 'As brancas entraram em D1. Com a parede aberta, o lado esquerdo não é mais só seu.' },
+        'A fresta fica na borda de baixo, em D1.', 'Território fechado: 27 pontos.'),
+      sozinho('A4 B4 C4 D4 E4 F4 G4 H4', 'A5 B5 C5 D5 E5 F5 G5 H5 J5', 'Feche o território de baixo.', { at: 'J4', terr: true, refute: 'wJ4', bad: 'As brancas entraram em J4. Com a parede aberta, a parte de baixo não é mais só sua.' },
+        'Siga a sua parede até as duas bordas. Onde ela não encosta?', 'Parede completa, de borda a borda.')
+    ]
+  },
+  {
+    id: 'g2', track: 'ganhar', title: 'Onde é proibido jogar',
+    sub: 'Suicídio e a regra do Ko.',
+    steps: [
+      ver('D5 E6 F5 E4', '', [
+        { t: 'As brancas não podem jogar em E5: a pedra entraria sem nenhuma liberdade. Isso é suicídio, e é proibido.', dots: 'E5' },
+        { t: 'Há uma exceção: vale entrar num ponto sem liberdades quando o lance captura. Aqui F5 parece fechado...', set: { b: 'D5 E6 E4', w: 'F6 F4 G5 E5' }, dots: 'F5' },
+        { t: '...mas captura E5, e a pedra preta ganha uma liberdade.', play: 'bF5', focus: 'F5' },
+        { t: 'As brancas poderiam recapturar em E5, e vocês repetiriam isso para sempre. A regra do Ko proíbe: elas precisam jogar antes em outro lugar.', dots: 'E5' },
+        { t: 'As brancas jogaram longe, e você fechou o Ko em E5.', play: 'wC8 bE5', focus: 'F5' }
+      ]),
+      ajuda('D5 E6 E4', 'F6 F4 G5 E5', 'Capture E5 entrando no ponto que parece proibido.', { hunt: 'E5', now: true },
+        'O ponto é F5. A captura abre uma liberdade para a sua pedra.', 'Não é suicídio, porque o lance capturou.'),
+      sozinho('A7 B7 C8 C9 J3 H3 G3 F3 E2 E1', 'A8 B8 B9 J2 H2 G2 F2 F1 H1', 'Dois grupos brancos cercados. Num deles você pode entrar e capturar tudo. No outro, é proibido jogar.', { hunt: 'A8 J2', now: true },
+        'Conte os olhos de cada grupo.', 'O grupo de um olho só caiu. O de dois olhos não pode ser invadido.')
+    ]
+  },
+  {
+    id: 'g3', track: 'ganhar', title: 'Passar e contar',
+    sub: 'Como a partida termina e quem venceu.',
+    steps: [
+      ver('E9 E8 E7 E6 E5 E4 E3 E2 E1', 'F9 F8 F7 F6 F5 F4 F3 F2 F1', [
+        { t: 'As fronteiras estão fechadas. Nenhum lance aumenta mais o território de ninguém.' },
+        { t: 'Nessa hora, passe a vez. Quando os dois passam em seguida, a partida acaba e começa a contagem.', terr: true },
+        { t: 'Pretas: 36 pontos cercados + 9 pedras = 45.', terr: true },
+        { t: 'Brancas: 27 cercados + 9 pedras = 36, mais 6,5 de komi (a compensação por jogar depois) = 42,5. As pretas vencem por 2,5.', terr: true }
+      ]),
+      ajuda('E9 E8 E7 E6 E5 E4 E3 E2 E1 A3 B3 C2 C1', 'F9 F8 F7 F6 F5 F4 F3 F2 F1 B2', 'Antes de contar, retiram-se as pedras mortas: as que não têm como escapar da captura. Clique na pedra branca morta.', { dead: 'B2' },
+        'B2 está presa no seu território, sem fuga e sem espaço para fazer dois olhos.', 'B2 sai do tabuleiro sem você gastar lances para capturá-la, e o ponto conta para você.'),
+      sozinho('E9 E8 E7 E6 E5 E4 E3 E2', 'F9 F8 F7 F6 F5 F4 F3 F2 F1', 'A partida está quase no fim. Ainda falta um lance que vale pontos. Qual?', { at: 'E1', terr: true, refute: 'wE1', bad: 'As brancas entraram em E1 e abriram o seu território.' },
+        'Siga a fronteira até a borda.', 'Fronteira fechada.'),
+      sozinho('E9 E8 E7 E6 E5 E4 E3 E2 E1', 'F9 F8 F7 F6 F5 F4 F3 F2 F1', 'E agora? Jogue, ou passe a vez se não houver mais nada a ganhar.', { pass: true },
+        'Todas as fronteiras estão fechadas.', 'Os dois passaram, e a partida acabou: pretas 45, brancas 42,5. Agora você já pode jogar uma partida completa.')
+    ]
   }
 ];
 
@@ -3870,7 +4174,7 @@ function syncBoardMeshes() {
     if (!c || dropHidden.has(i)) continue;
     const { x, z } = gridToWorld(N, i);
     const jit = stoneJitter[i];
-    const isDead = scoringMode && deadSet.has(i);
+    const isDead = (scoringMode || lessonTerr) && deadSet.has(i);
     const rScale = isDead ? stoneRadius * 0.84 : stoneRadius;
 
     dummy.position.set(x + jit.jx, BOARD_TOP_Y + 0.0005, z + jit.jz);
@@ -3907,7 +4211,7 @@ function syncBoardMeshes() {
 
   // Marcadores de pedras mortas (na fase de marcação)
   let dmCnt = 0;
-  if (scoringMode) {
+  if (scoringMode || lessonTerr) {
     for (const idx of deadSet) {
       if (!game.cells[idx]) continue;
       const { x, z } = gridToWorld(N, idx);
@@ -3961,7 +4265,7 @@ function syncMarks() {
       if (m.dot !== undefined) dot(m.dot, m.color);
       if (m.ring !== undefined) ring(m.ring, m.color);
     }
-  } else if (cfg.atari && (mode === 'lesson' || mode === 'tsumego')) {
+  } else if (cfg.atari && mode === 'tsumego') {
     for (const s of getAllAtariStones(N, game.cells)) {
       stones([s], game.cells[s] === BLACK ? MARK.danger : MARK.prey);
     }
@@ -3974,9 +4278,9 @@ function syncMarks() {
 
 function syncTerritoryOverlay() {
   let tb = 0, tw = 0;
-  if (game && (scoringMode || showTerritoryOverlay)) {
+  if (game && (scoringMode || lessonTerr || showTerritoryOverlay)) {
     const N = game.N;
-    if (scoringMode) {
+    if (scoringMode || lessonTerr) {
       const sc = scoreChinese(N, game.cells, game.komi, deadSet);
       for (let i = 0; i < game.S; i++) {
         const v = sc.terr[i];
@@ -4036,6 +4340,12 @@ function syncPrisonerLids() {
   fillLid(prisWhiteInst, game.captures[BLACK], blackBowl.lidWorld);
   // Brancas capturam pretas -> ficam na tampa das brancas
   fillLid(prisBlackInst, game.captures[WHITE], whiteBowl.lidWorld);
+}
+
+// Ao trocar de posição, some com as pedras que ainda estavam no ar
+function clearStoneAnims() {
+  for (const a of animStones) scene.remove(a.mesh);
+  animStones.length = 0;
 }
 
 function spawnDropAnim(idx, color) {
@@ -4264,6 +4574,8 @@ let activeLessonIdx = 0;
 let activeTsumegoIdx = 0;
 let tsumegoNode = null;
 let lessonSolved = false;
+let lessonTerr = false; // pinta o território na lição, como na contagem
+let race = null;        // desafio da primeira captura: { skill, over: '' | 'win' | 'loss' }
 
 function isTrainingMode() { return training; }
 function needsConfirm() {
@@ -4331,7 +4643,7 @@ let coachRiskIdx = -1;   // lance arriscado aguardando confirmação
 let inspectIdx = -1;     // grupo escolhido com toque/clique
 let replaying = false;
 
-const coachOn = () => training && cfg.atari && !scoringMode && (mode === 'cpu' || mode === 'pvp');
+const coachOn = () => training && (cfg.atari || race) && !scoringMode && (mode === 'cpu' || mode === 'pvp');
 const canInspect = () => !!game && training && !scoringMode && !replaying && mode !== 'menu';
 const coordOf = idx => idxToCoord(game.N, idx);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -4377,6 +4689,11 @@ function describeSave(s) {
 // Reconstrói a partida até o lance `count`
 function positionAt(count) {
   const g = new GoGame(game.N, game.komi, game.handicap);
+  if (game.setup) {
+    g.cells.set(game.setup);
+    g.hash = hashBoard(g.N, g.cells);
+    g.hashSet = new Set([g.hash]);
+  }
   for (let i = 0; i < count; i++) g.play(game.moves[i].idx);
   return g;
 }
@@ -4407,6 +4724,8 @@ function noteLoss() {
 }
 
 function resetCoach() {
+  race = null;
+  lessonTerr = false;
   coachMarks = coachLoss = null;
   coachRiskIdx = inspectIdx = hoverIdx = -1;
   replaying = false;
@@ -4426,7 +4745,7 @@ function refreshCoach() {
   let title = 'Treinador', style = '';
   coachMarks = [];
 
-  if (mode === 'cpu' && game.turn !== humanColor) {
+  if (mode === 'cpu' && game.turn !== humanColor && !(race && race.over)) {
     // A CPU está pensando: comenta o lance do jogador
     lines.push({ t: describeLastMove() || 'A CPU começa.' }, { t: 'A CPU está pensando...', c: 'mute' });
     setBanner(title, lines);
@@ -4434,7 +4753,8 @@ function refreshCoach() {
     return;
   }
 
-  const { dangers, prey } = readDangers(game.N, game.cells, game.koPoint, me);
+  if (race && race.over === 'win') { showRaceWin(); return; }
+  const { dangers, prey } = race && race.over ? { dangers: [], prey: [] } : readDangers(game.N, game.cells, game.koPoint, me);
   const foe = side(opp(me));
 
   if (coachLoss && coachLoss.count === game.moves.length) {
@@ -4454,9 +4774,17 @@ function refreshCoach() {
     } else {
       lines.push({ t: 'Essas pedras já estavam perdidas havia muitos lances.', c: 'mute' });
     }
+    if (race && race.over) {
+      title = 'A CPU capturou primeiro';
+      btns.push({ label: 'Jogar de novo', onClick: () => startRace(race.skill) }, lessonListButton());
+    }
   } else {
     const t = describeLastMove();
     if (t) lines.push({ t, c: 'mute' });
+    else if (race) {
+      title = `Desafio final · Nível ${race.skill}`;
+      lines.push({ t: 'Quem capturar primeiro vence, e basta uma pedra. Cerque uma branca sem deixar as suas em atari. Você começa.' });
+    }
   }
 
   const d = dangers.find(x => x.saves.length);
@@ -4490,7 +4818,7 @@ function refreshCoach() {
     for (const q of prey) coachMarks.push({ stones: q.stones, color: MARK.prey });
     coachMarks.push({ dot: p.lib, color: MARK.prey });
   }
-  if (!d && !lost.length && !prey.length && !coachLoss) {
+  if (!d && !lost.length && !prey.length && !coachLoss && !(race && !game.moves.length)) {
     const how = IS_TOUCH ? 'Toque numa pedra' : 'Passe o mouse numa pedra';
     if (game.moves.length < 2) {
       lines.push(
@@ -4549,6 +4877,7 @@ function clearInspect() {
 function rewindTo(count) {
   if (!game || aiThinking || replaying) return;
   while (game.moves.length > count) game.undo();
+  if (race) race.over = '';
   coachLoss = null;
   clearInspect();
   setHintMarker(-1);
@@ -4620,13 +4949,14 @@ function updateHud() {
   $('pbox-w').classList.toggle('turn', !scoringMode && game.turn === WHITE);
 
   const showTrainTools = (mode === 'cpu' || mode === 'pvp') && training && !scoringMode;
-  $('eval-wrap').hidden = !(mode === 'cpu' && training && !scoringMode);
-  $('bt-terr').hidden = !showTrainTools;
+  $('eval-wrap').hidden = !(mode === 'cpu' && training && !scoringMode && !race);
+  $('bt-terr').hidden = !showTrainTools || !!race;
   $('bt-terr').classList.toggle('active', showTerritoryOverlay);
   $('bt-hint').hidden = !(showTrainTools || mode === 'tsumego');
   $('bt-undo').hidden = !(showTrainTools || mode === 'tsumego') || !game.moves.length;
-  $('bt-pass').hidden = (mode === 'lesson' || mode === 'tsumego' || scoringMode);
-  $('bt-resign').hidden = (mode === 'lesson' || mode === 'tsumego' || scoringMode);
+  const goal = mode === 'lesson' ? lessonStep().goal : null;
+  $('bt-resign').hidden = (mode === 'lesson' || mode === 'tsumego' || scoringMode || !!race);
+  $('bt-pass').hidden = $('bt-resign').hidden && !(goal && goal.pass && !lessonSolved);
   // Com um lance por confirmar, a barra mostra só Confirmar e Cancelar (não muda de altura)
   const confirming = pendingTouchIdx >= 0 && needsConfirm();
   $('bt-confirm').hidden = $('bt-cancel').hidden = !confirming;
@@ -4684,7 +5014,7 @@ function updateInspectPill(idx) {
 // SALVAR / CONTINUAR PARTIDA (localStorage go-partida)
 // ========================================================================
 function saveActiveMatch() {
-  if (!game || (mode !== 'cpu' && mode !== 'pvp') || scoringMode) return;
+  if (!game || (mode !== 'cpu' && mode !== 'pvp') || scoringMode || race) return;
   LS.set('partida', {
     mode, N: game.N, komi: game.komi, handicap: game.handicap,
     humanColor, cpuLevel, training,
@@ -4725,6 +5055,7 @@ function startMatch({ m, N, level = 2, hColor = BLACK, train = true, handicap = 
   setHintMarker(-1);
   setBanner('', '');
 
+  clearStoneAnims();
   game = new GoGame(N, null, handicap);
   if (replayMoves) {
     for (const idx of replayMoves) game.play(idx);
@@ -4746,36 +5077,397 @@ function startMatch({ m, N, level = 2, hColor = BLACK, train = true, handicap = 
   }
 }
 
+// ------------------------------------------------------------------------
+// LIÇÕES EM PASSOS: ver acontecer, fazer com ajuda e fazer sozinho
+// ------------------------------------------------------------------------
+const lesson = { step: 0, frame: 0, errors: 0, hinted: false, run: 0 };
+const STEP_NAMES = { ver: 'Veja acontecer', ajuda: 'Faça com ajuda', sozinho: 'Faça sozinho' };
+const LESSON_GAP = 620; // ms entre lances encenados
+const lessonStep = () => LESSONS[activeLessonIdx].steps[lesson.step];
+const ptOf = s => (9 - Number(s.slice(1))) * 9 + COLS_STR.indexOf(s[0]);
+const ptsOf = s => s ? s.split(' ').map(ptOf) : [];
+const movesOf = s => s ? s.split(' ').map(m => ({ color: m[0] === 'b' ? BLACK : WHITE, idx: ptOf(m.slice(1)) })) : [];
+
+// Monta uma posição 9×9 a partir de pontos como 'E5 D4'
+function setPosition(black, white) {
+  clearStoneAnims();
+  game = new GoGame(9, 0, 0);
+  for (const p of ptsOf(black)) game.cells[p] = BLACK;
+  for (const p of ptsOf(white)) game.cells[p] = WHITE;
+  game.setup = new Uint8Array(game.cells);
+  game.hash = hashBoard(9, game.cells);
+  game.hashSet = new Set([game.hash]);
+}
+
+function openBoard() {
+  $('menu-overlay').hidden = true;
+  $('pause-overlay').hidden = true;
+  $('result-overlay').hidden = true;
+  rebuildBoardVisual(game.N);
+  resetCamera(false);
+  syncBoardMeshes();
+  updateHud();
+}
+
 function startLesson(index) {
   activeLessonIdx = index;
-  const L = LESSONS[index];
   mode = 'lesson';
   training = true;
   scoringMode = false;
   deadSet.clear();
   showTerritoryOverlay = false;
   aiThinking = false;
-  lessonSolved = false;
   pendingTouchIdx = -1;
   resetCoach();
   setHintMarker(-1);
+  lesson.step = 0;
+  setPosition(lessonStep().b, lessonStep().w);
+  openBoard();
+  openLessonStep(0);
+}
 
-  game = new GoGame(L.N, 0, 0);
-  for (const [x, y] of L.black) game.cells[y * L.N + x] = BLACK;
-  for (const [x, y] of L.white) game.cells[y * L.N + x] = WHITE;
-  game.hash = hashBoard(L.N, game.cells);
-  game.hashSet = new Set([game.hash]);
+function openLessonStep(k) {
+  lesson.step = k;
+  lesson.errors = 0;
+  lesson.hinted = false;
+  lesson.run++;
+  resetCoach();
+  setHintMarker(-1);
+  const step = lessonStep();
+  if (step.kind === 'ver') { lesson.frame = -1; showLessonFrame(0); return; }
+  resetLessonBoard(step.b, step.w);
+  showLessonTask();
+}
 
-  $('menu-overlay').hidden = true;
-  rebuildBoardVisual(L.N);
-  resetCamera(false);
+function resetLessonBoard(b, w) {
+  setPosition(b, w);
+  deadSet.clear();
+  lessonTerr = false;
+}
+
+const lessonTitle = () => `${activeLessonIdx + 1}. ${LESSONS[activeLessonIdx].title}`;
+function lessonStepLine(extra = '') {
+  const steps = LESSONS[activeLessonIdx].steps;
+  return { t: `Passo ${lesson.step + 1} de ${steps.length} · ${STEP_NAMES[lessonStep().kind]}${extra}`, c: 'mute' };
+}
+const lessonListButton = () => ({ label: 'Lições', onClick: () => openMenu('learn') });
+
+// Grupo em destaque com as liberdades, na cor do perigo
+function focusMarks(points) {
+  const marks = [];
+  for (const p of points) {
+    if (!game.cells[p]) continue;
+    const g = getGroupInfo(game.N, game.cells, p), color = libColor(g.libs.length);
+    marks.push({ stones: g.stones, color }, ...g.libs.map(l => ({ dot: l, color })));
+  }
+  return marks;
+}
+
+// Encena lances com pausa entre eles. Devolve as pedras capturadas, ou null se
+// a lição mudou no meio do caminho.
+async function playLessonMoves(moves) {
+  const run = ++lesson.run, gone = [];
+  replaying = true;
+  clearInspect();
+  updateGhost();
+  for (let i = 0; i < moves.length; i++) {
+    if (i) await new Promise(r => setTimeout(r, LESSON_GAP));
+    if (run !== lesson.run) return null;
+    const { idx, color } = moves[i];
+    game.turn = color;
+    const res = game.play(idx);
+    if (!res.ok) continue;
+    if (idx < 0) continue;
+    gone.push(...res.captured);
+    spawnDropAnim(idx, color);
+    if (res.captured.length) spawnCaptureAnims(res.captured, opp(color), 1.6);
+    stoneSoundAt(idx, res.captured.length, color);
+    syncBoardMeshes();
+    updateHud();
+  }
+  replaying = false;
+  return gone;
+}
+
+// Passo `ver`: um quadro por vez, no ritmo do jogador
+async function showLessonFrame(n) {
+  const { b, w, frames } = lessonStep(), f = frames[n];
+  // Refaz a posição quando o jogador volta ou avança no meio de uma animação
+  if (replaying || n !== lesson.frame + 1 || n === 0) {
+    lesson.run++;
+    replaying = false;
+    resetLessonBoard(b, w);
+    for (let k = 0; k < n; k++) {
+      if (frames[k].set) resetLessonBoard(frames[k].set.b, frames[k].set.w);
+      for (const m of movesOf(frames[k].play)) { game.turn = m.color; game.play(m.idx); }
+    }
+  }
+  lesson.frame = n;
+  lessonSolved = true; // no `ver` o tabuleiro não recebe lances
+  if (f.set) resetLessonBoard(f.set.b, f.set.w);
+  coachMarks = [];
+  lessonTerr = false;
+
+  const last = n === frames.length - 1;
+  const btns = [];
+  if (n > 0) btns.push({ label: '◀', onClick: () => showLessonFrame(n - 1) });
+  btns.push({
+    label: last ? 'Agora é com você ▶' : 'Próximo ▶', cls: 'green',
+    onClick: () => last ? openLessonStep(lesson.step + 1) : showLessonFrame(n + 1)
+  }, lessonListButton());
+  setBanner(lessonTitle(), [lessonStepLine(` (${n + 1}/${frames.length})`), { t: f.t }], btns);
   syncBoardMeshes();
   updateHud();
 
-  setBanner(L.title, L.prompt, [
-    { label: 'Mostrar ponto', onClick: () => { const [tx, ty] = L.targets[0]; setHintMarker(ty * L.N + tx); } },
-    { label: 'Voltar às lições', onClick: () => openMenu('learn') }
-  ]);
+  const gone = await playLessonMoves(movesOf(f.play));
+  if (!gone) return;
+  coachMarks = [
+    ...focusMarks(ptsOf(f.focus)),
+    ...ptsOf(f.dots).map(p => ({ dot: p, color: MARK.warn })),
+    ...gone.filter(p => !game.cells[p]).map(p => ({ ring: p, color: MARK.danger }))
+  ];
+  lessonTerr = !!f.terr;
+  syncBoardMeshes();
+}
+
+// Passos `ajuda` e `sozinho`: o enunciado, a partir da posição atual
+function showLessonTask(news) {
+  const step = lessonStep(), g = step.goal, help = step.kind === 'ajuda';
+  lessonSolved = false;
+  lessonTerr = false;
+  game.turn = BLACK;
+  coachMarks = [];
+  if (help) {
+    if (g.hunt || g.save) coachMarks = focusMarks(ptsOf(g.hunt || g.save));
+    if (g.eyes) coachMarks = ptsOf(g.space).filter(p => !game.cells[p]).map(p => ({ dot: p, color: MARK.warn }));
+  }
+  const lines = [lessonStepLine(), { t: news || step.ask, c: news ? 'warn' : '' }];
+  if (help || lesson.hinted) lines.push({ t: step.hint, c: 'good' });
+  const btns = [];
+  if (!help && !lesson.hinted) btns.push({ label: 'Dica', onClick: () => { lesson.hinted = true; showLessonTask(news); } });
+  else if (!g.pass) btns.push({ label: 'Mostrar ponto', onClick: showLessonPoint });
+  btns.push(lessonListButton());
+  setBanner(lessonTitle(), lines, btns);
+  syncBoardMeshes();
+  updateHud();
+}
+
+// Procura um lance certo com o mesmo juiz que avalia o jogador
+function showLessonPoint() {
+  const g = lessonStep().goal;
+  if (g.dead) { setHintMarker(ptOf(g.dead)); return; }
+  // Prefere o lance que resolve já; depois, o que encosta no grupo em questão
+  const near = new Set(ptsOf(g.hunt || g.save).filter(p => game.cells[p]).flatMap(p => getGroupInfo(game.N, game.cells, p).libs));
+  let best = -1, bestScore = 0;
+  for (let i = 0; i < game.S; i++) {
+    const v = game.cells[i] ? null : judgeLessonMove(i);
+    const score = v && v.ok ? 1 + (v.done ? 4 : 0) + (near.has(i) ? 2 : 0) : 0;
+    if (score > bestScore) { best = i; bestScore = score; }
+  }
+  setHintMarker(best);
+}
+
+// Avalia um lance: { ok, then: lances da resposta, done, text }
+function judgeLessonMove(idx) {
+  const g = lessonStep().goal, N = game.N, st = { cells: game.cells, ko: game.koPoint };
+  const white = i => ({ color: WHITE, idx: i });
+  if (!game.checkMove(idx, BLACK).ok) return null;
+
+  if (g.hunt) {
+    const alive = ptsOf(g.hunt).filter(p => game.cells[p] === WHITE);
+    const j = judgeHunt(N, st, idx, alive);
+    if (j.captured) return { ok: true, done: true, then: [] };
+    if (g.now) {
+      const weak = alive.map(p => getGroupInfo(N, game.cells, p)).find(x => x.libs.length === 1 && x.libs[0] !== idx);
+      const out = weak ? weak.libs[0] : -1;
+      const runs = out >= 0 && canRun(idx, out);
+      return {
+        ok: false, then: runs ? [white(out)] : [],
+        text: runs
+          ? `Com ${coordOf(idx)}, nada saiu do tabuleiro. As brancas ocuparam ${coordOf(out)}, a última liberdade, e escaparam.`
+          : `Com ${coordOf(idx)}, nada saiu do tabuleiro. Procure o grupo que tem 1 liberdade só.`
+      };
+    }
+    if (j.escape !== undefined) {
+      return { ok: false, then: [white(j.escape)], text: `Com ${coordOf(idx)}, as brancas escapam em ${coordOf(j.escape)}. O cerco não segura mais.` };
+    }
+    return { ok: true, then: [white(j.reply)], text: `As brancas responderam em ${coordOf(j.reply)}. Continue!` };
+  }
+
+  if (g.save) {
+    const target = ptOf(g.save), j = judgeSave(N, st, idx, target);
+    if (j.lost) {
+      const after = game.clone();
+      after.play(idx);
+      const line = attackLine(N, { cells: after.cells, ko: -1 }, target);
+      return {
+        ok: false, then: line.map((p, k) => ({ idx: p, color: k % 2 ? BLACK : WHITE })).filter(m => m.idx >= 0),
+        text: `${coordOf(idx)} não protege o grupo. As brancas atacaram em ${coordOf(line[0])} e o capturaram.`
+      };
+    }
+    const then = j.reply >= 0 ? [white(j.reply)] : [];
+    return j.again && game.moves.length < 6
+      ? { ok: true, then, text: `Boa! As brancas atacaram em ${coordOf(j.reply)}. Seu grupo precisa de mais uma defesa.` }
+      : { ok: true, done: true, then };
+  }
+
+  if (g.eyes) {
+    const target = ptOf(g.eyes), live = game.cells[target] === BLACK;
+    const j = judgeEyes(N, st, idx, target, ptsOf(g.space), BLACK);
+    if (j.ok) return { ok: true, done: true, then: [] };
+    const at = j.reply >= 0 ? coordOf(j.reply) : '';
+    return {
+      ok: false, then: j.reply >= 0 ? [white(j.reply)] : [],
+      text: live
+        ? `${at ? `As brancas ocuparam ${at}, o ponto vital. ` : ''}Só sobra um olho, e o grupo está morto.`
+        : `${at ? `As brancas ocuparam ${at} e separaram dois olhos. ` : ''}O grupo não pode mais ser capturado.`
+    };
+  }
+
+  if (ptsOf(g.at).includes(idx)) return { ok: true, done: true, then: [], terr: g.terr };
+  return { ok: false, then: movesOf(g.refute), text: g.bad, terr: g.terr };
+}
+
+// Depois do lance preto em `idx`, a fuga branca em `out` ganha liberdades?
+function canRun(idx, out) {
+  const g = game.clone();
+  g.play(idx);
+  const r = g.checkMove(out, WHITE);
+  if (!r.ok) return false;
+  g.play(out);
+  return getGroupInfo(g.N, g.cells, out).libs.length > 1;
+}
+
+async function lessonMove(idx) {
+  const step = lessonStep(), g = step.goal;
+  if (lessonSolved || replaying) return;
+  if (step.kind === 'ver' || g.dead) return;
+  const chk = game.checkMove(idx, BLACK);
+  if (!chk.ok) { playUiTone('err'); showToast(chk.reason, 4200); return; }
+  if (g.pass) {
+    playUiTone('err');
+    showToast(`${coordOf(idx)} não ganha nada: as fronteiras já estão fechadas. Passe a vez no botão Passar.`, 5200);
+    return;
+  }
+  const v = judgeLessonMove(idx), from = game.moves.length;
+  pendingTouchIdx = -1;
+  setHintMarker(-1);
+  showNote('');
+  coachMarks = [];
+  lessonSolved = true; // trava o tabuleiro enquanto a resposta é encenada
+  const gone = await playLessonMoves([{ idx, color: BLACK }, ...v.then]);
+  if (!gone) return;
+  if (v.ok && !v.done) { showLessonTask(v.text); return; }
+  lessonTerr = !!v.terr;
+  if (v.ok) { finishLessonStep(gone); return; }
+
+  // Erro: mostra a consequência e deixa repetir do mesmo ponto
+  lesson.errors++;
+  lesson.hinted = lesson.hinted || lesson.errors > 1;
+  playUiTone('err');
+  coachMarks = [
+    { ring: idx, color: MARK.warn },
+    ...focusMarks(ptsOf(g.hunt || g.save || g.eyes)),
+    ...gone.filter(p => !game.cells[p]).map(p => ({ ring: p, color: MARK.danger }))
+  ];
+  setBanner('Veja a consequência', [{ t: v.text, c: 'danger' }], [
+    {
+      label: '↩ Tentar de novo', cls: 'green', onClick: () => {
+        while (game.moves.length > from) game.undo();
+        showLessonTask(from ? 'Continue deste ponto.' : '');
+      }
+    },
+    lessonListButton()
+  ], 'danger');
+  syncBoardMeshes();
+  updateHud();
+}
+
+function finishLessonStep(gone = []) {
+  const L = LESSONS[activeLessonIdx], step = lessonStep(), g = step.goal;
+  const last = lesson.step === L.steps.length - 1;
+  lessonSolved = true;
+  playUiTone('ok');
+  coachMarks = [
+    ...(g.save ? focusMarks([ptOf(g.save)]) : []),
+    ...gone.filter(p => !game.cells[p]).map(p => ({ ring: p, color: MARK.prey }))
+  ];
+  if (g.eyes) coachMarks.push(...ptsOf(g.space).filter(p => !game.cells[p]).map(p => ({ dot: p, color: MARK.good })));
+  const btns = [];
+  if (!last) btns.push({ label: 'Continuar ▶', cls: 'green', onClick: () => openLessonStep(lesson.step + 1) });
+  else {
+    progress.lessons[L.id] = true;
+    saveProg();
+    btns.push(activeLessonIdx + 1 < LESSONS.length
+      ? { label: 'Próxima lição ▶', cls: 'green', onClick: () => startLesson(activeLessonIdx + 1) }
+      : { label: 'Desafio final ▶', cls: 'green', onClick: () => startRace(1) });
+  }
+  btns.push(lessonListButton());
+  setBanner(last ? 'Lição concluída!' : 'Muito bem!', [{ t: step.ok, c: 'good' }], btns, 'ok');
+  syncBoardMeshes();
+  updateHud();
+}
+
+// Lição de contagem: clique no grupo morto
+function lessonMarkDead(idx) {
+  if (lessonSolved || replaying) return;
+  const g = getGroupInfo(game.N, game.cells, idx);
+  if (!g.stones.includes(ptOf(lessonStep().goal.dead))) {
+    playUiTone('err');
+    showToast(g.color === BLACK ? 'Essa pedra é sua e está viva. Procure uma branca sem saída.' : 'Esse grupo branco está vivo: ele cerca o próprio território.', 4600);
+    return;
+  }
+  setHintMarker(-1);
+  showNote('');
+  for (const s of g.stones) deadSet.add(s);
+  lessonTerr = true;
+  finishLessonStep();
+}
+
+function lessonPass() {
+  if (lessonSolved || replaying || !lessonStep().goal || !lessonStep().goal.pass) return;
+  playUiTone('pass');
+  showNote('');
+  lessonTerr = true;
+  finishLessonStep();
+}
+
+// ------------------------------------------------------------------------
+// DESAFIO FINAL: quem capturar primeiro vence
+// ------------------------------------------------------------------------
+function startRace(skill) {
+  mode = 'cpu';
+  cpuLevel = skill;
+  humanColor = BLACK;
+  training = true;
+  scoringMode = false;
+  deadSet.clear();
+  showTerritoryOverlay = false;
+  lastOwnerMap = null;
+  aiThinking = false;
+  pendingTouchIdx = -1;
+  lessonSolved = false;
+  resetCoach();
+  setHintMarker(-1);
+  race = { skill, over: '' };
+  setPosition('D5 E4', 'D4 E5');
+  openBoard();
+  refreshCoach();
+}
+
+function showRaceWin() {
+  const k = race.skill;
+  if (k > (progress.race || 0)) { progress.race = k; saveProg(); }
+  const btns = [];
+  if (k < 3) btns.push({ label: `Nível ${k + 1} ▶`, cls: 'green', onClick: () => startRace(k + 1) });
+  btns.push({ label: 'Jogar de novo', onClick: () => startRace(k) }, lessonListButton());
+  const mv = game.moves[game.moves.length - 1];
+  coachMarks = mv.captured.map(p => ({ ring: p, color: MARK.prey }));
+  setBanner('Você capturou primeiro!', [
+    { t: describeLastMove(), c: 'good' },
+    { t: k < 3 ? 'No próximo nível, a CPU defende melhor e enxerga mais longe.' : 'Você venceu a CPU mais atenta. Agora jogue uma partida completa de 9×9 em Contra CPU.' }
+  ], btns, 'ok');
+  syncMarks();
 }
 
 function startTsumego(index) {
@@ -4793,6 +5485,7 @@ function startTsumego(index) {
   tsumegoNode = T.tree || null;
   setHintMarker(-1);
 
+  clearStoneAnims();
   game = new GoGame(T.N, 0, 0);
   for (const [x, y] of T.black) game.cells[y * T.N + x] = BLACK;
   for (const [x, y] of T.white) game.cells[y * T.N + x] = WHITE;
@@ -4815,7 +5508,7 @@ function startTsumego(index) {
 // EXECUÇÃO DE LANCES, IA E CONTAGEM FINAL
 // ========================================================================
 function executeMove(idx, isAi = false) {
-  if (!game || scoringMode || replaying) return false;
+  if (!game || scoringMode || replaying || (race && race.over)) return false;
   const movingColor = game.turn;
   if (!isAi && game.checkMove(idx, movingColor).ok && warnRisk(idx)) return false;
   const res = game.play(idx);
@@ -4828,6 +5521,7 @@ function executeMove(idx, isAi = false) {
   pendingTouchIdx = -1;
   setHintMarker(-1);
   clearInspect();
+  if (race && res.captured.length) race.over = movingColor === humanColor ? 'win' : 'loss';
   if (coachOn()) noteLoss();
 
   if (idx >= 0) {
@@ -4857,7 +5551,7 @@ function executeMove(idx, isAi = false) {
   }
 
   refreshCoach();
-  if (mode === 'cpu' && !isAi && game.turn !== humanColor) {
+  if (mode === 'cpu' && !isAi && game.turn !== humanColor && !(race && race.over)) {
     triggerCpuTurn();
   }
   return true;
@@ -4881,6 +5575,14 @@ async function triggerCpuTurn() {
     lastMove: game.moves.length ? game.moves[game.moves.length - 1].idx : -1,
     historyHashes: Array.from(game.hashSet)
   };
+
+  if (race) {
+    await new Promise(r => setTimeout(r, 750));
+    if (game !== asked) return;
+    aiThinking = false;
+    executeMove(raceMove(game.N, game.cells, game.koPoint, game.turn, race.skill), true);
+    return;
+  }
 
   // Pequeno respiro para o jogador ver sua própria pedra assentar
   await new Promise(r => setTimeout(r, 180));
@@ -4922,6 +5624,13 @@ async function requestHint() {
     showToast('Dica: ' + T.hint, 3800);
     return;
   }
+  if (race) {
+    if (race.over) return;
+    const idx = raceMove(game.N, game.cells, game.koPoint, game.turn, 3);
+    setHintMarker(idx);
+    if (idx >= 0) showToast(`Experimente ${coordOf(idx)}. ${explainMove(game, idx)}`, 6000);
+    return;
+  }
   showToast('Analisando melhor lance...', 1200);
   const asked = game, askedAt = game.moves.length;
   const snapshot = {
@@ -4948,39 +5657,10 @@ async function requestHint() {
 
 // Fluxo de lições e Tsumego
 function handleDidacticMove(idx) {
+  if (mode === 'lesson') { lessonMove(idx); return; }
   if (lessonSolved) return;
   const N = game.N;
   const x = idx % N, y = (idx / N) | 0;
-
-  if (mode === 'lesson') {
-    const L = LESSONS[activeLessonIdx];
-    const ok = L.targets.some(([tx, ty]) => tx === x && ty === y);
-    if (!ok) {
-      playUiTone('err');
-      showToast('Ainda não é essa interseção. Releia o objetivo ou peça para mostrar o ponto.');
-      return;
-    }
-    const res = game.play(idx);
-    if (!res.ok) { showToast(res.reason); return; }
-    spawnDropAnim(idx, BLACK);
-    if (res.captured.length) spawnCaptureAnims(res.captured, WHITE);
-    stoneSoundAt(idx, res.captured.length, BLACK);
-    setTimeout(() => playUiTone('ok'), 300);
-    lessonSolved = true;
-    setHintMarker(-1);
-    progress.lessons[L.id] = true;
-    saveProg();
-    syncBoardMeshes();
-    updateHud();
-
-    const btns = [];
-    if (activeLessonIdx + 1 < LESSONS.length) {
-      btns.push({ label: 'Próxima lição ▶', cls: 'green', onClick: () => startLesson(activeLessonIdx + 1) });
-    }
-    btns.push({ label: 'Lista de lições', onClick: () => openMenu('learn') });
-    setBanner('Lição concluída!', L.success, btns, 'ok');
-    return;
-  }
 
   if (mode === 'tsumego') {
     const key = `${x},${y}`;
@@ -5275,6 +5955,8 @@ canvas.addEventListener('pointerup', e => {
     if (idx >= 0) {
       if (scoringMode) {
         toggleDeadGroup(idx);
+      } else if (game.cells[idx] !== EMPTY && mode === 'lesson' && !lessonSolved && lessonStep().goal.dead) {
+        lessonMarkDead(idx);
       } else if (game.cells[idx] !== EMPTY && canInspect()) {
         inspectGroup(idx);
       } else if (e.pointerType === 'touch' && needsConfirm()) {
@@ -5341,16 +6023,35 @@ function renderDidacticLists() {
   const lDone = LESSONS.filter(l => progress.lessons[l.id]).length;
   $('learn-prog').textContent = `${lDone}/${LESSONS.length}`;
   $('lesson-list').innerHTML = '';
-  LESSONS.forEach((l, i) => {
-    const ok = !!progress.lessons[l.id];
+  const list = $('lesson-list');
+  const heading = text => {
+    const el = document.createElement('div');
+    el.className = 'sec-label track-label';
+    el.textContent = text;
+    list.appendChild(el);
+  };
+  const item = (num, title, sub, done, tag, onClick) => {
     const el = document.createElement('button');
-    el.className = 'list-item' + (ok ? ' done' : '');
-    el.innerHTML = `<div class="list-num">${ok ? '✓' : i + 1}</div>
-      <div class="list-body"><strong>${l.title}</strong><span>${l.sub}</span></div>
-      <span class="tag ${ok ? 'ok' : ''}">${ok ? 'Concluída' : 'Abrir'}</span>`;
-    el.addEventListener('click', () => startLesson(i));
-    $('lesson-list').appendChild(el);
-  });
+    el.className = 'list-item' + (done ? ' done' : '');
+    el.innerHTML = `<div class="list-num">${done ? '✓' : num}</div>
+      <div class="list-body"><strong>${title}</strong><span>${sub}</span></div>
+      <span class="tag ${done ? 'ok' : ''}">${tag}</span>`;
+    el.addEventListener('click', onClick);
+    list.appendChild(el);
+  };
+  const next = LESSONS.findIndex(l => !progress.lessons[l.id]);
+  for (const track of TRACKS) {
+    heading(track.title);
+    LESSONS.forEach((l, i) => {
+      if (l.track !== track.id) return;
+      const ok = !!progress.lessons[l.id];
+      item(i + 1, l.title, l.sub, ok, ok ? 'Concluída' : (i === next ? 'Começar' : 'Abrir'), () => startLesson(i));
+    });
+  }
+  heading('Desafio final');
+  const won = progress.race || 0;
+  item('★', 'Quem capturar primeiro vence', 'Partida curta contra a CPU, em 3 níveis.', won >= 3,
+    won >= 3 ? 'Vencido' : `Nível ${won + 1}`, () => startRace(Math.min(3, won + 1)));
 
   const tDone = TSUMEGO.filter(t => progress.tsumego[t.id]).length;
   $('tsumego-prog').textContent = `${tDone}/${TSUMEGO.length}`;
@@ -5375,6 +6076,7 @@ function selectTab(name) {
 document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => selectTab(t.dataset.tab)));
 
 function openMenu(tab = null) {
+  if (mode === 'lesson') { lesson.run++; replaying = false; }
   $('pause-overlay').hidden = true;
   $('result-overlay').hidden = true;
   $('menu-overlay').hidden = false;
@@ -5437,7 +6139,7 @@ $('bt-open-cfg').addEventListener('click', () => {
 $('bt-pause').addEventListener('click', () => {
   $('pause-title').textContent = 'Pausa & Opções';
   $('pause-game-btns').hidden = false;
-  $('bt-export-sgf').hidden = !(mode === 'cpu' || mode === 'pvp');
+  $('bt-export-sgf').hidden = !(mode === 'cpu' || mode === 'pvp') || !!race;
   $('pause-overlay').hidden = false;
 });
 $('bt-pause-close').addEventListener('click', () => $('pause-overlay').hidden = true);
@@ -5489,6 +6191,7 @@ $('bt-undo').addEventListener('click', () => {
   if (mode === 'tsumego') { startTsumego(activeTsumegoIdx); return; }
   game.undo();
   if (mode === 'cpu' && game.turn !== humanColor && game.moves.length) game.undo();
+  if (race) race.over = '';
   coachLoss = null;
   clearInspect();
   setHintMarker(-1);
@@ -5499,6 +6202,7 @@ $('bt-undo').addEventListener('click', () => {
   if (mode === 'cpu' && game.turn !== humanColor) triggerCpuTurn();
 });
 $('bt-pass').addEventListener('click', () => {
+  if (mode === 'lesson') { lessonPass(); return; }
   if (!game || aiThinking || scoringMode || replaying) return;
   if (mode === 'cpu' && game.turn !== humanColor) return;
   executeMove(-1, false);

@@ -6,7 +6,8 @@ Jogo de **Baduk (Go)** em 3D no estilo de salão tradicional, num único arquivo
 
 - **Contra CPU:** tabuleiros **9×9**, **13×13** e **19×19**, cinco níveis de força (de Iniciante a Mestre), escolha de cor, vantagem (*handicap* de 2 ou 4 pedras) e opção **Treino** (treinador, barra de avaliação, mapa de território em 3D, dica e desfazer) ou **Valendo**.
 - **2 Jogadores:** partida local no mesmo aparelho, nos três tamanhos de tabuleiro.
-- **Aprender (7 lições interativas em 3D):** liberdades e captura, atari e fuga, grupos conectados, suicídio e regra do Ko, vida e morte (dois olhos), corte e conexão, e fechamento de território.
+- **Aprender (14 lições em 3 trilhas):** *Como se perdem pedras* (liberdades, grupo, duplo atari, escada, rede, olhos), *Como se proteger* (estender, conectar, capturar o atacante, dois olhos, abandonar) e *Como se ganha* (território, suicídio e Ko, passar e contar). Cada lição tem três passos: ver acontecer, fazer com ajuda e fazer sozinho. As brancas respondem, e o erro mostra a consequência antes de deixar tentar de novo.
+- **Desafio final:** quem capturar primeiro vence, em 3 níveis, com o treinador ligado.
 - **Problemas (10 Tsumego):** desafios de captura e vida-e-morte em 3D (Atari direto, Duplo Atari, Boca de Tigre, Dois Olhos, Matar no Canto, Rede/Geta, Snapback, Olho Falso, Escada/Shicho e Ponto Vital). Nos de perseguição (Rede, Snapback e Escada), o programa lê a posição: aceita qualquer lance que capture e, no erro, mostra por onde as brancas fogem.
 
 ## Treinador
@@ -18,7 +19,11 @@ No Treino, um painel ao lado do tabuleiro (embaixo dele, no celular em pé) acom
 - **Lance arriscado:** pede confirmação antes de um lance que fica em *atari* sem compensação ou que preenche o próprio olho.
 - **Liberdades:** passar o mouse, clicar ou tocar numa pedra destaca o grupo e as liberdades. Verde: 3 ou mais; amarelo: 2; vermelho: 1. Azul marca o que você pode capturar.
 
-A leitura (`readDangers`, `findSaves`, `moveRisk` e `judgeHunt`, no bloco `nucleo`) cobre só perseguições em *atari*: grupo com 3 ou mais liberdades conta como fora de perigo imediato, mesmo que não tenha dois olhos.
+A leitura (`readDangers`, `findSaves` e `moveRisk`, no bloco `nucleo`) cobre só perseguições em *atari*: grupo com 3 ou mais liberdades conta como fora de perigo imediato, mesmo que não tenha dois olhos.
+
+## Escrever uma lição
+
+As lições ficam em `LESSONS`, com pontos escritos como no tabuleiro (`'E5 D4'`). O formato dos quadros e dos objetivos está no comentário acima da lista. Os lances não são roteirizados: o programa julga qualquer jogada com `judgeHunt` (capturar), `judgeSave` (salvar) e `judgeEyes` (viver ou matar num espaço fechado). Ao criar uma posição, confira quais lances esses juízes aceitam: o exercício só ensina se o lance certo for um só.
 
 ## Regras e Contagem
 
@@ -44,4 +49,4 @@ Armazenados no `localStorage` com o prefixo `go-`:
 
 - `go-cfg`: opções de partida, coordenadas, confirmação no toque, treinador (`atari`) e som.
 - `go-partida`: partida em andamento para continuar depois.
-- `go-progresso`: lições concluídas, problemas Tsumego resolvidos e estatísticas.
+- `go-progresso`: lições concluídas, nível vencido no desafio final, problemas Tsumego resolvidos e estatísticas.
