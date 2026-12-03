@@ -191,20 +191,39 @@
   .tag.ok { background: rgba(121,196,124,0.2); color: var(--green); }
 
   /* In-game HUD */
+  /* Os painéis ficam em volta do tabuleiro; updateLayout() encaixa a câmera no espaço que sobra */
   #hud {
     position: absolute; inset: 0; z-index: 15; pointer-events: none;
-    display: flex; flex-direction: column; justify-content: space-between;
+    display: grid; gap: 8px;
     padding: max(10px, var(--safe-top)) max(12px, var(--safe-right)) max(10px, var(--safe-bottom)) max(12px, var(--safe-left));
+    grid-template-columns: clamp(220px, 27vw, 310px) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
   }
-  #hud-top {
-    display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
-    pointer-events: none; flex-wrap: wrap;
+  #hud-top, #hud-bottom { display: contents; }
+  #hud-left { grid-column: 1; grid-row: 1; min-width: 0; }
+  #hud-tools { grid-column: 2; grid-row: 1 / 3; justify-self: end; align-self: start; justify-content: flex-end; }
+  #coach-banner { grid-column: 1; grid-row: 2; align-self: start; max-height: 100%; }
+  #inspect-pill { grid-column: 1; grid-row: 3; justify-self: start; align-self: end; }
+  #actions-bar { grid-column: 2; grid-row: 2 / 4; justify-self: end; align-self: end; justify-content: flex-end; }
+  @media (max-aspect-ratio: 1/1) {
+    #hud { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 6px; }
+    #hud-left, #hud-tools, #coach-banner, #actions-bar { grid-column: 1; }
+    #hud-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; flex-wrap: wrap; grid-row: 1; }
+    #coach-banner { grid-row: 3; align-self: end; height: clamp(148px, 27vh, 250px); }
+    #actions-bar { grid-row: 4; }
+    #inspect-pill { display: none; }
+  }
+  @media (max-height: 480px) and (min-aspect-ratio: 1/1) {
+    #hud { gap: 5px; padding-top: max(6px, var(--safe-top)); padding-bottom: max(6px, var(--safe-bottom)); }
+    #hud-tools, #actions-bar { max-width: 150px; }
+    #coach-banner { grid-row: 2 / 4; padding: 8px 10px; }
+    #inspect-pill { display: none; }
   }
   .hud-group { display: flex; align-items: center; gap: 6px; pointer-events: auto; flex-wrap: wrap; }
 
   .score-pill {
     display: flex; align-items: center; gap: 10px;
-    padding: 6px 12px; border-radius: 12px;
+    padding: 6px 12px; border-radius: 12px; width: fit-content; max-width: 100%;
     background: var(--panel); border: 1px solid var(--border);
     backdrop-filter: blur(8px); pointer-events: auto;
     box-shadow: 0 6px 18px rgba(0,0,0,0.35);
@@ -220,9 +239,12 @@
   }
   .stone-dot.b { background: radial-gradient(circle at 32% 30%, #4d5059, #141519 65%, #070709); border: 1px solid rgba(255,255,255,0.16); }
   .stone-dot.w { background: radial-gradient(circle at 32% 30%, #ffffff, #ebe4d3 70%, #cbc0aa); border: 1px solid rgba(0,0,0,0.2); }
+  .player-box, .p-meta { min-width: 0; }
+  #pbox-b { flex: none; }
   .p-meta { line-height: 1.15; }
-  .p-name { font-size: 12px; font-weight: 700; display: block; white-space: nowrap; }
-  .p-cap { font-size: 11px; color: var(--muted); display: block; white-space: nowrap; }
+  .p-name, .p-cap { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .p-name { font-size: 12px; font-weight: 700; }
+  .p-cap { font-size: 11px; color: var(--muted); }
   .vs-sep { width: 1px; height: 24px; background: var(--border); }
 
   /* Evaluation bar (Training mode) */
@@ -244,28 +266,37 @@
 
   /* Lesson / Tsumego / Scoring Banner */
   #coach-banner {
-    align-self: flex-start; max-width: min(300px, 100%);
+    min-width: 0; min-height: 0; overflow: hidden;
     padding: 10px 13px; border-radius: 13px;
     background: rgba(24, 18, 13, 0.93); border: 1px solid var(--border-strong);
-    box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.35);
     pointer-events: auto; display: flex; flex-direction: column; gap: 6px;
-    backdrop-filter: blur(10px);
   }
-  @media (max-width: 980px) {
-    #coach-banner { align-self: center; max-width: min(560px, 100%); }
+  #coach-banner > * { flex: none; }
+  #coach-banner > .cb-text {
+    flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    scrollbar-width: thin; scrollbar-color: rgba(230,191,120,0.35) transparent;
   }
+  #coach-banner.danger { border-color: rgba(255,75,62,0.9); }
   #coach-banner.ok { border-color: rgba(121,196,124,0.8); }
   #coach-banner.warn { border-color: rgba(240,168,74,0.85); }
-  .cb-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .cb-title { font-size: 14px; font-weight: 700; color: var(--gold); }
   .cb-text { font-size: 13px; color: var(--cream); line-height: 1.42; }
+  .cb-text p { margin: 0 0 5px; padding-left: 9px; border-left: 3px solid transparent; }
+  .cb-text p:last-child { margin-bottom: 0; }
+  .cb-text p.danger { border-color: #ff4b3e; }
+  .cb-text p.warn { border-color: #ffb02e; }
+  .cb-text p.good { border-color: #3fd46b; }
+  .cb-text p.prey { border-color: #39b8ff; }
+  .cb-text p.mute { color: var(--muted); }
+  .cb-note {
+    font-size: 13px; font-weight: 600; line-height: 1.36; padding: 5px 8px; border-radius: 8px;
+    background: rgba(230,191,120,0.14); border: 1px solid var(--border);
+  }
+  .cb-actions:empty { display: none; }
   .cb-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
 
   /* Bottom HUD */
-  #hud-bottom {
-    display: flex; align-items: flex-end; justify-content: space-between; gap: 10px;
-    pointer-events: none; flex-wrap: wrap;
-  }
   #inspect-pill {
     padding: 6px 11px; border-radius: 10px;
     background: var(--panel); border: 1px solid var(--border);
@@ -275,7 +306,7 @@
   #inspect-pill strong { color: var(--gold); }
   #actions-bar {
     display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
-    pointer-events: auto; margin-left: auto;
+    pointer-events: auto;
   }
 
   /* Toast */
@@ -376,9 +407,8 @@
 
   <!-- In-game HUD -->
   <div id="hud" hidden>
-    <div>
       <div id="hud-top">
-        <div>
+        <div id="hud-left">
           <div class="score-pill">
             <div class="player-box" id="pbox-b">
               <span class="stone-dot b"></span>
@@ -402,7 +432,7 @@
           </div>
         </div>
 
-        <div class="hud-group">
+        <div class="hud-group" id="hud-tools">
           <button class="bt sm" id="bt-view" title="Alternar câmera 3D / Vista de cima (V)">3D / Topo</button>
           <button class="bt sm" id="bt-terr" title="Mostrar estimativa de território (T)" hidden>Território</button>
           <button class="bt icon" id="bt-resetcam" title="Centralizar câmera (R)">⌖</button>
@@ -411,20 +441,18 @@
         </div>
       </div>
 
-      <div id="coach-banner" hidden style="margin-top:8px">
-        <div class="cb-head">
-          <span class="cb-title" id="cb-title"></span>
-          <button class="bt sm" id="cb-close" hidden>✕</button>
-        </div>
+      <div id="coach-banner" hidden aria-live="polite">
+        <span class="cb-title" id="cb-title"></span>
+        <div class="cb-note" id="cb-note" hidden></div>
         <div class="cb-text" id="cb-text"></div>
         <div class="cb-actions" id="cb-actions"></div>
       </div>
-    </div>
 
     <div id="hud-bottom">
       <div id="inspect-pill" hidden></div>
       <div id="actions-bar">
         <button class="bt green" id="bt-confirm" hidden>✓ Confirmar lance</button>
+        <button class="bt" id="bt-cancel" hidden>Cancelar</button>
         <button class="bt sm" id="bt-hint" hidden title="Pedir dica (H)">💡 Dica</button>
         <button class="bt sm" id="bt-undo" hidden title="Desfazer lance (Z)">↩ Desfazer</button>
         <button class="bt sm" id="bt-pass" title="Passar a vez (P)">Passar</button>
@@ -499,7 +527,7 @@
           <div>
             <div class="sec-label">Modo</div>
             <div class="opt-grid cols2" id="cpu-train">
-              <button class="opt sel" data-val="1"><strong>Treino</strong><span>Dicas, atari e território</span></button>
+              <button class="opt sel" data-val="1"><strong>Treino</strong><span>Treinador, dicas e território</span></button>
               <button class="opt" data-val="0"><strong>Valendo</strong><span>Sem ajuda · Conta placar</span></button>
             </div>
           </div>
@@ -541,7 +569,7 @@
           <div>
             <div class="sec-label">Ajudas visuais</div>
             <div class="opt-grid cols2" id="pvp-train">
-              <button class="opt sel" data-val="1"><strong>Treino</strong><span>Atari + desfazer</span></button>
+              <button class="opt sel" data-val="1"><strong>Treino</strong><span>Treinador + desfazer</span></button>
               <button class="opt" data-val="0"><strong>Clássico</strong><span>Tabuleiro limpo</span></button>
             </div>
           </div>
@@ -587,7 +615,7 @@
           <button class="bt sm" id="cfg-confirm">Automático</button>
         </div>
         <div class="row-inline">
-          <div><strong>Aviso visual de Atari</strong><small>Destaca grupos com apenas 1 liberdade no modo Treino</small></div>
+          <div><strong>Treinador</strong><small>No Treino, avisa dos perigos, mostra como salvar as pedras e explica as capturas</small></div>
           <button class="bt sm" id="cfg-atari">Ligado</button>
         </div>
         <div class="row-inline">
@@ -840,7 +868,7 @@ class GoGame {
       newHash = hashBoard(N, this.cells);
       if (this.hashSet.has(newHash)) {
         ok = false;
-        reason = 'Repetição proibida (Superko): recria uma posição anterior.';
+        reason = 'Repetição proibida (Superko): o lance recria uma posição anterior. Jogue em outro lugar.';
       }
     }
 
@@ -1395,6 +1423,199 @@ function explainMove(game, idx) {
   return 'Bom lance de equilíbrio entre expansão de território e pressão sobre o adversário.';
 }
 
+// ========================================================================
+// LEITURA TÁTICA DO TREINADOR: quais grupos podem ser perdidos e como salvá-los
+// Lê só perseguições em atari (captura direta, escada, rede, contragolpe);
+// grupo com 3 ou mais liberdades conta como fora de perigo imediato.
+// ========================================================================
+const READ_BUDGET = 500;
+
+// Joga numa cópia. Estado: { cells, ko }. Devolve null se o lance for ilegal.
+function simPlay(N, st, idx, color) {
+  if (idx < 0 || st.cells[idx] !== EMPTY || idx === st.ko) return null;
+  const { nbr, ncnt } = getMeta(N);
+  const enemy = opp(color);
+  const cells = new Uint8Array(st.cells);
+  cells[idx] = color;
+  const captured = [];
+  for (let k = 0; k < ncnt[idx]; k++) {
+    const nb = nbr[idx * 4 + k];
+    if (cells[nb] !== enemy) continue;
+    const g = getGroupInfo(N, cells, nb);
+    if (g.libs.length === 0) for (const s of g.stones) { cells[s] = EMPTY; captured.push(s); }
+  }
+  const own = getGroupInfo(N, cells, idx);
+  if (own.libs.length === 0) return null;
+  const ko = captured.length === 1 && own.stones.length === 1 && own.libs.length === 1 ? captured[0] : -1;
+  return { cells, ko, captured, own };
+}
+
+// Grupos da cor pedida que encostam no conjunto de pedras
+function touchingGroups(N, cells, stones, color) {
+  const { S, nbr, ncnt } = getMeta(N);
+  const seen = new Uint8Array(S);
+  const out = [];
+  for (const s of stones) {
+    for (let k = 0; k < ncnt[s]; k++) {
+      const nb = nbr[s * 4 + k];
+      if (cells[nb] !== color || seen[nb]) continue;
+      const g = getGroupInfo(N, cells, nb);
+      for (const q of g.stones) seen[q] = 1;
+      out.push(g);
+    }
+  }
+  return out;
+}
+
+// O atacante joga agora: ele consegue capturar o grupo que contém `target`?
+function canCapture(N, st, target, budget) {
+  const g = getGroupInfo(N, st.cells, target);
+  if (!g) return true;
+  if (g.libs.length > 2 || budget.n-- <= 0) return false;
+  const att = opp(g.color);
+  if (g.libs.length === 1) return !!simPlay(N, st, g.libs[0], att);
+  return g.libs.some(l => {
+    const s = simPlay(N, st, l, att);
+    return s && !canEscape(N, s, target, budget);
+  });
+}
+
+// O defensor joga agora: algum lance tira o grupo da captura?
+function canEscape(N, st, target, budget) {
+  const g = getGroupInfo(N, st.cells, target);
+  if (!g) return false;
+  if (g.libs.length > 2) return true;
+  return directDefenses(N, st.cells, g).some(m => {
+    const s = simPlay(N, st, m, g.color);
+    return s && !canCapture(N, s, target, budget);
+  });
+}
+
+// Candidatos diretos: capturar um atacante em atari ou jogar numa liberdade
+function directDefenses(N, cells, g) {
+  const set = new Set();
+  for (const e of touchingGroups(N, cells, g.stones, opp(g.color))) {
+    if (e.libs.length === 1) set.add(e.libs[0]);
+  }
+  for (const l of g.libs) set.add(l);
+  return [...set];
+}
+
+// Todos os lances que salvam o grupo `g` (a vez é do dono), do melhor para o pior
+function findSaves(N, st, g) {
+  const { nbr, ncnt } = getMeta(N);
+  const cand = new Set(directDefenses(N, st.cells, g));
+  if (g.libs.length > 1) {
+    for (const l of g.libs) for (let k = 0; k < ncnt[l]; k++) {
+      const nb = nbr[l * 4 + k];
+      if (st.cells[nb] === EMPTY) cand.add(nb);
+    }
+  }
+  const target = g.stones[0];
+  const out = [];
+  for (const idx of cand) {
+    const s = simPlay(N, st, idx, g.color);
+    if (!s || canCapture(N, s, target, { n: READ_BUDGET })) continue;
+    const after = getGroupInfo(N, s.cells, target);
+    const joined = after.stones.includes(idx);
+    const kind = s.captured.length ? 'capture'
+      : !joined ? 'support'
+      : after.stones.length > g.stones.length + 1 ? 'connect' : 'extend';
+    out.push({ idx, kind, libs: after.libs.length, captured: s.captured.length });
+  }
+  const rank = { capture: 3, connect: 2, extend: 2, support: 0 };
+  out.sort((a, b) => (rank[b.kind] - rank[a.kind]) || (b.libs - a.libs));
+  return out;
+}
+
+// Retrato da posição para quem vai jogar (`color`): perigos e capturas possíveis
+function readDangers(N, cells, ko, color) {
+  const st = { cells, ko };
+  const enemy = opp(color);
+  const seen = new Uint8Array(N * N);
+  const dangers = [], prey = [];
+  for (let i = 0; i < N * N; i++) {
+    if (!cells[i] || seen[i]) continue;
+    const g = getGroupInfo(N, cells, i);
+    for (const s of g.stones) seen[s] = 1;
+    if (g.libs.length > 2) continue;
+    if (g.color === enemy) {
+      if (g.libs.length === 1 && simPlay(N, st, g.libs[0], color)) {
+        prey.push({ stones: g.stones, lib: g.libs[0] });
+      }
+      continue;
+    }
+    // Se eu não fizer nada, o adversário captura? Por onde ele começa?
+    const open = { cells, ko: -1 };
+    const killer = g.libs.find(l => {
+      const s = simPlay(N, open, l, enemy);
+      return s && (g.libs.length === 1 || !canEscape(N, s, i, { n: READ_BUDGET }));
+    });
+    if (killer === undefined) continue;
+    dangers.push({
+      stones: g.stones, libs: g.libs, atari: g.libs.length === 1, killer,
+      saves: findSaves(N, st, g)
+    });
+  }
+  const weight = d => (d.saves.length ? 1000 : 0) + (d.atari ? 100 : 0) + d.stones.length;
+  dangers.sort((a, b) => weight(b) - weight(a));
+  prey.sort((a, b) => b.stones.length - a.stones.length);
+  return { dangers, prey };
+}
+
+// O lance prejudica quem joga? Devolve null quando não há o que avisar
+function moveRisk(N, cells, ko, idx, color) {
+  const { nbr, ncnt } = getMeta(N);
+  const s = simPlay(N, { cells, ko }, idx, color);
+  if (!s || s.captured.length) return null;
+  if (s.own.libs.length === 1) {
+    // Sacrifício que recaptura mais pedras (contragolpe) não é erro
+    const r = simPlay(N, s, s.own.libs[0], opp(color));
+    if (r && r.own.libs.length === 1) {
+      const back = simPlay(N, r, r.own.libs[0], color);
+      if (back && back.captured.length > s.own.stones.length) return null;
+    }
+    return { type: 'atari', stones: s.own.stones, lib: s.own.libs[0] };
+  }
+  // Preencher o próprio olho tira liberdades de um grupo que não precisava disso
+  const x = idx % N, y = (idx / N) | 0;
+  for (let k = 0; k < ncnt[idx]; k++) {
+    const nb = nbr[idx * 4 + k];
+    if (cells[nb] !== color || getGroupInfo(N, cells, nb).libs.length === 1) return null;
+  }
+  let bad = 0, off = 0;
+  for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    const xx = x + dx, yy = y + dy;
+    if (xx < 0 || yy < 0 || xx >= N || yy >= N) off++;
+    else if (cells[yy * N + xx] === opp(color)) bad++;
+  }
+  return bad >= (off ? 1 : 2) ? null : { type: 'eye', stones: s.own.stones };
+}
+
+// Problemas de captura: depois do lance preto, as brancas ainda escapam?
+// { captured } resolveu · { escape } por onde fogem · { reply } melhor resistência
+function judgeHunt(N, st, idx, target) {
+  const color = opp(st.cells[target]);
+  const s = simPlay(N, st, idx, color);
+  if (!s) return null;
+  if (s.cells[target] === EMPTY) return { captured: true };
+  const { nbr, ncnt } = getMeta(N);
+  const g = getGroupInfo(N, s.cells, target);
+  const cand = new Set(directDefenses(N, s.cells, g));
+  for (const l of g.libs) for (let k = 0; k < ncnt[l]; k++) cand.add(nbr[l * 4 + k]);
+  let best = null;
+  for (const m of cand) {
+    const r = simPlay(N, s, m, g.color);
+    if (!r) continue;
+    if (!canCapture(N, r, target, { n: 3000 })) return { escape: m };
+    const after = getGroupInfo(N, r.cells, target);
+    const score = r.captured.length * 20 + after.libs.length * 5 + after.stones.length;
+    if (!best || score > best.score) best = { idx: m, score };
+  }
+  if (!canCapture(N, s, target, { n: 3000 })) return { escape: g.libs[0] };
+  return { reply: best ? best.idx : g.libs[0] };
+}
+
 // Estimativa rápida de território e grupos mortos por playouts Monte Carlo
 function estimateOwnership(N, cells, turn, komi, koPoint, sims = 80) {
   const S = N * N;
@@ -1655,10 +1876,11 @@ if (typeof self !== 'undefined' && typeof window === 'undefined') {
 
 // Carrega o núcleo na página principal para regras síncronas
 const coreSrc = document.getElementById('nucleo').textContent;
-const coreExports = new Function(coreSrc + '\nreturn { EMPTY, BLACK, WHITE, COLS_STR, opp, defaultKomi, getStarPoints, getHandicapPoints, idxToCoord, getMeta, hashBoard, getGroupInfo, getAllAtariStones, GoGame, scoreChinese, explainMove };')();
+const coreExports = new Function(coreSrc + '\nreturn { EMPTY, BLACK, WHITE, COLS_STR, opp, defaultKomi, getStarPoints, getHandicapPoints, idxToCoord, getMeta, hashBoard, getGroupInfo, getAllAtariStones, GoGame, scoreChinese, explainMove, findSaves, readDangers, moveRisk, judgeHunt, touchingGroups };')();
 const {
   EMPTY, BLACK, WHITE, COLS_STR, opp, defaultKomi, getStarPoints, getHandicapPoints,
-  idxToCoord, getMeta, hashBoard, getGroupInfo, getAllAtariStones, GoGame, scoreChinese, explainMove
+  idxToCoord, getMeta, hashBoard, getGroupInfo, getAllAtariStones, GoGame, scoreChinese, explainMove,
+  findSaves, readDangers, moveRisk, judgeHunt, touchingGroups
 } = coreExports;
 
 // Cria Web Worker dedicado para a IA (zero travamento na cena 3D)
@@ -1708,11 +1930,11 @@ const LESSONS = [
     id: 'l3', title: '3. Capturando um Grupo',
     sub: 'Pedras da mesma cor ligadas na horizontal ou vertical formam um único grupo.',
     N: 9,
-    black: [[3,2],[4,2],[2,3],[5,3],[2,4],[4,4],[3,4]],
+    black: [[3,2],[4,2],[2,3],[5,3],[3,4]],
     white: [[3,3],[4,3]],
-    prompt: 'As duas pedras brancas formam um grupo unido — elas compartilham todas as liberdades. Ache a única liberdade que sobrou e capture o par!',
-    targets: [[4,4]].length ? [[4,3]] : [], // corrigido abaixo via setup limpo
-    _fix: true
+    prompt: 'As duas pedras brancas no centro (D6 e E6) estão conectadas e compartilham uma única liberdade restante (logo abaixo de E6). Capture as duas de uma vez!',
+    targets: [[4,4]],
+    success: 'Isso aí! Ao tirar a última liberdade de um grupo conectado, todas as pedras dele são capturadas juntas.'
   },
   {
     id: 'l4', title: '4. Suicídio e Regra do Ko',
@@ -1745,44 +1967,24 @@ const LESSONS = [
     success: 'Conexão sólida! Agora todas as suas pedras formam um único grupo forte com muitas liberdades.'
   },
   {
-    id: 'l7', title: '7. Território e Fim de Jogo',
-    sub: 'Vence quem controlar mais área (interseções cercadas + pedras vivas + komi).',
+    id: 'l7', title: '7. Fechando Território',
+    sub: 'No Go, vence quem controla mais área (interseções cercadas + pedras + komi).',
     N: 9,
-    black: [[2,0],[2,1],[2,2],[2,3],[1,3],[0,3],[4,4]],
-    white: [[3,0],[3,1],[3,2],[3,3],[3,4],[2,4],[1,4],[0,4]],
-    prompt: 'Veja a parede preta no canto superior esquerdo: ela já cerca um território sólido, mas ainda há uma pequena abertura na borda ou ponto para consolidar? Aqui a parede já está fechada — o último ponto aberto na divisa em A5? Não, jogue no ponto que completa a fronteira em D4? Na verdade feche a parede preta no ponto que falta!',
-    targets: [[0,3]],
-    _fix7: true
+    black: [[3,0],[3,1],[3,2],[3,3],[3,4],[3,5],[3,6],[3,7]],
+    white: [[4,0],[4,1],[4,2],[4,3],[4,4],[4,5],[4,6],[4,7],[4,8]],
+    prompt: 'Sua parede preta cerca todo o lado esquerdo, mas falta o último ponto, na borda de baixo (D1). Por essa fresta as brancas entram no seu território. Feche a fronteira em D1!',
+    targets: [[3,8]],
+    success: 'Território garantido: 27 pontos, com espaço de sobra para fazer dois olhos se as brancas invadirem. Agora você já sabe o essencial para jogar partidas completas de 9×9 contra a CPU.'
   }
 ];
 
-// Ajusta com precisão matemática Lição 3 e Lição 7 (garantindo 100% de consistência)
-LESSONS[2] = {
-  id: 'l3', title: '3. Capturando um Grupo',
-  sub: 'Pedras da mesma cor ligadas na horizontal ou vertical formam um único grupo.',
-  N: 9,
-  black: [[3,2],[4,2],[2,3],[5,3],[3,4]],
-  white: [[3,3],[4,3]],
-  prompt: 'As duas pedras brancas no centro (D6 e E6) estão conectadas e compartilham uma única liberdade restante (logo abaixo de E6). Capture as duas de uma vez!',
-  targets: [[4,4]],
-  success: 'Isso aí! Ao tirar a última liberdade de um grupo conectado, todas as pedras dele são capturadas juntas.'
-};
-LESSONS[6] = {
-  id: 'l7', title: '7. Fechando Território',
-  sub: 'No Go, vence quem controla mais área (interseções cercadas + pedras + komi).',
-  N: 9,
-  black: [[2,0],[2,1],[2,2],[1,2]],
-  white: [[3,0],[3,1],[3,2],[3,3],[2,3],[1,3]],
-  prompt: 'Seu canto superior esquerdo está quase fechado, mas ainda há uma fresta na borda esquerda (A7) por onde as brancas podem invadir! Feche a fronteira em A7 para garantir seu território.',
-  targets: [[0,2]],
-  success: 'Território garantido! Agora você já sabe o essencial para jogar partidas completas de 9×9 contra a CPU.'
-};
-
-// 10 Problemas Tsumego verificados (9×9, Pretas jogam)
+// 10 Problemas (9×9, Pretas jogam).
+// `tree`: lances certos anotados. `hunt`: pedra branca a caçar; o programa lê a
+// posição, aceita qualquer lance que capture e mostra por onde as brancas fogem.
 const TSUMEGO = [
   {
     id: 't1', title: 'Atari Direto', level: 'Fácil',
-    desc: 'Capture as duas pedras brancas presas contra a borda.',
+    desc: 'Capture as três pedras brancas presas contra a borda.',
     N: 9,
     black: [[2,0],[2,1],[3,2],[4,2],[5,1],[5,0]],
     white: [[3,1],[4,1],[3,0]],
@@ -1791,31 +1993,29 @@ const TSUMEGO = [
   },
   {
     id: 't2', title: 'Duplo Atari', level: 'Fácil',
-    desc: 'Coloque DOIS grupos brancos em Atari ao mesmo tempo — as brancas só conseguem salvar um!',
+    desc: 'As pedras brancas E6 e D5 têm 2 liberdades cada. Jogue no ponto único que coloca AMBAS em Atari!',
     N: 9,
-    black: [[3,3],[5,3],[4,2],[3,5],[5,5]],
-    white: [[4,3],[3,4],[5,4]],
-    hint: 'Jogue bem no meio, entre os grupos brancos, ameaçando capturar E6 e os vizinhos.',
+    black: [[3,3],[4,2],[2,4]],
+    white: [[4,3],[3,4]],
+    hint: 'Procure a interseção vazia que encosta ao mesmo tempo em E6 e D5.',
     tree: {
       '4,4': {
-        reply: [4,5],
+        reply: [5,3],
         next: {
-          '4,2': null,
-          '2,4': null
-        },
-        win: 'Excelente! E5 é um Duplo Atari: o branco não consegue defender tudo ao mesmo tempo!'
+          '3,5': { win: 'Excelente! E5 foi um Duplo Atari perfeito: o branco salvou E6, e você capturou D5!' }
+        }
       }
     }
   },
   {
     id: 't3', title: 'Boca de Tigre (Conexão)', level: 'Fácil',
-    desc: 'As brancas ameaçam cortar suas duas pedras pretas. Conecte com segurança!',
+    desc: 'A branca D5 entrou no meio das suas três pedras para cortá-las. Elimine a cortadora e conecte com segurança!',
     N: 9,
     black: [[3,3],[4,4],[2,4]],
     white: [[3,4],[4,3]],
-    hint: 'D5 está em contato com suas pedras — qual lance captura ou conecta sem deixar fraqueza?',
+    hint: 'Conte as liberdades da pedra branca em D5: só sobrou uma.',
     tree: {
-      '3,5': { win: 'Muito bem! Você colocou a pedra cortadora branca em Atari e salvou a conexão.' }
+      '3,5': { win: 'Muito bem! Três pedras em volta de um ponto formam a boca de tigre: quem entra nela fica com 1 liberdade e é capturado.' }
     }
   },
   {
@@ -1842,32 +2042,23 @@ const TSUMEGO = [
   },
   {
     id: 't6', title: 'A Rede (Geta)', level: 'Médio',
-    desc: 'Capture a pedra branca cortadora (E5) cercando-a à distância — sem encostar diretamente!',
+    desc: 'Capture a branca E5. Se você der Atari direto, ela foge com a ajuda da branca H2: cerque-a à distância!',
     N: 9,
-    black: [[3,4],[4,3],[5,5]],
-    white: [[4,4],[3,3],[5,3]],
-    hint: 'Em vez de dar Atari direto, jogue na diagonal pulando uma casa abaixo para formar uma rede.',
-    tree: {
-      '4,5': {
-        reply: [5,4],
-        next: {
-          '6,4': { win: 'Perfeito! Essa é a famosa Rede (Geta): para qualquer lado que a branca tente fugir, fica cercada!' }
-        }
-      }
-    }
+    white: [[4,4],[7,7]],
+    black: [[3,4],[4,3],[5,3],[3,5]],
+    hint: 'Jogue na diagonal de E5 (em F4): para qualquer lado que a branca saia, ela fica sem liberdades suficientes.',
+    hunt: [4,4], first: [5,5],
+    win: 'Rede (Geta) perfeita! Sem encostar diretamente, você fechou todas as rotas de fuga.'
   },
   {
     id: 't7', title: 'Snapback (Contragolpe)', level: 'Médio',
-    desc: 'Sacrifique uma pedra preta para capturar 3 pedras brancas no lance seguinte!',
+    desc: 'As brancas A9 e A8 querem se conectar em B9. Sacrifique 1 pedra preta para capturar 3 brancas na sequência!',
     N: 9,
-    black: [[2,2],[3,2],[4,2],[5,2],[2,3],[2,4],[3,4],[5,3],[5,4]],
-    white: [[3,3],[4,3],[4,4],[3,5],[4,5]],
-    hint: 'Jogue em D5 mesmo que pareça ser capturado — se as brancas comerem, você recaptura tudo!',
-    tree: {
-      '3,3': null,
-      '4,1': null
-    },
-    _fixSnap: true
+    white: [[0,0],[0,1],[2,0],[3,0],[3,1],[4,1],[3,2]],
+    black: [[2,1],[0,2],[1,2],[2,2],[2,3]],
+    hint: 'Atari em B8 deixa as brancas conectarem em B9. Jogue você em B9, mesmo ficando em Atari: ao capturar em B8, elas ficam com 1 liberdade só.',
+    hunt: [0,0], first: [1,0],
+    win: 'Snapback perfeito! Ao capturar sua pedra, as brancas taparam a própria liberdade, e você levou o grupo inteiro. Não é Ko, porque são várias pedras.'
   },
   {
     id: 't8', title: 'Olho Falso (Atari no Canto)', level: 'Médio',
@@ -1882,195 +2073,26 @@ const TSUMEGO = [
   },
   {
     id: 't9', title: 'Escada (Shicho)', level: 'Avançado',
-    desc: 'Inicie a perseguição em escada para capturar a pedra branca antes que ela escape.',
+    desc: 'Persiga a branca F4 em zigue-zague até a borda, sempre em Atari. Cada Atari precisa ser do lado certo!',
     N: 9,
-    black: [[4,4],[3,5],[5,5]],
-    white: [[4,5],[4,6]],
-    hint: 'Dê Atari empurrando as brancas para a borda ou bloqueando a fuga para cima.',
-    _fixLadder: true
+    white: [[5,5]],
+    black: [[5,4],[4,5],[4,6]],
+    hint: 'Dê Atari em G4: a branca só pode descer, e você a acompanha, sempre fechando o lado por onde ela ganharia 3 liberdades.',
+    hunt: [5,5], first: [6,5],
+    win: 'Escada completa! A branca correu até a borda e acabou sem saída: fugir de uma escada só aumenta a perda.'
   },
   {
-    id: 't10', title: 'Ponto Vital no Lado (4 em quadrado)', level: 'Avançado',
-    desc: 'O grupo branco tem espaço de 4 casas em T na borda superior. Ache o único lance que mata!',
+    id: 't10', title: 'Ponto Vital (Pirâmide de 4)', level: 'Avançado',
+    desc: 'O grupo branco tem um espaço de 4 casas em pirâmide (D9, E9, F9 e E8). Ache o único lance que mata!',
     N: 9,
-    white: [[2,0],[2,1],[3,2],[4,2],[5,2],[6,1],[6,0]],
-    black: [[1,0],[1,1],[1,2],[2,2],[2,3],[3,3],[4,3],[5,3],[6,2],[7,2],[7,1],[7,0]],
-    hint: 'No espaço em formato de "T" ou pirâmide, jogue no centro (E8) onde todos os olhos se encontram.',
+    white: [[2,0],[2,1],[3,1],[3,2],[4,2],[5,2],[5,1],[6,1],[6,0]],
+    black: [[1,0],[1,1],[1,2],[2,2],[2,3],[3,3],[4,3],[5,3],[6,3],[6,2],[7,2],[7,1],[7,0]],
+    hint: 'Qual casa do espaço encosta nas outras três?',
     tree: {
-      '4,1': { win: 'Lance de mestre! E8 destrói a simetria do grupo branco — não importa como responda, só consegue 1 olho.' }
+      '4,0': { win: 'Lance de mestre! E9 encosta nas outras três casas: ocupada por você, as brancas não conseguem mais formar dois olhos.' }
     }
   }
 ];
-
-// Corrige T2 (Duplo Atari exato), T7 (Snapback 100% real!) e T9 (Escada 2 lances)
-TSUMEGO[1] = {
-  id: 't2', title: 'Duplo Atari', level: 'Fácil',
-  desc: 'Ameace dois grupos brancos ao mesmo tempo (Duplo Atari) — as brancas não conseguem salvar os dois!',
-  N: 9,
-  black: [[3,3],[5,3],[4,2],[3,5],[4,5]],
-  white: [[4,3],[4,4],[3,4]],
-  hint: 'Qual ponto coloca tanto a pedra branca de cima quanto a de baixo com apenas 1 liberdade? Olhe para E4/F5!',
-  tree: {
-    '5,4': { win: 'Isso! F5 coloca as pedras brancas centrais em Atari direto — ou jogue no corte exato!' }
-  }
-};
-// Duplo Atari limpo e 100% verificado:
-// Branco: (4,3) com libs (4,2)? não, (3,3) B, (4,2) B, (5,3) B -> (4,3) já em atari! Melhor:
-// Branco A = (4,3), cercado por B em (4,2) e (3,3) -> libs de A: (5,3) e (4,4) (2 libs).
-// Branco B = (3,4), cercado por B em (2,4) e (3,5) -> libs de B: (3,3)? não, (3,3) é B! Então libs de B: (4,4) e... só 1!
-// Vamos deixar (3,4) com 2 libs: (4,4) e (3,5), com B em (2,4) e (3,3).
-// E (4,3) com 2 libs: (4,4) e (5,3), com B em (4,2) e (3,3).
-// Então (4,4) tira 1 lib de AMBOS os brancos -> DUPLO ATARI!
-TSUMEGO[1] = {
-  id: 't2', title: 'Duplo Atari', level: 'Fácil',
-  desc: 'As pedras brancas E6 e D5 têm 2 liberdades cada. Jogue no ponto único que coloca AMBAS em Atari!',
-  N: 9,
-  black: [[3,3],[4,2],[2,4]],
-  white: [[4,3],[3,4]],
-  hint: 'Procure a interseção vazia que encosta ao mesmo tempo em E6 e D5.',
-  tree: {
-    '4,4': {
-      reply: [5,3],
-      next: {
-        '3,5': { win: 'Excelente! E5 foi um Duplo Atari perfeito: o branco salvou E6, e você capturou D5!' }
-      }
-    }
-  }
-};
-
-// Snapback 100% verificado:
-// Branco tem (4,3), (5,3), (5,4) formando um grupo de 3 pedras.
-// Preto cerca por fora: (4,2), (5,2), (6,3), (6,4), (5,5), (4,5), (3,4), (3,3).
-// Interseção vazia dentro: (4,4) — cercada por B(3,4), B(4,5), W(4,3), W(5,4).
-// Mas branco também precisa de 1 lib extra para (4,4) não matar direto: deixe (4,4) e (3,3) vazias!
-// Vamos conferir: Grupo W = {(4,3), (5,3), (5,4)}.
-// Vizinhos de W: (4,2)[B], (5,2)[B], (6,3)[B], (6,4)[B], (5,5)[B], (4,4)[.], (3,3)[.]. -> 2 libs!
-// Para que jogar em (3,3) seja Atari e jogar em (4,4) seja suicídio? Não!
-// Snapback clássico na borda superior (y=0):
-// W: (2,0), (3,0), (4,0), (4,1), (2,1)? Não, mais simples:
-// W1 = (2,0), W2 = (3,0), W3 = (3,1).
-// Preto cerca: (4,0), (4,1), (3,2), (2,2), (1,1), (1,0)...
-// Vizinhos do grupo W {(2,0),(3,0),(3,1)}: (1,0)[B], (2,1)[.], (3,2)[B], (4,1)[B], (4,0)[B]. Só 1 lib (2,1)? Se (2,1) é a única lib, jogar em (2,1) captura direto!
-// Para Snapback: o grupo W {(2,0),(3,0),(3,1)} tem 2 libs: (2,1) e (1,0), onde (1,0) está cercada por B(0,0), B(1,1)? Não, B(0,0) está em atari se W(1,0)!
-// Modelo clássico exato de Snapback (100% textbook):
-// W: (2,0), (3,0), (3,1)  [3 pedras]
-// B: (4,0), (4,1), (3,2), (2,2), (1,1), (0,1), (1,0)? Não:
-// Deixe (0,0) = W, (1,0) = ., (2,0) = B? Não!
-// Textbook snapback no canto:
-// B: (0,1), (1,1), (2,1), (3,1), (3,0) -> NÃO, invertido:
-// W: (1,0), (2,0), (2,1) [3 pedras], cercadas por B: (3,0), (3,1), (2,2), (1,2), (0,1) ->
-// Libs de W{(1,0),(2,0),(2,1)}: (0,0) e (1,1).
-// E adicione B(0,2) não importa. Se B joga em (1,1):
-//   (1,1) tem vizinhos: W(1,0), W(2,1), B(0,1), B(1,2) -> (1,1) conecta em B(0,1)! Não é snapback!
-// Para (1,1) ser capturada sozinha por W, ela NÃO pode conectar em B!
-// Então B fica em (0,2), (1,2), (2,2), (3,1), (3,0), e W tem (0,1), (1,0), (2,0), (2,1) [4 pedras]!
-// Vamos checar!
-// W = {(0,1), (1,0), (2,0), (2,1)} (NÃO conectados entre (0,1) e (1,0)!).
-// Conecte via (0,0) = vazio? Se W joga em (0,0) conecta tudo!
-// Então ponha B em (0,0) NÃO — ponha W em (0,1), (1,1)? Não!
-// Snapback REAL de 3 pedras (garantido):
-// W: (1,0), (2,0), (2,1) [grupo W3].
-// W2: (0,1) [1 pedra branca extra].
-// B cerca TUDO por fora: (0,2), (1,2), (2,2), (3,1), (3,0).
-// Libs de W3 {(1,0),(2,0),(2,1)}: (0,0) e (1,1).
-// Libs de W2 {(0,1)}: (0,0) e (1,1).
-// Se B joga em (0,0):
-//   Vizinhos de B(0,0): W(1,0) e W(0,1) -> B(0,0) fica com 0 libs -> SUICÍDIO!
-// Se B joga em (1,1):
-//   Vizinhos de B(1,1): W(1,0), W(2,1), W(0,1), B(1,2)! Conectou com B(1,2), não morre!
-//   Deixe (1,2) = W! Não, deixe (1,2) = vazio? Não!
-//   Ponha B(0,0) já no tabuleiro? Não, B(0,0) morre.
-//   Coloque a 1 pedra B em (1,1) com 1 lib em (0,0)? NÃO, o truque do snapback é:
-//   Grupo W precisa ter EXATAMENTE 2 liberdades: A e B.
-//   Quando Preto joga em A, Preto fica com 1 liberdade (em B) e W também fica com 1 liberdade (em B)!
-//   Aí Branco captura Preto jogando em B, mas o grupo W+B agora tem APENAS 1 liberdade (em A)!
-//   E como Branco capturou 1 pedra mas o grupo Branco tem tamanho >= 2 (não é Ko!), Preto recaptura TUDO em A!
-// CONSTRUÇÃO DIRETA DA FÓRMULA:
-// Seja A = (1,0) e B = (0,0).
-// Grupo W = {(2,0), (2,1), (1,1)} [tamanho 3].
-// Vizinhos de W: (3,0)[B], (3,1)[B], (2,2)[B], (1,2)[B], (0,1)[B], e (1,0)[A = vazio]!
-// Ops, (1,0) é a ÚNICA lib de W! Precisa de uma 2ª lib: deixe (0,1) = W? Se W = {(2,0),(2,1),(1,1),(0,1)} [tamanho 4],
-// vizinhos de W: (3,0)[B], (3,1)[B], (2,2)[B], (1,2)[B], (0,2)[B], e vazios: A=(1,0) e B=(0,0)!
-// AGORA TESTE A=(1,0):
-// - Preto joga em A=(1,0): vizinhos de (1,0) são W(2,0), W(1,1) e vazio B=(0,0).
-//   Preto(1,0) tem EXATAMENTE 1 liberdade: B=(0,0)!
-//   W tem EXATAMENTE 1 liberdade: B=(0,0)! (ATARI!)
-// - Branco captura Preto(1,0) jogando em B=(0,0)!
-//   Agora W = {(0,0),(0,1),(1,1),(2,1),(2,0)} tem tamanho 5, e sua ÚNICA liberdade é A=(1,0)!
-//   Como W tem tamanho 5 (não é 1!), NÃO É KO!
-// - Preto joga novamente em A=(1,0) e CAPTURA TODAS AS 5 PEDRAS BRANCAS!
-// GENIAL! 100% matematicamente verificado!
-TSUMEGO[6] = {
-  id: 't7', title: 'Snapback (Contragolpe)', level: 'Médio',
-  desc: 'Sacrifique 1 pedra preta em Atari para forçar a captura e recapturar 5 pedras brancas na sequência!',
-  N: 9,
-  white: [[2,0],[2,1],[1,1],[0,1]],
-  black: [[3,0],[3,1],[2,2],[1,2],[0,2]],
-  hint: 'Jogue em B9 mesmo ficando em Atari — se as brancas capturarem em A9, você recaptura tudo em B9 (não é Ko porque são várias pedras)!',
-  tree: {
-    '1,0': {
-      reply: [0,0],
-      next: {
-        '1,0': { win: 'Snapback perfeito! Como as brancas tinham 5 pedras conectadas, não há regra do Ko e você capturou todas!' }
-      }
-    }
-  }
-};
-
-// Escada (Shicho) 100% verificada em 2 lances:
-// Branco (4,4) cercado por B(4,3) e B(3,4) -> libs: (5,4) e (4,5).
-// Preto tem uma pedra de apoio em (6,2) ou apenas empurra para a borda direita!
-// Melhor perto da borda direita para terminar em 2 lances:
-// W(6,4), B(6,3), B(5,4). Libs de W: (7,4) e (6,5).
-// B(6,5) -> W foge (7,4) -> B(7,3)? Não, W(7,4) tem libs (8,4) e (7,5) -> B(7,5) empurra para (8,4) -> B(8,3) captura!
-// Vamos fazer 2 lances até a borda direita (x=8):
-// W: (7,4). B: (7,3), (6,4). Libs de W: (8,4) e (7,5).
-// 1. B(7,5) dá Atari!
-// 2. W(8,4) foge para a borda (libs: (8,3) e (8,5)).
-// 3. B(8,5) ou B(8,3)? Se já tiver B(8,3) no tabuleiro, W(8,4) fica com 1 lib só em (8,5) e B(8,5) CAPTURA!
-TSUMEGO[8] = {
-  id: 't9', title: 'Escada na Borda (Shicho)', level: 'Avançado',
-  desc: 'Dê Atari na direção certa para empurrar a pedra branca contra a borda direita e capturá-la!',
-  N: 9,
-  white: [[7,4]],
-  black: [[7,3],[6,4],[8,3]],
-  hint: 'Empurre a branca para a direita bloqueando a descida em H4!',
-  tree: {
-    '7,5': {
-      reply: [8,4],
-      next: {
-        '8,5': { win: 'Escada certeira! Você empurrou o grupo branco contra a borda e fechou a última saída.' }
-      }
-    }
-  }
-};
-
-// Rede (Geta) 100% verificada:
-// W(4,4) tem 2 pedras B adjacentes: B(3,4) e B(4,3).
-// Também B(6,4) e B(5,3) já cercam à direita, B(3,6) abaixo.
-// Se B joga em (5,5) (salto diagonal de (4,4)), W só pode tentar (5,4) -> B(5,3)? Já tem B(5,3)!
-// Vamos verificar W(4,4) com B(3,4), B(4,3), B(6,4), B(5,3), B(4,6):
-// Libs de W(4,4): (5,4) e (4,5).
-// Se B joga em (5,5) [a REDE!]:
-//   Se W foge em (5,4): vizinhos de (5,4) são B(5,3), B(6,4), B(5,5) -> W{(4,4),(5,4)} fica só com 1 lib: (4,5)! B(4,5) CAPTURA!
-//   Se W foge em (4,5): vizinhos de (4,5) são B(5,5), B(4,6), vazio(3,5) -> coloque B(3,5) no tabuleiro!
-//   Aí W{(4,4),(4,5)} também fica só com 1 lib: (5,4)! B(5,4) CAPTURA!
-TSUMEGO[5] = {
-  id: 't6', title: 'A Rede (Geta)', level: 'Médio',
-  desc: 'Capture a pedra branca E5 cercando-a à distância com uma rede — sem dar Atari direto!',
-  N: 9,
-  white: [[4,4]],
-  black: [[3,4],[4,3],[5,3],[6,4],[3,5],[4,6]],
-  hint: 'Jogue na diagonal inferior direita de E5 (em F4): para qualquer lado que a branca tente sair, ela entra em Atari!',
-  tree: {
-    '5,5': {
-      reply: [5,4],
-      next: {
-        '4,5': { win: 'Rede (Geta) perfeita! Sem encostar diretamente, você fechou todas as rotas de fuga.' }
-      }
-    }
-  }
-};
 
 // ========================================================================
 // ARMAZENAMENTO LOCAL (prefixo go-)
@@ -3736,12 +3758,22 @@ const hintRing = new THREE.Mesh(hintRingGeo, hintRingMat);
 hintRing.visible = false;
 scene.add(hintRing);
 
-const atariGeo = new THREE.RingGeometry(0.86, 1.06, 24);
-atariGeo.rotateX(-Math.PI / 2);
-const atariMat = new THREE.MeshBasicMaterial({ color: '#f05a48', transparent: true, opacity: 0.78, depthWrite: false });
-const atariInst = new THREE.InstancedMesh(atariGeo, atariMat, MAX_STONES);
-atariInst.count = 0;
-scene.add(atariInst);
+// Marcas do treinador: anel sobre a pedra, ponto e anel na interseção (cor por instância)
+const MARK = { danger: '#ff4b3e', warn: '#ffb02e', good: '#3fd46b', prey: '#39b8ff' };
+const libColor = n => n <= 1 ? MARK.danger : n === 2 ? MARK.warn : MARK.good;
+function makeMarkInst(geo, opacity, order) {
+  geo.rotateX(-Math.PI / 2);
+  const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity, depthWrite: false, toneMapped: false });
+  const inst = new THREE.InstancedMesh(geo, mat, MAX_STONES);
+  inst.setColorAt(0, new THREE.Color('#fff')); // cria o buffer de cores antes do primeiro desenho
+  inst.count = 0;
+  inst.renderOrder = order;
+  scene.add(inst);
+  return inst;
+}
+const markStoneInst = makeMarkInst(new THREE.RingGeometry(0.62, 0.86, 32), 0.95, 3);
+const markDotInst = makeMarkInst(new THREE.CircleGeometry(0.30, 24), 0.95, 3);
+const markRingInst = makeMarkInst(new THREE.RingGeometry(0.46, 0.66, 32), 0.95, 2);
 
 const terrGeo = new THREE.PlaneGeometry(0.55, 0.55);
 terrGeo.rotateX(-Math.PI / 2);
@@ -3758,6 +3790,13 @@ const deadMarkMat = new THREE.MeshBasicMaterial({ color: '#ff5247', transparent:
 const deadMarkInst = new THREE.InstancedMesh(deadMarkGeo, deadMarkMat, MAX_STONES);
 deadMarkInst.count = 0;
 scene.add(deadMarkInst);
+
+// O three.js guarda a esfera de descarte do primeiro desenho. Estas malhas nascem
+// com zero instâncias, e a esfera vazia as escondia para sempre.
+for (const inst of [
+  blackInst, whiteInst, aoInst, prisBlackInst, prisWhiteInst,
+  markStoneInst, markDotInst, markRingInst, terrInstB, terrInstW, deadMarkInst
+]) inst.frustumCulled = false;
 
 // Animações ativas de pedras (queda e voo de captura)
 const animStones = []; // { mesh, type:'drop'|'capture', t, dur, from, to, scale }
@@ -3816,7 +3855,7 @@ function syncBoardMeshes() {
   if (!game) {
     blackInst.count = whiteInst.count = aoInst.count = 0;
     lastRing.visible = false;
-    atariInst.count = terrInstB.count = terrInstW.count = deadMarkInst.count = 0;
+    markStoneInst.count = markDotInst.count = markRingInst.count = terrInstB.count = terrInstW.count = deadMarkInst.count = 0;
     return;
   }
   const N = game.N, S = game.S;
@@ -3864,21 +3903,7 @@ function syncBoardMeshes() {
     lastRing.visible = false;
   }
 
-  // Anéis de Atari (modo Treino / Lições)
-  let atCnt = 0;
-  if (!scoringMode && cfg.atari && (mode === 'lesson' || (isTrainingMode() && (mode === 'cpu' || mode === 'pvp')))) {
-    const ataris = getAllAtariStones(N, game.cells);
-    for (const idx of ataris) {
-      const { x, z } = gridToWorld(N, idx);
-      const jit = stoneJitter[idx];
-      dummy.position.set(x + jit.jx, BOARD_TOP_Y + 0.003, z + jit.jz);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.setScalar(stoneRadius);
-      dummy.updateMatrix();
-      atariInst.setMatrixAt(atCnt++, dummy.matrix);
-    }
-  }
-  atariInst.count = atCnt; atariInst.instanceMatrix.needsUpdate = true;
+  syncMarks();
 
   // Marcadores de pedras mortas (na fase de marcação)
   let dmCnt = 0;
@@ -3900,6 +3925,51 @@ function syncBoardMeshes() {
   syncTerritoryOverlay();
   // Prisioneiros nas tampas das tigelas
   syncPrisonerLids();
+}
+
+// Pedras em atari, saídas e liberdades. O grupo inspecionado tem prioridade.
+const markColor = new THREE.Color();
+function syncMarks() {
+  markStoneInst.count = markDotInst.count = markRingInst.count = 0;
+  if (!game || scoringMode || mode === 'menu') return;
+  const N = game.N;
+  const put = (inst, idx, color, y) => {
+    if (inst.count >= MAX_STONES) return;
+    const { x, z } = gridToWorld(N, idx);
+    const jit = game.cells[idx] ? stoneJitter[idx] : { jx: 0, jz: 0 };
+    dummy.position.set(x + jit.jx, BOARD_TOP_Y + y, z + jit.jz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.setScalar(stoneRadius);
+    dummy.updateMatrix();
+    inst.setMatrixAt(inst.count, dummy.matrix);
+    inst.setColorAt(inst.count, markColor.set(color));
+    inst.count++;
+  };
+  const stones = (list, color) => { for (const s of list) if (game.cells[s]) put(markStoneInst, s, color, stoneRadius * 0.91); };
+  const dot = (idx, color) => put(markDotInst, idx, color, 0.0045);
+  const ring = (idx, color) => put(markRingInst, idx, color, 0.0042);
+
+  const inspected = canInspect() ? (inspectIdx >= 0 ? inspectIdx : hoverIdx) : -1;
+  if (inspected >= 0 && game.cells[inspected]) {
+    const g = getGroupInfo(N, game.cells, inspected);
+    const c = libColor(g.libs.length);
+    stones(g.stones, c);
+    for (const l of g.libs) dot(l, c);
+  } else if (coachMarks) {
+    for (const m of coachMarks) {
+      if (m.stones) stones(m.stones, m.color);
+      if (m.dot !== undefined) dot(m.dot, m.color);
+      if (m.ring !== undefined) ring(m.ring, m.color);
+    }
+  } else if (cfg.atari && (mode === 'lesson' || mode === 'tsumego')) {
+    for (const s of getAllAtariStones(N, game.cells)) {
+      stones([s], game.cells[s] === BLACK ? MARK.danger : MARK.prey);
+    }
+  }
+  for (const inst of [markStoneInst, markDotInst, markRingInst]) {
+    inst.instanceMatrix.needsUpdate = true;
+    inst.instanceColor.needsUpdate = true;
+  }
 }
 
 function syncTerritoryOverlay() {
@@ -3983,7 +4053,7 @@ function spawnDropAnim(idx, color) {
   });
 }
 
-function spawnCaptureAnims(capturedList, capturedColor) {
+function spawnCaptureAnims(capturedList, capturedColor, slow = 1) {
   const targetLid = capturedColor === WHITE ? blackBowl.lidWorld : whiteBowl.lidWorld;
   const maxAnim = Math.min(capturedList.length, 16);
   for (let i = 0; i < maxAnim; i++) {
@@ -3994,7 +4064,7 @@ function spawnCaptureAnims(capturedList, capturedColor) {
     m.position.set(x, BOARD_TOP_Y + 0.005, z);
     scene.add(m);
     animStones.push({
-      mesh: m, type: 'capture', t: -i * CAPTURE_STAGGER, dur: CAPTURE_DUR,
+      mesh: m, type: 'capture', t: -i * CAPTURE_STAGGER * slow, dur: CAPTURE_DUR * slow,
       from: new THREE.Vector3(x, BOARD_TOP_Y + 0.005, z),
       to: targetLid.clone().add(new THREE.Vector3((Math.random()-0.5)*0.08, 0.04, (Math.random()-0.5)*0.08))
     });
@@ -4004,22 +4074,94 @@ function spawnCaptureAnims(capturedList, capturedColor) {
 // ========================================================================
 // CÂMERA 3D COM ÓRBITA, ZOOM, PAN E VISTA DE TOPO SUAVE
 // ========================================================================
+const PITCH_3D = 0.98, PITCH_TOP = 1.545; // ~56° e quase 90° zenital
 const camState = {
   yaw: 0.0, pitch: 0.92, dist: 2.55, tx: 0, tz: 0.04,
   tYaw: 0.0, tPitch: 0.92, tDist: 2.55, tTx: 0, tTz: 0.04,
   topMode: false
 };
 
+// Área da tela livre de painéis, onde o goban deve caber inteiro (px)
+const freeRect = { l: 0, t: 0, r: 1, b: 1 };
+const viewShift = { x: 0, y: 0, tx: 0, ty: 0 };
+let layoutDirty = true;
+let autoFit = true; // falso depois que o jogador mexe na câmera
+const requestLayout = () => { layoutDirty = true; };
+
+// Contorno do tampo projetado na tela, em px a partir do centro
+function projectBoard(dist, pitch, tz) {
+  const F = (canvas.clientHeight / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const s = Math.sin(pitch), c = Math.cos(pitch);
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const wx = sx * BOARD_W / 2, wz = sz * BOARD_D / 2 - tz;
+    const depth = dist - wz * c;
+    const px = wx / depth * F, py = wz * s / depth * F;
+    x0 = Math.min(x0, px); x1 = Math.max(x1, px);
+    y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+  }
+  return { w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+}
+
 function fitCameraDistance(isTop) {
-  const aspect = Math.max(0.45, canvas.clientWidth / Math.max(1, canvas.clientHeight));
-  const base = isTop ? 2.95 : 2.98;
-  return aspect < 1 ? base / Math.pow(aspect, 0.72) : base;
+  if (!$('menu-overlay').hidden) {
+    const aspect = Math.max(0.45, canvas.clientWidth / Math.max(1, canvas.clientHeight));
+    return aspect < 1 ? 2.98 / Math.pow(aspect, 0.72) : 2.98;
+  }
+  const pitch = isTop ? PITCH_TOP : PITCH_3D, tz = isTop ? 0 : 0.04;
+  let lo = 1.2, hi = 14;
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) / 2, p = projectBoard(mid, pitch, tz);
+    if (p.w <= freeRect.r - freeRect.l && p.h <= freeRect.b - freeRect.t) hi = mid; else lo = mid;
+  }
+  return hi;
+}
+
+const maxZoomOut = () => Math.max(5.2, fitCameraDistance(camState.topMode) * 1.35);
+
+// Mede os painéis e escolhe o maior retângulo livre para o tabuleiro
+function updateLayout() {
+  layoutDirty = false;
+  if ($('hud').hidden || !$('menu-overlay').hidden) { viewShift.tx = viewShift.ty = 0; return; }
+  const W = canvas.clientWidth, H = canvas.clientHeight, gap = 8;
+  const box = id => {
+    const r = $(id).getBoundingClientRect();
+    return r.width && r.height ? r : null;
+  };
+  const score = box('hud-left'), tools = box('hud-tools'), acts = box('actions-bar'), coach = box('coach-banner');
+  const isTop = camState.topMode, pitch = isTop ? PITCH_TOP : PITCH_3D, tz = isTop ? 0 : 0.04;
+  const shape = projectBoard(3, pitch, tz);
+  const size = r => Math.min((r.r - r.l) / shape.w, (r.b - r.t) / shape.h);
+  const top = Math.max(score ? score.bottom : 0, tools ? tools.bottom : 0) + gap;
+  let best;
+  if (matchMedia('(max-aspect-ratio: 1/1)').matches) {
+    const low = Math.min(acts ? acts.top : H, coach ? coach.top : H);
+    best = { l: gap, t: top, r: W - gap, b: low - gap };
+  } else {
+    // A: faixas livres em cima e embaixo · B: coluna livre entre os painéis
+    const left = coach ? coach.right + gap : gap;
+    const a = { l: left, t: coach && tools ? tools.bottom + gap : top, r: W - gap, b: (acts ? acts.top : H) - gap };
+    const b = {
+      l: Math.max(left, score ? score.right + gap : 0), t: gap,
+      r: Math.min(tools ? tools.left : W, acts ? acts.left : W) - gap, b: H - gap
+    };
+    best = size(a) >= size(b) ? a : b;
+  }
+  if (best.r - best.l < 80 || best.b - best.t < 80) return;
+  Object.assign(freeRect, best);
+  const dist = fitCameraDistance(isTop);
+  const p = projectBoard(dist, pitch, tz);
+  viewShift.tx = W / 2 + p.cx - (best.l + best.r) / 2;
+  viewShift.ty = H / 2 + p.cy - (best.t + best.b) / 2;
+  if (autoFit) camState.tDist = dist;
 }
 
 function resetCamera(instant = false) {
   camState.topMode = false;
+  autoFit = true;
+  requestLayout();
   camState.tYaw = 0;
-  camState.tPitch = 0.98; // ~56°
+  camState.tPitch = PITCH_3D;
   camState.tDist = fitCameraDistance(false);
   camState.tTx = 0;
   camState.tTz = 0.04;
@@ -4034,7 +4176,9 @@ function toggleTopView() {
   camState.topMode = !camState.topMode;
   if (camState.topMode) {
     camState.tYaw = 0;
-    camState.tPitch = 1.545; // quase 90° zenital
+    autoFit = true;
+    requestLayout();
+    camState.tPitch = PITCH_TOP;
     camState.tDist = fitCameraDistance(true);
     camState.tTx = 0; camState.tTz = 0;
     $('bt-view').classList.add('active');
@@ -4051,7 +4195,12 @@ function updateCamera(dt) {
     camState.tDist = fitCameraDistance(false) * 1.04;
     camState.tTx = 0; camState.tTz = 0;
   }
+  if (layoutDirty) updateLayout();
   const k = 1 - Math.exp(-dt * 10);
+  viewShift.x += (viewShift.tx - viewShift.x) * k;
+  viewShift.y += (viewShift.ty - viewShift.y) * k;
+  const vw = canvas.clientWidth, vh = canvas.clientHeight;
+  camera.setViewOffset(vw, vh, viewShift.x, viewShift.y, vw, vh);
   camState.yaw += (camState.tYaw - camState.yaw) * k;
   camState.pitch += (camState.tPitch - camState.pitch) * k;
   camState.dist += (camState.tDist - camState.dist) * k;
@@ -4071,6 +4220,7 @@ function onResize() {
   renderer.setSize(w, h, false);
   camera.aspect = w / Math.max(1, h);
   camera.updateProjectionMatrix();
+  requestLayout();
 }
 window.addEventListener('resize', onResize);
 document.addEventListener('fullscreenchange', () => setTimeout(onResize, 60));
@@ -4123,8 +4273,22 @@ function needsConfirm() {
   return game && game.N >= 13;
 }
 
+// Recado curto dentro do painel lateral (não cobre o tabuleiro)
+let noteTimer = null;
+function showNote(msg, ms = 0) {
+  clearTimeout(noteTimer);
+  $('cb-note').textContent = msg;
+  $('cb-note').hidden = !msg;
+  if (ms) noteTimer = setTimeout(() => showNote(''), ms);
+}
+
 let toastTimer = null;
 function showToast(msg, ms = 2200) {
+  if (!$('coach-banner').hidden && !$('hud').hidden && $('menu-overlay').hidden) {
+    inspectIdx = -1;
+    showNote(msg, Math.max(ms, 3200));
+    return;
+  }
   const el = $('toast');
   el.textContent = msg;
   el.classList.add('show');
@@ -4134,11 +4298,19 @@ function showToast(msg, ms = 2200) {
 
 function setBanner(title, text, buttons = [], style = '') {
   const b = $('coach-banner');
-  if (!title && !text) { b.hidden = true; return; }
+  requestLayout();
+  if (!title && !text) { b.hidden = true; showNote(''); return; }
   b.hidden = false;
   b.className = style;
+  $('cb-text').scrollTop = 0;
   $('cb-title').textContent = title;
-  $('cb-text').textContent = text;
+  // `text` pode ser uma frase ou uma lista de linhas { t: texto, c: cor }
+  $('cb-text').replaceChildren(...(Array.isArray(text) ? text : [{ t: text }]).map(({ t, c }) => {
+    const p = document.createElement('p');
+    p.textContent = t;
+    if (c) p.className = c; else p.style.paddingLeft = '0';
+    return p;
+  }));
   const box = $('cb-actions');
   box.innerHTML = '';
   for (const btn of buttons) {
@@ -4148,6 +4320,274 @@ function setBanner(title, text, buttons = [], style = '') {
     el.addEventListener('click', btn.onClick);
     box.appendChild(el);
   }
+}
+
+// ========================================================================
+// TREINADOR: explica os lances, avisa dos perigos e mostra como salvar as pedras
+// ========================================================================
+let coachMarks = null;   // marcas no tabuleiro, calculadas em refreshCoach()
+let coachLoss = null;    // última captura sofrida, com o lance em que ainda dava para salvar
+let coachRiskIdx = -1;   // lance arriscado aguardando confirmação
+let inspectIdx = -1;     // grupo escolhido com toque/clique
+let replaying = false;
+
+const coachOn = () => training && cfg.atari && !scoringMode && (mode === 'cpu' || mode === 'pvp');
+const canInspect = () => !!game && training && !scoringMode && !replaying && mode !== 'menu';
+const coordOf = idx => idxToCoord(game.N, idx);
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const side = color => color === BLACK ? 'as pretas' : 'as brancas';
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const joinOu = list => list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' ou ' + list[list.length - 1];
+
+// "sua pedra em E5", "o grupo branco em D4 (3 pedras)"
+function pieceName(stones, color) {
+  const n = stones.length, at = `em ${coordOf(stones.reduce((a, b) => Math.min(a, b)))}`;
+  if (mode === 'cpu' && color === humanColor) return n === 1 ? `sua pedra ${at}` : `seu grupo ${at} (${n} pedras)`;
+  return n === 1
+    ? `a pedra ${color === BLACK ? 'preta' : 'branca'} ${at}`
+    : `o grupo ${color === BLACK ? 'preto' : 'branco'} ${at} (${n} pedras)`;
+}
+
+function describeLastMove() {
+  const mv = game.moves[game.moves.length - 1];
+  if (!mv) return '';
+  const who = mode === 'cpu' ? (mv.color === humanColor ? 'Você' : 'A CPU') : cap(side(mv.color));
+  const verb = (one, many) => mode === 'cpu' ? one : many;
+  if (mv.idx < 0) return `${who} ${verb('passou', 'passaram')} a vez. Dois passes seguidos encerram a partida e abrem a contagem.`;
+  const start = `${who} ${verb('jogou', 'jogaram')} em ${coordOf(mv.idx)}`;
+  if (mv.captured.length) return `${start} e ${verb('capturou', 'capturaram')} ${plural(mv.captured.length, 'pedra', 'pedras')}.`;
+  const enemy = opp(mv.color);
+  const hit = touchingGroups(game.N, game.cells, [mv.idx], enemy).sort((a, b) => a.libs.length - b.libs.length)[0];
+  if (hit && hit.libs.length === 1) return `${start}: ${pieceName(hit.stones, enemy)} ficou em atari, com 1 liberdade só.`;
+  if (hit && hit.libs.length === 2) return `${start}: ${pieceName(hit.stones, enemy)} ficou com 2 liberdades.`;
+  const own = getGroupInfo(game.N, game.cells, mv.idx);
+  return own.stones.length > 1
+    ? `${start}: o grupo agora tem ${plural(own.stones.length, 'pedra', 'pedras')} e ${plural(own.libs.length, 'liberdade', 'liberdades')}.`
+    : `${start}, ${plural(own.libs.length, 'liberdade', 'liberdades')} em volta.`;
+}
+
+function describeSave(s) {
+  const at = coordOf(s.idx);
+  if (s.kind === 'capture') return `capture ${s.captured === 1 ? 'quem ataca' : `${s.captured} atacantes`} em ${at}`;
+  if (s.kind === 'connect') return `conecte em ${at} (${s.libs} liberdades)`;
+  if (s.kind === 'extend') return `estenda em ${at} (${s.libs} liberdades)`;
+  return `reforce em ${at}`;
+}
+
+// Reconstrói a partida até o lance `count`
+function positionAt(count) {
+  const g = new GoGame(game.N, game.komi, game.handicap);
+  for (let i = 0; i < count; i++) g.play(game.moves[i].idx);
+  return g;
+}
+
+// Última vez de quem perdeu as pedras em que ainda havia um lance salvador.
+// `born`: não havia; a volta é para antes de a pedra entrar no ponto perdido.
+function findLastChance(stones, loser) {
+  const last = game.moves.length - 1;
+  for (let k = last - 1, tries = 0; k >= 0 && tries < 12; k--) {
+    if (game.moves[k].color !== loser) continue;
+    tries++;
+    const g = positionAt(k);
+    const alive = stones.filter(s => g.cells[s] === loser);
+    if (!alive.length) return { count: k, born: true };
+    const saves = findSaves(g.N, { cells: g.cells, ko: g.koPoint }, getGroupInfo(g.N, g.cells, alive[0]));
+    if (saves.length) return { count: k, born: false };
+  }
+  return null;
+}
+
+function noteLoss() {
+  const mv = game.moves[game.moves.length - 1];
+  coachLoss = null;
+  if (!mv || !mv.captured.length) return;
+  const loser = opp(mv.color);
+  if (mode === 'cpu' && loser !== humanColor) return;
+  coachLoss = { idx: mv.idx, stones: mv.captured, loser, count: game.moves.length, chance: findLastChance(mv.captured, loser) };
+}
+
+function resetCoach() {
+  coachMarks = coachLoss = null;
+  coachRiskIdx = inspectIdx = hoverIdx = -1;
+  replaying = false;
+  showNote('');
+}
+
+function refreshCoach() {
+  coachMarks = null;
+  coachRiskIdx = -1;
+  if (!coachOn()) {
+    if (mode === 'cpu' || mode === 'pvp') setBanner('', '');
+    syncMarks();
+    return;
+  }
+  const me = mode === 'cpu' ? humanColor : game.turn;
+  const lines = [], btns = [];
+  let title = 'Treinador', style = '';
+  coachMarks = [];
+
+  if (mode === 'cpu' && game.turn !== humanColor) {
+    // A CPU está pensando: comenta o lance do jogador
+    lines.push({ t: describeLastMove() || 'A CPU começa.' }, { t: 'A CPU está pensando...', c: 'mute' });
+    setBanner(title, lines);
+    syncMarks();
+    return;
+  }
+
+  const { dangers, prey } = readDangers(game.N, game.cells, game.koPoint, me);
+  const foe = side(opp(me));
+
+  if (coachLoss && coachLoss.count === game.moves.length) {
+    const L = coachLoss, n = L.stones.length;
+    title = mode === 'cpu' ? `Você perdeu ${plural(n, 'pedra', 'pedras')}` : `${cap(side(L.loser))} perderam ${plural(n, 'pedra', 'pedras')}`;
+    style = 'danger';
+    lines.push({ t: `A última liberdade era ${coordOf(L.idx)}. ${cap(foe)} jogaram ali, e pedras sem nenhuma liberdade saem do tabuleiro.`, c: 'danger' });
+    for (const s of L.stones) coachMarks.push({ ring: s, color: MARK.danger });
+    btns.push({ label: '▶ Ver de novo', onClick: replayLoss });
+    if (L.chance) {
+      const { count, born } = L.chance;
+      const back = game.moves.slice(count).filter(m => m.color === L.loser).length;
+      lines.push(born
+        ? { t: `${n === 1 ? 'Ela não tinha' : 'Elas não tinham'} salvação desde que ${mode === 'cpu' ? 'você jogou' : `${side(L.loser)} jogaram`} ali: o erro foi escolher um ponto já cercado.`, c: 'good' }
+        : { t: back === 1 ? 'No lance anterior ainda dava para salvar.' : `Ainda dava para salvar ${back} lances antes.`, c: 'good' });
+      btns.push({ label: born ? '↩ Voltar' : '↩ Voltar e salvar', cls: 'green', onClick: () => rewindTo(count) });
+    } else {
+      lines.push({ t: 'Essas pedras já estavam perdidas havia muitos lances.', c: 'mute' });
+    }
+  } else {
+    const t = describeLastMove();
+    if (t) lines.push({ t, c: 'mute' });
+  }
+
+  const d = dangers.find(x => x.saves.length);
+  const lost = dangers.filter(x => !x.saves.length);
+  if (d) {
+    if (!style) { title = d.atari ? 'Perigo: atari' : 'Atenção: grupo fraco'; style = d.atari ? 'danger' : 'warn'; }
+    const c = d.atari ? 'danger' : 'warn';
+    lines.push({
+      t: d.atari
+        ? `${cap(pieceName(d.stones, me))} tem 1 liberdade. Se ${foe} jogarem em ${coordOf(d.killer)}, ${d.stones.length === 1 ? 'ela sai' : 'ele sai inteiro'} do tabuleiro.`
+        : `${cap(pieceName(d.stones, me))} tem 2 liberdades. Se ${foe} jogarem em ${coordOf(d.killer)}, não há mais fuga.`,
+      c
+    });
+    const best = d.saves.slice(0, 2);
+    lines.push({ t: `Para proteger: ${joinOu(best.map(describeSave))}.`, c: 'good' });
+    coachMarks.push({ stones: d.stones, color: MARK[c] }, { dot: d.killer, color: MARK[c] });
+    for (const s of best) coachMarks.push({ ring: s.idx, color: MARK.good });
+    for (const o of dangers) if (o !== d && o.saves.length) coachMarks.push({ stones: o.stones, color: o.atari ? MARK.danger : MARK.warn });
+    const more = dangers.length - lost.length - 1;
+    if (more > 0) lines.push({ t: `Há mais ${plural(more, 'grupo seu em perigo', 'grupos seus em perigo')}.`, c: 'warn' });
+  }
+  if (lost.length) {
+    const o = lost[0];
+    for (const l of lost) coachMarks.push({ stones: l.stones, color: MARK.danger });
+    if (d || style) lines.push({ t: `${cap(pieceName(o.stones, me))} não tem mais salvação.`, c: 'danger' });
+    else lines.push({ t: `${cap(pieceName(o.stones, me))} não tem mais salvação: toda fuga acaba em captura. Não gaste pedras ali e jogue em outro lugar.`, c: 'danger' });
+  }
+  if (prey.length) {
+    const p = prey[0];
+    lines.push({ t: `Você pode capturar ${pieceName(p.stones, opp(me))} jogando em ${coordOf(p.lib)}.`, c: 'prey' });
+    for (const q of prey) coachMarks.push({ stones: q.stones, color: MARK.prey });
+    coachMarks.push({ dot: p.lib, color: MARK.prey });
+  }
+  if (!d && !lost.length && !prey.length && !coachLoss) {
+    const how = IS_TOUCH ? 'Toque numa pedra' : 'Passe o mouse numa pedra';
+    if (game.moves.length < 2) {
+      lines.push(
+        { t: 'Os pontos vazios ligados a uma pedra são as liberdades dela. Pedras da mesma cor encostadas formam um grupo e somam as liberdades. Sem nenhuma, o grupo inteiro é capturado.' },
+        { t: `${how} para ver as liberdades: verde é folgado, amarelo pede atenção e vermelho é atari.`, c: 'good' }
+      );
+    } else {
+      lines.push({ t: 'Nenhum grupo seu em perigo imediato.', c: 'good' }, { t: `${how} para ver as liberdades.`, c: 'mute' });
+    }
+  }
+  setBanner(title, lines, btns, style);
+  syncMarks();
+}
+
+// Aviso antes de um lance que prejudica quem joga. Devolve true se pediu confirmação.
+function warnRisk(idx) {
+  if (!coachOn() || idx < 0 || idx === coachRiskIdx) return false;
+  const me = game.turn;
+  const risk = moveRisk(game.N, game.cells, game.koPoint, idx, me);
+  if (!risk) return false;
+  coachRiskIdx = idx;
+  const at = coordOf(idx), n = risk.stones.length;
+  coachMarks = risk.type === 'atari'
+    ? [{ stones: risk.stones.filter(s => s !== idx), color: MARK.danger }, { ring: idx, color: MARK.danger }, { dot: risk.lib, color: MARK.danger }]
+    : [{ ring: idx, color: MARK.warn }];
+  setBanner(`Cuidado com ${at}`, [
+    risk.type === 'atari'
+      ? { t: `Jogando em ${at}, ${n === 1 ? 'sua pedra fica' : `seu grupo de ${n} pedras fica`} com 1 liberdade só. ${cap(side(opp(me)))} capturam em ${coordOf(risk.lib)} no lance seguinte.`, c: 'danger' }
+      : { t: `${at} é um olho do seu grupo. Preenchê-lo tira uma liberdade e pode matar o grupo.`, c: 'warn' }
+  ], [
+    { label: 'Escolher outro', cls: 'green', onClick: () => { pendingTouchIdx = -1; refreshCoach(); updateGhost(); updateHud(); } },
+    { label: 'Jogar mesmo assim', onClick: () => executeMove(idx, false) }
+  ], risk.type === 'atari' ? 'danger' : 'warn');
+  syncMarks();
+  return true;
+}
+
+// Clique ou toque numa pedra: mostra o grupo e as liberdades
+function inspectGroup(idx) {
+  if (inspectIdx >= 0 && getGroupInfo(game.N, game.cells, idx).stones.includes(inspectIdx)) { clearInspect(); return; }
+  inspectIdx = idx;
+  const g = getGroupInfo(game.N, game.cells, idx);
+  const l = g.libs.length;
+  showNote(`${cap(pieceName(g.stones, g.color))}: ${plural(l, 'liberdade', 'liberdades')}` +
+    (l <= 4 ? ` (${g.libs.map(coordOf).join(', ')})` : '') + (l === 1 ? '. Está em atari!' : '.'));
+  syncMarks();
+}
+function clearInspect() {
+  if (inspectIdx < 0) return;
+  inspectIdx = -1;
+  showNote('');
+  syncMarks();
+}
+
+// Volta a partida até o lance `count`, quando o grupo ainda podia ser salvo
+function rewindTo(count) {
+  if (!game || aiThinking || replaying) return;
+  while (game.moves.length > count) game.undo();
+  coachLoss = null;
+  clearInspect();
+  setHintMarker(-1);
+  pendingTouchIdx = -1;
+  syncBoardMeshes();
+  refreshCoach();
+  updateHud();
+  saveActiveMatch();
+}
+
+// Repete a última captura em câmera lenta
+async function replayLoss() {
+  const L = coachLoss, g = game;
+  if (!L || replaying || aiThinking || g.moves.length !== L.count) return;
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  replaying = true;
+  clearInspect();
+  setHintMarker(-1);
+  g.undo();
+  const foe = side(opp(L.loser));
+  coachMarks = [{ stones: L.stones, color: MARK.danger }, { dot: L.idx, color: MARK.danger }];
+  syncBoardMeshes();
+  updateHud();
+  setBanner('Antes da captura', [{ t: `${plural(L.stones.length, 'pedra tinha', 'pedras tinham')} uma única saída: ${coordOf(L.idx)}, o ponto vermelho.`, c: 'danger' }], [], 'danger');
+  await wait(2200);
+  if (game !== g) return;
+  const color = g.turn;
+  g.play(L.idx);
+  spawnDropAnim(L.idx, color);
+  spawnCaptureAnims(L.stones, L.loser, 3);
+  if ($('menu-overlay').hidden) stoneSoundAt(L.idx, 0, color);
+  coachMarks = L.stones.map(s => ({ ring: s, color: MARK.danger }));
+  syncBoardMeshes();
+  setBanner('A captura', [{ t: `${cap(foe)} ocupam ${coordOf(L.idx)}. Sem liberdades, as pedras saem do tabuleiro.`, c: 'danger' }], [], 'danger');
+  await wait(1900);
+  if (game !== g) return;
+  replaying = false;
+  refreshCoach();
+  updateHud();
 }
 
 function setHintMarker(idx) {
@@ -4163,6 +4603,7 @@ function setHintMarker(idx) {
 }
 
 function updateHud() {
+  requestLayout();
   if (!game || mode === 'menu') { $('hud').hidden = true; return; }
   $('hud').hidden = false;
 
@@ -4186,7 +4627,10 @@ function updateHud() {
   $('bt-undo').hidden = !(showTrainTools || mode === 'tsumego') || !game.moves.length;
   $('bt-pass').hidden = (mode === 'lesson' || mode === 'tsumego' || scoringMode);
   $('bt-resign').hidden = (mode === 'lesson' || mode === 'tsumego' || scoringMode);
-  $('bt-confirm').hidden = !(pendingTouchIdx >= 0 && needsConfirm());
+  // Com um lance por confirmar, a barra mostra só Confirmar e Cancelar (não muda de altura)
+  const confirming = pendingTouchIdx >= 0 && needsConfirm();
+  $('bt-confirm').hidden = $('bt-cancel').hidden = !confirming;
+  if (confirming) for (const id of ['bt-hint', 'bt-undo', 'bt-pass', 'bt-resign']) $(id).hidden = true;
 
   // Atualiza barra de avaliação
   if (!$('eval-wrap').hidden) {
@@ -4200,7 +4644,7 @@ function updateHud() {
 
 function updateGhost() {
   const idx = pendingTouchIdx >= 0 ? pendingTouchIdx : hoverIdx;
-  if (!game || scoringMode || aiThinking || idx < 0 || game.cells[idx] !== EMPTY || mode === 'menu') {
+  if (!game || scoringMode || aiThinking || replaying || idx < 0 || game.cells[idx] !== EMPTY || mode === 'menu') {
     ghostMesh.visible = false;
     return;
   }
@@ -4277,6 +4721,7 @@ function startMatch({ m, N, level = 2, hColor = BLACK, train = true, handicap = 
   aiThinking = false;
   pendingTouchIdx = -1;
   lessonSolved = false;
+  resetCoach();
   setHintMarker(-1);
   setBanner('', '');
 
@@ -4295,6 +4740,7 @@ function startMatch({ m, N, level = 2, hColor = BLACK, train = true, handicap = 
   updateHud();
   saveActiveMatch();
 
+  refreshCoach();
   if (mode === 'cpu' && game.turn !== humanColor) {
     triggerCpuTurn();
   }
@@ -4311,6 +4757,7 @@ function startLesson(index) {
   aiThinking = false;
   lessonSolved = false;
   pendingTouchIdx = -1;
+  resetCoach();
   setHintMarker(-1);
 
   game = new GoGame(L.N, 0, 0);
@@ -4342,7 +4789,8 @@ function startTsumego(index) {
   aiThinking = false;
   lessonSolved = false;
   pendingTouchIdx = -1;
-  tsumegoNode = T.tree;
+  resetCoach();
+  tsumegoNode = T.tree || null;
   setHintMarker(-1);
 
   game = new GoGame(T.N, 0, 0);
@@ -4367,8 +4815,9 @@ function startTsumego(index) {
 // EXECUÇÃO DE LANCES, IA E CONTAGEM FINAL
 // ========================================================================
 function executeMove(idx, isAi = false) {
-  if (!game || scoringMode) return false;
+  if (!game || scoringMode || replaying) return false;
   const movingColor = game.turn;
+  if (!isAi && game.checkMove(idx, movingColor).ok && warnRisk(idx)) return false;
   const res = game.play(idx);
   if (!res.ok) {
     playUiTone('err');
@@ -4378,6 +4827,8 @@ function executeMove(idx, isAi = false) {
 
   pendingTouchIdx = -1;
   setHintMarker(-1);
+  clearInspect();
+  if (coachOn()) noteLoss();
 
   if (idx >= 0) {
     spawnDropAnim(idx, movingColor);
@@ -4405,6 +4856,7 @@ function executeMove(idx, isAi = false) {
     refreshEstimate();
   }
 
+  refreshCoach();
   if (mode === 'cpu' && !isAi && game.turn !== humanColor) {
     triggerCpuTurn();
   }
@@ -4417,6 +4869,7 @@ async function triggerCpuTurn() {
   updateHud();
   updateGhost();
 
+  const asked = game;
   const snapshot = {
     N: game.N,
     cells: new Uint8Array(game.cells),
@@ -4432,7 +4885,8 @@ async function triggerCpuTurn() {
   // Pequeno respiro para o jogador ver sua própria pedra assentar
   await new Promise(r => setTimeout(r, 180));
   const { res } = await askWorker({ type: 'search', state: snapshot, level: cpuLevel, forHint: false });
-  if (!game || mode !== 'cpu' || scoringMode) { aiThinking = false; return; }
+  if (game !== asked) return; // outra partida começou enquanto a CPU pensava
+  if (mode !== 'cpu' || scoringMode) { aiThinking = false; return; }
 
   aiThinking = false;
   if (res.ownerMap) lastOwnerMap = res.ownerMap;
@@ -4456,9 +4910,10 @@ async function refreshEstimate() {
 }
 
 async function requestHint() {
-  if (!game || aiThinking || scoringMode) return;
+  if (!game || aiThinking || scoringMode || replaying) return;
   if (mode === 'tsumego') {
     const T = TSUMEGO[activeTsumegoIdx];
+    if (T.hunt && !game.moves.length) setHintMarker(T.first[1] * game.N + T.first[0]);
     const keys = tsumegoNode ? Object.keys(tsumegoNode).filter(k => tsumegoNode[k]) : [];
     if (keys.length) {
       const [hx, hy] = keys[0].split(',').map(Number);
@@ -4468,6 +4923,7 @@ async function requestHint() {
     return;
   }
   showToast('Analisando melhor lance...', 1200);
+  const asked = game, askedAt = game.moves.length;
   const snapshot = {
     N: game.N, cells: new Uint8Array(game.cells),
     turn: game.turn, komi: game.komi, koPoint: game.koPoint,
@@ -4476,14 +4932,16 @@ async function requestHint() {
     historyHashes: Array.from(game.hashSet)
   };
   const { res } = await askWorker({ type: 'search', state: snapshot, level: 4, forHint: true });
-  if (!game) return;
+  if (game !== asked || game.moves.length !== askedAt || replaying || scoringMode) return;
   $('toast').classList.remove('show');
+  showNote('');
+  coachRiskIdx = -1;
   if (res.ownerMap) lastOwnerMap = res.ownerMap;
   if (typeof res.blackWinRate === 'number') lastWinRateB = res.blackWinRate;
   setHintMarker(res.idx);
   const coord = idxToCoord(game.N, res.idx);
   setBanner(`Dica do Treinador · ${coord}`, res.reason, [
-    { label: 'Entendi', onClick: () => setBanner('', '') }
+    { label: 'Entendi', onClick: () => { setHintMarker(-1); refreshCoach(); } }
   ]);
   updateHud();
 }
@@ -4499,7 +4957,7 @@ function handleDidacticMove(idx) {
     const ok = L.targets.some(([tx, ty]) => tx === x && ty === y);
     if (!ok) {
       playUiTone('err');
-      showToast('Ainda não é essa interseção — releia o objetivo acima ou peça para mostrar o ponto.');
+      showToast('Ainda não é essa interseção. Releia o objetivo ou peça para mostrar o ponto.');
       return;
     }
     const res = game.play(idx);
@@ -4530,9 +4988,11 @@ function handleDidacticMove(idx) {
     const chk = game.checkMove(idx, BLACK);
     if (!chk.ok) { playUiTone('err'); showToast(chk.reason); return; }
 
+    const T = TSUMEGO[activeTsumegoIdx];
+    if (T.hunt) { playHuntMove(T, idx); return; }
     if (!branch) {
       playUiTone('err');
-      showToast('Esse lance permite que as brancas escapem ou vivam. Tente outro ponto!', 2400);
+      showToast('Esse lance não resolve o problema. Tente outro ponto!', 2400);
       return;
     }
     const res = game.play(idx);
@@ -4544,41 +5004,76 @@ function handleDidacticMove(idx) {
     updateHud();
 
     if (branch.win) {
-      lessonSolved = true;
-      setTimeout(() => playUiTone('ok'), 300);
-      progress.tsumego[TSUMEGO[activeTsumegoIdx].id] = true;
-      saveProg();
-      const btns = [];
-      if (activeTsumegoIdx + 1 < TSUMEGO.length) {
-        btns.push({ label: 'Próximo problema ▶', cls: 'green', onClick: () => startTsumego(activeTsumegoIdx + 1) });
-      }
-      btns.push({ label: 'Lista de problemas', onClick: () => openMenu('tsumego') });
-      setBanner('Problema resolvido!', branch.win, btns, 'ok');
+      solveTsumego(branch.win);
     } else if (branch.reply) {
-      aiThinking = true;
-      updateHud();
-      setTimeout(() => {
-        if (!game || mode !== 'tsumego') return;
-        const [rx, ry] = branch.reply;
-        const rIdx = ry * game.N + rx;
-        const rRes = game.play(rIdx);
-        spawnDropAnim(rIdx, WHITE);
-        if (rRes.captured && rRes.captured.length) spawnCaptureAnims(rRes.captured, BLACK);
-        stoneSoundAt(rIdx, rRes.captured ? rRes.captured.length : 0, WHITE);
-        tsumegoNode = branch.next;
-        aiThinking = false;
-        syncBoardMeshes();
-        updateHud();
-        showToast('Boa! Agora dê o golpe final.');
-      }, 420);
+      const [rx, ry] = branch.reply;
+      playTsumegoReply(ry * game.N + rx, () => { tsumegoNode = branch.next; });
     }
   }
+}
+
+function solveTsumego(text) {
+  lessonSolved = true;
+  setTimeout(() => playUiTone('ok'), 300);
+  progress.tsumego[TSUMEGO[activeTsumegoIdx].id] = true;
+  saveProg();
+  const btns = [];
+  if (activeTsumegoIdx + 1 < TSUMEGO.length) {
+    btns.push({ label: 'Próximo problema ▶', cls: 'green', onClick: () => startTsumego(activeTsumegoIdx + 1) });
+  }
+  btns.push({ label: 'Lista de problemas', onClick: () => openMenu('tsumego') });
+  setBanner('Problema resolvido!', text, btns, 'ok');
+}
+
+function playTsumegoReply(rIdx, then) {
+  const asked = game;
+  aiThinking = true;
+  updateHud();
+  setTimeout(() => {
+    if (game !== asked || mode !== 'tsumego') return;
+    const rRes = game.play(rIdx);
+    spawnDropAnim(rIdx, WHITE);
+    if (rRes.captured && rRes.captured.length) spawnCaptureAnims(rRes.captured, BLACK);
+    stoneSoundAt(rIdx, rRes.captured ? rRes.captured.length : 0, WHITE);
+    if (then) then();
+    aiThinking = false;
+    syncBoardMeshes();
+    updateHud();
+    showToast(rRes.captured && rRes.captured.length ? 'As brancas capturaram sua pedra. Olhe quantas liberdades elas têm agora!' : 'As brancas tentam fugir. Continue!');
+  }, 420);
+}
+
+// Problemas de caça: qualquer lance que mantenha a captura vale; se não, mostra a fuga
+function playHuntMove(T, idx) {
+  const target = T.hunt[1] * game.N + T.hunt[0];
+  const j = judgeHunt(game.N, { cells: game.cells, ko: game.koPoint }, idx, target);
+  if (!j || j.escape !== undefined) {
+    playUiTone('err');
+    if (j) coachMarks = [{ ring: idx, color: MARK.warn }, { dot: j.escape, color: MARK.danger }];
+    syncMarks();
+    showToast(j ? `Com ${coordOf(idx)}, as brancas escapam jogando em ${coordOf(j.escape)} (ponto vermelho). Tente outro!` : 'Lance inválido.', 5200);
+    return;
+  }
+  const res = game.play(idx);
+  coachMarks = null;
+  clearInspect();
+  showNote('');
+  spawnDropAnim(idx, BLACK);
+  if (res.captured.length) spawnCaptureAnims(res.captured, WHITE);
+  stoneSoundAt(idx, res.captured.length, BLACK);
+  setHintMarker(-1);
+  syncBoardMeshes();
+  updateHud();
+  if (j.captured) solveTsumego(T.win);
+  else playTsumegoReply(j.reply);
 }
 
 // Fase de marcação de pedras mortas e contagem final
 async function enterScoringPhase() {
   scoringMode = true;
   pendingTouchIdx = -1;
+  coachMarks = coachLoss = null;
+  clearInspect();
   deadSet.clear();
   setHintMarker(-1);
   updateHud();
@@ -4605,7 +5100,7 @@ function refreshScoringBanner() {
     `Pretas: ${sc.blackTotal} (${sc.blackTerr} terr. + ${sc.blackStones} pedras) · Brancas: ${sc.whiteTotal.toFixed(1)} (${sc.whiteTerr} terr. + ${sc.whiteStones} pedras + ${sc.komi} komi). Clique em qualquer grupo para alternar vivo/morto.`,
     [
       { label: '✓ Confirmar resultado', cls: 'green', onClick: () => finishMatch(sc, false) },
-      { label: 'Voltar a jogar', onClick: () => { scoringMode = false; game.passes = 0; deadSet.clear(); setBanner('', ''); syncBoardMeshes(); updateHud(); } }
+      { label: 'Voltar a jogar', onClick: () => { scoringMode = false; game.passes = 0; deadSet.clear(); syncBoardMeshes(); refreshCoach(); updateHud(); } }
     ],
     'warn'
   );
@@ -4665,7 +5160,15 @@ function finishMatch(sc, resignedColor = 0) {
 const ptrs = new Map();
 let dragMode = null; // 'orbit' | 'pan' | 'aim' | 'pinch'
 let downX = 0, downY = 0, movedDist = 0;
+let secondTap = false; // o toque caiu no ponto que já esperava confirmação
 let lastMidX = 0, lastMidY = 0, lastPinchDist = 0;
+
+// Pedra sob o ponteiro, para mostrar o grupo e as liberdades
+function stoneUnder(e) {
+  if (!canInspect()) return false;
+  const idx = screenToBoardIdx(e.clientX, e.clientY);
+  return idx >= 0 && game.cells[idx] !== EMPTY;
+}
 
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
@@ -4689,8 +5192,10 @@ canvas.addEventListener('pointerdown', e => {
     canvas.classList.add('grabbing');
   } else {
     dragMode = 'click';
-    if (e.pointerType === 'touch' && needsConfirm()) {
+    secondTap = false;
+    if (e.pointerType === 'touch' && needsConfirm() && !stoneUnder(e)) {
       const idx = screenToBoardIdx(e.clientX, e.clientY, 24);
+      secondTap = idx >= 0 && idx === pendingTouchIdx;
       if (idx >= 0 && game && game.cells[idx] === EMPTY) {
         pendingTouchIdx = idx;
         updateGhost(); updateHud(); updateInspectPill(idx);
@@ -4703,7 +5208,9 @@ canvas.addEventListener('pointermove', e => {
   if (!ptrs.has(e.pointerId)) {
     // Hover no desktop
     if (e.pointerType === 'mouse' && game && $('menu-overlay').hidden) {
+      const was = hoverIdx;
       hoverIdx = screenToBoardIdx(e.clientX, e.clientY);
+      if (hoverIdx !== was) syncMarks();
       updateGhost();
       updateInspectPill(hoverIdx);
     }
@@ -4719,7 +5226,8 @@ canvas.addEventListener('pointermove', e => {
     const midX = (a.x + b.x) / 2, midY = (a.y + b.y) / 2;
     const pd = Math.hypot(a.x - b.x, a.y - b.y);
     const scale = lastPinchDist / Math.max(20, pd);
-    camState.tDist = Math.max(0.95, Math.min(5.2, camState.tDist * scale));
+    autoFit = false;
+    camState.tDist = Math.max(0.95, Math.min(maxZoomOut(), camState.tDist * scale));
     const mdx = midX - lastMidX, mdy = midY - lastMidY;
     camState.tTx = Math.max(-0.9, Math.min(0.9, camState.tTx - mdx * 0.0022 * camState.tDist));
     camState.tTz = Math.max(-0.9, Math.min(0.9, camState.tTz - mdy * 0.0022 * camState.tDist));
@@ -4728,6 +5236,7 @@ canvas.addEventListener('pointermove', e => {
   }
 
   if (dragMode === 'orbit') {
+    autoFit = false;
     camState.tYaw -= dx * 0.0065;
     camState.tPitch = Math.max(0.32, Math.min(1.55, camState.tPitch + dy * 0.0055));
     camState.topMode = camState.tPitch > 1.48;
@@ -4736,6 +5245,7 @@ canvas.addEventListener('pointermove', e => {
   }
 
   if (dragMode === 'pan') {
+    autoFit = false;
     const s = 0.0018 * camState.tDist;
     const cy = Math.cos(camState.yaw), sy = Math.sin(camState.yaw);
     camState.tTx = Math.max(-0.95, Math.min(0.95, camState.tTx - (dx * cy + dy * sy) * s));
@@ -4759,18 +5269,21 @@ canvas.addEventListener('pointermove', e => {
 canvas.addEventListener('pointerup', e => {
   ptrs.delete(e.pointerId);
   canvas.classList.remove('grabbing');
-  if (dragMode === 'click' && movedDist < 14 && game && !aiThinking) {
-    const yOff = (e.pointerType === 'touch' && needsConfirm()) ? 24 : 0;
+  if (dragMode === 'click' && movedDist < 14 && game && !aiThinking && !replaying) {
+    const yOff = (e.pointerType === 'touch' && needsConfirm() && !stoneUnder(e)) ? 24 : 0;
     const idx = screenToBoardIdx(e.clientX, e.clientY, yOff);
     if (idx >= 0) {
       if (scoringMode) {
         toggleDeadGroup(idx);
+      } else if (game.cells[idx] !== EMPTY && canInspect()) {
+        inspectGroup(idx);
       } else if (e.pointerType === 'touch' && needsConfirm()) {
-        if (idx === pendingTouchIdx) {
+        if (secondTap && idx === pendingTouchIdx) {
           if (mode === 'lesson' || mode === 'tsumego') handleDidacticMove(idx);
           else if (!(mode === 'cpu' && game.turn !== humanColor)) executeMove(idx, false);
         } else if (game.cells[idx] === EMPTY) {
           pendingTouchIdx = idx;
+          clearInspect();
           updateGhost(); updateHud(); updateInspectPill(idx);
         }
       } else {
@@ -4785,7 +5298,8 @@ canvas.addEventListener('pointerup', e => {
 canvas.addEventListener('wheel', e => {
   if (!$('menu-overlay').hidden) return;
   e.preventDefault();
-  camState.tDist = Math.max(0.95, Math.min(5.2, camState.tDist * (1 + Math.sign(e.deltaY) * 0.09)));
+  autoFit = false;
+  camState.tDist = Math.max(0.95, Math.min(maxZoomOut(), camState.tDist * (1 + Math.sign(e.deltaY) * 0.09)));
 }, { passive: false });
 
 // Tela cheia no toque (requisito PWA do repositório)
@@ -4904,7 +5418,9 @@ $('cfg-confirm').addEventListener('click', () => {
   saveCfg(); syncCfgButtons(); updateHud();
 });
 $('cfg-atari').addEventListener('click', () => {
-  cfg.atari = !cfg.atari; saveCfg(); syncCfgButtons(); syncBoardMeshes();
+  cfg.atari = !cfg.atari; saveCfg(); syncCfgButtons();
+  if (game && !replaying && !scoringMode && (mode === 'cpu' || mode === 'pvp')) refreshCoach();
+  syncBoardMeshes();
 });
 $('cfg-sound').addEventListener('click', () => {
   cfg.sound = !cfg.sound; saveCfg(); syncCfgButtons();
@@ -4963,23 +5479,32 @@ $('bt-confirm').addEventListener('click', () => {
   if (mode === 'lesson' || mode === 'tsumego') handleDidacticMove(idx);
   else executeMove(idx, false);
 });
+$('bt-cancel').addEventListener('click', () => {
+  pendingTouchIdx = -1;
+  if (mode === 'cpu' || mode === 'pvp') refreshCoach();
+  updateGhost(); updateHud();
+});
 $('bt-undo').addEventListener('click', () => {
-  if (!game || aiThinking || scoringMode || !game.moves.length) return;
+  if (!game || aiThinking || scoringMode || replaying || !game.moves.length) return;
   if (mode === 'tsumego') { startTsumego(activeTsumegoIdx); return; }
   game.undo();
   if (mode === 'cpu' && game.turn !== humanColor && game.moves.length) game.undo();
+  coachLoss = null;
+  clearInspect();
   setHintMarker(-1);
   syncBoardMeshes();
+  refreshCoach();
   updateHud();
   saveActiveMatch();
+  if (mode === 'cpu' && game.turn !== humanColor) triggerCpuTurn();
 });
 $('bt-pass').addEventListener('click', () => {
-  if (!game || aiThinking || scoringMode) return;
+  if (!game || aiThinking || scoringMode || replaying) return;
   if (mode === 'cpu' && game.turn !== humanColor) return;
   executeMove(-1, false);
 });
 $('bt-resign').addEventListener('click', () => {
-  if (!game || aiThinking || scoringMode) return;
+  if (!game || aiThinking || scoringMode || replaying) return;
   const loser = mode === 'cpu' ? humanColor : game.turn;
   finishMatch(null, loser);
 });
@@ -5064,9 +5589,7 @@ function animate(now) {
     const pulse = 1 + Math.sin(now * 0.006) * 0.12;
     hintRing.scale.setScalar(stoneRadius * pulse);
   }
-  if (atariInst.count > 0) {
-    atariMat.opacity = 0.55 + Math.sin(now * 0.007) * 0.28;
-  }
+  markStoneInst.material.opacity = 0.82 + Math.sin(now * 0.006) * 0.16;
 
   updateCamera(dt);
   renderer.render(scene, camera);

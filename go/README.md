@@ -4,10 +4,21 @@ Jogo de **Baduk (Go)** em 3D no estilo de salão tradicional, num único arquivo
 
 ## Modos
 
-- **Contra CPU:** tabuleiros **9×9**, **13×13** e **19×19**, cinco níveis de força (de Iniciante a Mestre), escolha de cor, vantagem (*handicap* de 2 ou 4 pedras) e opção **Treino** (barra de avaliação, mapa de território em 3D, aviso de *atari*, inspeção de liberdades, dica do treinador e desfazer) ou **Valendo**.
+- **Contra CPU:** tabuleiros **9×9**, **13×13** e **19×19**, cinco níveis de força (de Iniciante a Mestre), escolha de cor, vantagem (*handicap* de 2 ou 4 pedras) e opção **Treino** (treinador, barra de avaliação, mapa de território em 3D, dica e desfazer) ou **Valendo**.
 - **2 Jogadores:** partida local no mesmo aparelho, nos três tamanhos de tabuleiro.
 - **Aprender (7 lições interativas em 3D):** liberdades e captura, atari e fuga, grupos conectados, suicídio e regra do Ko, vida e morte (dois olhos), corte e conexão, e fechamento de território.
-- **Problemas (10 Tsumego):** desafios de captura e vida-e-morte em 3D (Atari direto, Duplo Atari, Boca de Tigre, Dois Olhos, Matar no Canto, Rede/Geta, Snapback, Olho Falso, Escada/Shicho e Ponto Vital no Lado).
+- **Problemas (10 Tsumego):** desafios de captura e vida-e-morte em 3D (Atari direto, Duplo Atari, Boca de Tigre, Dois Olhos, Matar no Canto, Rede/Geta, Snapback, Olho Falso, Escada/Shicho e Ponto Vital). Nos de perseguição (Rede, Snapback e Escada), o programa lê a posição: aceita qualquer lance que capture e, no erro, mostra por onde as brancas fogem.
+
+## Treinador
+
+No Treino, um painel ao lado do tabuleiro (embaixo dele, no celular em pé) acompanha a partida. A câmera encaixa o goban no espaço que sobra, para nenhum painel cobrir as interseções.
+
+- **Perigo:** aponta o grupo em *atari* ou que pode ser perseguido até a captura, o ponto onde o adversário ataca e os lances que salvam (estender, conectar, capturar quem ataca, reforçar). Quando não há salvação, diz para abandonar o grupo.
+- **Perda:** explica a captura, repete em câmera lenta (**Ver de novo**) e volta ao último momento em que ainda dava para salvar as pedras (**Voltar e salvar**).
+- **Lance arriscado:** pede confirmação antes de um lance que fica em *atari* sem compensação ou que preenche o próprio olho.
+- **Liberdades:** passar o mouse, clicar ou tocar numa pedra destaca o grupo e as liberdades. Verde: 3 ou mais; amarelo: 2; vermelho: 1. Azul marca o que você pode capturar.
+
+A leitura (`readDangers`, `findSaves`, `moveRisk` e `judgeHunt`, no bloco `nucleo`) cobre só perseguições em *atari*: grupo com 3 ou mais liberdades conta como fora de perigo imediato, mesmo que não tenha dois olhos.
 
 ## Regras e Contagem
 
@@ -19,7 +30,7 @@ Jogo de **Baduk (Go)** em 3D no estilo de salão tradicional, num único arquivo
 ## Controles
 
 - **Jogar (computador):** passe o mouse para visualizar a pedra fantasma e clique na interseção.
-- **Jogar (celular):** nos tabuleiros 13×13 e 19×19 (configurável em *Opções*), o toque posiciona a pedra fantasma com deslocamento acima do dedo; ajuste arrastando e toque em **Confirmar** (ou toque novamente no mesmo ponto).
+- **Jogar (celular):** nos tabuleiros 13×13 e 19×19 (configurável em *Opções*), o toque posiciona a pedra fantasma com deslocamento acima do dedo; ajuste arrastando e toque em **Confirmar** (ou toque novamente no mesmo ponto). Tocar numa pedra mostra o grupo e as liberdades.
 - **Câmera 3D:** botão direito do mouse (ou arrastar fora/com 2 dedos) gira ao redor do goban; `Shift` + arrastar (ou botão do meio / 2 dedos) desloca a câmera; roda do mouse ou pinça controla o zoom.
 - **Atalhos no teclado:** `V` alterna entre vista 3D e vista de cima, `R` centraliza a câmera, `T` mostra/oculta estimativa de território (Treino), `H` pede dica, `Z` desfaz lance (Treino), `P` passa a vez, `M` liga/desliga o som e `Esc` abre pausa/opções.
 
@@ -31,6 +42,6 @@ Jogo de **Baduk (Go)** em 3D no estilo de salão tradicional, num único arquivo
 
 Armazenados no `localStorage` com o prefixo `go-`:
 
-- `go-cfg`: opções de partida, coordenadas, confirmação no toque, aviso de *atari* e som.
+- `go-cfg`: opções de partida, coordenadas, confirmação no toque, treinador (`atari`) e som.
 - `go-partida`: partida em andamento para continuar depois.
 - `go-progresso`: lições concluídas, problemas Tsumego resolvidos e estatísticas.
