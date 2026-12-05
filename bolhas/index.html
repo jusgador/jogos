@@ -550,109 +550,679 @@ const dadosInfinito = carregarJSON(LS_INF, { recorde: 0, maiorCombo: 1, ondas: 0
 const dadosDiario = carregarJSON(LS_DIA, { datas: [], sequencia: 0, melhor: 0 });
 
 // ============================================================================
-// 3. ÁUDIO PROCEDURAL (WEB AUDIO API)
+// 3. ÁUDIO PROCEDURAL (WEB AUDIO API — SÍNTESE ORGÂNICA E ESPACIAL)
 // ============================================================================
 let audioCtx = null;
+let audioBus = null;
+const sfxUltimos = Object.create(null);
+
+function gerarBufferRuido(ctx, dur, rosa = false) {
+  const len = Math.floor(ctx.sampleRate * dur);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  if (!rosa) {
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  } else {
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      b0 = 0.99886 * b0 + w * 0.0555179;
+      b1 = 0.99332 * b1 + w * 0.0750759;
+      b2 = 0.96900 * b2 + w * 0.1538520;
+      b3 = 0.86650 * b3 + w * 0.3104856;
+      b4 = 0.55000 * b4 + w * 0.5329522;
+      b5 = -0.7616 * b5 - w * 0.0168980;
+      d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11;
+      b6 = w * 0.115926;
+    }
+  }
+  return buf;
+}
+
+function gerarImpulseReverb(ctx, dur = 0.62, decaimento = 3.2) {
+  const sr = ctx.sampleRate;
+  const len = Math.floor(sr * dur);
+  const preDelay = Math.floor(sr * 0.012);
+  const buf = ctx.createBuffer(2, len, sr);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch);
+    let lp = 0;
+    for (let i = preDelay; i < len; i++) {
+      const t = (i - preDelay) / (len - preDelay);
+      const env = Math.pow(1 - t, decaimento) * (1 - Math.exp(-t * 45));
+      const raw = (Math.random() * 2 - 1) * env;
+      // Suavização leve para soar cristalino e aveludado (sem chiado metálico)
+      lp = lp * 0.42 + raw * 0.58;
+      d[i] = lp;
+    }
+  }
+  return buf;
+}
+
 function garantirAudio() {
   if (!config.som) return null;
   if (!audioCtx) {
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (AC) audioCtx = new AC();
+    if (!AC) return null;
+    audioCtx = new AC();
+
+    const comp = audioCtx.createDynamicsCompressor();
+    comp.threshold.value = -14;
+    comp.knee.value = 12;
+    comp.ratio.value = 6;
+    comp.attack.value = 0.003;
+    comp.release.value = 0.14;
+    comp.connect(audioCtx.destination);
+
+    const master = audioCtx.createGain();
+    master.gain.value = 0.88;
+    master.connect(comp);
+
+    const dry = audioCtx.createGain();
+    dry.gain.value = 1.0;
+    dry.connect(master);
+
+    let revSend = null;
+    try {
+      revSend = audioCtx.createGain();
+      revSend.gain.value = 1.0;
+      const revHP = audioCtx.createBiquadFilter();
+      revHP.type = 'highpass';
+      revHP.frequency.value = 360;
+      const revLP = audioCtx.createBiquadFilter();
+      revLP.type = 'lowpass';
+      revLP.frequency.value = 5400;
+      const conv = audioCtx.createConvolver();
+      conv.buffer = gerarImpulseReverb(audioCtx, 0.62, 3.3);
+      const revWet = audioCtx.createGain();
+      revWet.gain.value = 0.28;
+      revSend.connect(revHP);
+      revHP.connect(revLP);
+      revLP.connect(conv);
+      conv.connect(revWet);
+      revWet.connect(master);
+    } catch (e) {
+      revSend = null;
+    }
+
+    audioBus = {
+      master,
+      dry,
+      revSend,
+      ruidoBranco: gerarBufferRuido(audioCtx, 1.5, false),
+      ruidoRosa: gerarBufferRuido(audioCtx, 1.5, true),
+    };
   }
   if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  if (audioBus) {
+    const agora = audioCtx.currentTime;
+    audioBus.master.gain.cancelScheduledValues(agora);
+    audioBus.master.gain.setTargetAtTime(0.88, agora, 0.015);
+  }
   return audioCtx;
 }
 
-const ESCALA = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.50];
+function silenciarAudioImediato() {
+  if (audioCtx && audioBus) {
+    const agora = audioCtx.currentTime;
+    audioBus.master.gain.cancelScheduledValues(agora);
+    audioBus.master.gain.setTargetAtTime(0.0001, agora, 0.02);
+  }
+}
 
-function tocarTom(freq, dur, tipo = 'sine', vol = 0.14, atraso = 0, freqFim = null) {
-  const ctx = garantirAudio();
-  if (!ctx) return;
-  const t0 = ctx.currentTime + atraso;
+function xParaPan(x) {
+  if (typeof x !== 'number' || Number.isNaN(x)) return 0;
+  return Math.max(-0.58, Math.min(0.58, ((x / W) * 2 - 1) * 0.58));
+}
+
+function podeTocar(chave, minSeg) {
+  if (!audioCtx) return true;
+  const agora = audioCtx.currentTime;
+  const ult = sfxUltimos[chave] || -10;
+  if (agora - ult < minSeg) return false;
+  sfxUltimos[chave] = agora;
+  return true;
+}
+
+function criarSaida(ctx, pan = 0, rev = 0) {
+  let entrada;
+  if (pan !== 0 && typeof ctx.createStereoPanner === 'function') {
+    const p = ctx.createStereoPanner();
+    p.pan.value = Math.max(-0.7, Math.min(0.7, pan));
+    p.connect(audioBus.dry);
+    entrada = p;
+  } else {
+    const g = ctx.createGain();
+    g.connect(audioBus.dry);
+    entrada = g;
+  }
+  if (rev > 0 && audioBus.revSend) {
+    const send = ctx.createGain();
+    send.gain.value = rev;
+    entrada.connect(send);
+    send.connect(audioBus.revSend);
+  }
+  return entrada;
+}
+
+function tocarVoz(ctx, opts) {
+  const {
+    freq, freqMid = null, midRatio = 0.35, freqFim = null,
+    dur = 0.12, tipo = 'sine', vol = 0.14, atraso = 0,
+    ataque = 0.004, pan = 0, rev = 0,
+    filtroTipo = null, filtroHz = 2000, filtroFim = null, filtroQ = 1.0,
+    detune = 0,
+  } = opts;
+  const t0 = ctx.currentTime + Math.max(0, atraso);
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
   osc.type = tipo;
-  osc.frequency.setValueAtTime(freq, t0);
-  if (freqFim !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(25, freqFim), t0 + dur);
+  if (detune) osc.detune.setValueAtTime(detune, t0);
+  osc.frequency.setValueAtTime(Math.max(20, freq), t0);
+  if (freqMid !== null) {
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqMid), t0 + dur * midRatio);
+    if (freqFim !== null) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqFim), t0 + dur);
+    }
+  } else if (freqFim !== null) {
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqFim), t0 + dur);
+  }
+
+  const atk = Math.min(ataque, dur * 0.4);
   gain.gain.setValueAtTime(0.0001, t0);
-  gain.gain.linearRampToValueAtTime(vol, t0 + 0.012);
+  gain.gain.linearRampToValueAtTime(vol, t0 + atk);
   gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
+
+  let fim = osc;
+  if (filtroTipo) {
+    const f = ctx.createBiquadFilter();
+    f.type = filtroTipo;
+    f.Q.value = filtroQ;
+    f.frequency.setValueAtTime(Math.max(40, filtroHz), t0);
+    if (filtroFim !== null) {
+      f.frequency.exponentialRampToValueAtTime(Math.max(40, filtroFim), t0 + dur);
+    }
+    fim.connect(f);
+    fim = f;
+  }
+
+  const saida = criarSaida(ctx, pan, rev);
+  fim.connect(gain);
+  gain.connect(saida);
   osc.start(t0);
-  osc.stop(t0 + dur + 0.02);
+  osc.stop(t0 + dur + 0.025);
 }
 
-function tocarRuido(dur, vol = 0.12, filtroHz = 1200, atraso = 0) {
-  const ctx = garantirAudio();
-  if (!ctx) return;
-  const t0 = ctx.currentTime + atraso;
-  const len = Math.floor(ctx.sampleRate * dur);
-  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-  const data = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+function tocarRuidoFx(ctx, opts) {
+  const {
+    dur = 0.1, vol = 0.12, atraso = 0, ataque = 0.003,
+    rosa = true, filtroTipo = 'bandpass', filtroHz = 1200,
+    filtroFim = null, filtroQ = 1.4, pan = 0, rev = 0,
+  } = opts;
+  const t0 = ctx.currentTime + Math.max(0, atraso);
+  const buf = rosa ? audioBus.ruidoRosa : audioBus.ruidoBranco;
   const src = ctx.createBufferSource();
   src.buffer = buf;
+  const offset = Math.random() * Math.max(0.05, buf.duration - dur - 0.05);
+
   const filt = ctx.createBiquadFilter();
-  filt.type = 'bandpass';
-  filt.frequency.setValueAtTime(filtroHz, t0);
+  filt.type = filtroTipo;
+  filt.Q.value = filtroQ;
+  filt.frequency.setValueAtTime(Math.max(40, filtroHz), t0);
+  if (filtroFim !== null) {
+    filt.frequency.exponentialRampToValueAtTime(Math.max(40, filtroFim), t0 + dur);
+  }
+
   const gain = ctx.createGain();
-  gain.gain.setValueAtTime(vol, t0);
+  const atk = Math.min(ataque, dur * 0.35);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.linearRampToValueAtTime(vol, t0 + atk);
   gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  src.connect(filt); filt.connect(gain); gain.connect(ctx.destination);
-  src.start(t0);
+
+  const saida = criarSaida(ctx, pan, rev);
+  src.connect(filt);
+  filt.connect(gain);
+  gain.connect(saida);
+  src.start(t0, offset, dur + 0.02);
 }
 
+// Escala luminosa Mi Maior Pentatônica (aveludada e mágica em combos longos)
+const ESCALA_POP = [
+  329.63, 369.99, 440.00, 493.88, 554.37,
+  659.25, 739.99, 880.00, 987.77, 1108.73,
+  1318.51, 1479.98, 1760.00,
+];
+const CALDEIRAO_NOTAS = [392.00, 493.88, 659.25, 493.88, 392.00];
+let caldeiraoStreak = 0;
+let caldeiraoUltTempo = -10;
+
 const SFX = {
-  tiro() { tocarTom(280, 0.11, 'triangle', 0.13, 0, 620); },
-  ricochete() { tocarTom(740, 0.06, 'sine', 0.09, 0, 520); },
-  encaixe() { tocarTom(190, 0.07, 'sine', 0.10, 0, 125); },
-  troca() { tocarTom(420, 0.06, 'sine', 0.09, 0, 660); },
-  pop(idx = 0) {
-    const f = ESCALA[Math.min(ESCALA.length - 1, idx % ESCALA.length)] * (idx >= ESCALA.length ? 1.5 : 1);
-    tocarTom(f, 0.14, 'sine', 0.15, idx * 0.028, f * 1.45);
+  clique() {
+    const ctx = garantirAudio();
+    if (!ctx || !podeTocar('clique', 0.035)) return;
+    tocarVoz(ctx, { freq: 920, freqFim: 680, dur: 0.032, tipo: 'sine', vol: 0.045, ataque: 0.002, rev: 0.12 });
+    tocarRuidoFx(ctx, { dur: 0.016, vol: 0.03, rosa: false, filtroHz: 3200, filtroQ: 2.2 });
   },
-  corrente() {
-    tocarRuido(0.14, 0.18, 2800);
-    tocarTom(1150, 0.11, 'square', 0.07, 0, 680);
+
+  tiro(kind = 'normal') {
+    const ctx = garantirAudio();
+    if (!ctx) return;
+    const jit = 0.97 + Math.random() * 0.06;
+    if (kind === 'bomb') {
+      // Impulso mais encorpado para bomba
+      tocarVoz(ctx, { freq: 118 * jit, freqFim: 225 * jit, dur: 0.09, tipo: 'sine', vol: 0.16, ataque: 0.003, rev: 0.1 });
+      tocarRuidoFx(ctx, { dur: 0.095, vol: 0.14, rosa: true, filtroHz: 420, filtroFim: 1450, filtroQ: 1.8 });
+    } else if (kind === 'lightning') {
+      // Disparo ágil com faísca elétrica
+      tocarVoz(ctx, { freq: 210 * jit, freqFim: 520 * jit, dur: 0.075, tipo: 'triangle', vol: 0.12, ataque: 0.002, filtroTipo: 'lowpass', filtroHz: 2400, rev: 0.16 });
+      tocarRuidoFx(ctx, { dur: 0.065, vol: 0.11, rosa: false, filtroHz: 2800, filtroFim: 4600, filtroQ: 2.6, rev: 0.15 });
+    } else {
+      // "Thwip" pneumático-arcano elástico e limpo
+      tocarVoz(ctx, { freq: 155 * jit, freqMid: 315 * jit, midRatio: 0.55, freqFim: 270 * jit, dur: 0.072, tipo: 'sine', vol: 0.135, ataque: 0.003, rev: 0.08 });
+      tocarRuidoFx(ctx, { dur: 0.082, vol: 0.11, rosa: true, filtroHz: 560, filtroFim: 2150, filtroQ: 2.2, rev: 0.06 });
+      tocarVoz(ctx, { freq: 860 * jit, freqFim: 1280 * jit, dur: 0.032, tipo: 'sine', vol: 0.032, ataque: 0.002, rev: 0.14 });
+      if (kind === 'rainbow') {
+        tocarVoz(ctx, { freq: 1046.5, freqFim: 1568, dur: 0.11, tipo: 'sine', vol: 0.055, ataque: 0.006, rev: 0.35 });
+      }
+    }
   },
-  gelo() {
-    tocarTom(1480, 0.12, 'triangle', 0.10, 0, 2100);
-    tocarRuido(0.10, 0.10, 3600);
+
+  ricochete(x = W / 2, bounces = 1) {
+    const ctx = garantirAudio();
+    if (!ctx || !podeTocar('ricochete', 0.03)) return;
+    const pan = xParaPan(x);
+    const mult = (1 + Math.min(3, Math.max(0, bounces - 1)) * 0.14) * (0.98 + Math.random() * 0.04);
+    // Ping elástico de cristal
+    tocarVoz(ctx, { freq: 660 * mult, freqMid: 930 * mult, midRatio: 0.22, freqFim: 820 * mult, dur: 0.09, tipo: 'sine', vol: 0.115, ataque: 0.002, pan, rev: 0.28 });
+    tocarVoz(ctx, { freq: 1840 * mult, freqFim: 1680 * mult, dur: 0.06, tipo: 'sine', vol: 0.042, ataque: 0.002, pan, rev: 0.36 });
+    tocarRuidoFx(ctx, { dur: 0.015, vol: 0.048, rosa: false, filtroHz: 3400, filtroQ: 3.0, pan });
   },
-  bomba() {
-    tocarTom(130, 0.34, 'sawtooth', 0.22, 0, 32);
-    tocarRuido(0.32, 0.25, 420);
+
+  encaixe(x = W / 2) {
+    const ctx = garantirAudio();
+    if (!ctx) return;
+    const pan = xParaPan(x);
+    const jit = 0.96 + Math.random() * 0.08;
+    // Encaixe suave vítreo/emborrachado
+    tocarVoz(ctx, { freq: 275 * jit, freqFim: 162 * jit, dur: 0.064, tipo: 'sine', vol: 0.13, ataque: 0.003, pan, rev: 0.08 });
+    tocarRuidoFx(ctx, { dur: 0.022, vol: 0.085, rosa: true, filtroHz: 940, filtroQ: 2.8, pan });
+    tocarVoz(ctx, { freq: 540 * jit, freqFim: 420 * jit, dur: 0.028, tipo: 'sine', vol: 0.028, ataque: 0.002, pan });
   },
-  raio() {
-    tocarTom(980, 0.22, 'sawtooth', 0.14, 0, 220);
-    tocarRuido(0.20, 0.18, 2200);
+
+  troca() {
+    const ctx = garantirAudio();
+    if (!ctx) return;
+    tocarRuidoFx(ctx, { dur: 0.045, vol: 0.06, rosa: true, filtroHz: 1100, filtroFim: 2200, filtroQ: 2.0 });
+    tocarVoz(ctx, { freq: 440, freqFim: 523.25, dur: 0.048, tipo: 'sine', vol: 0.075, ataque: 0.003, rev: 0.16 });
+    tocarVoz(ctx, { freq: 587.33, freqFim: 659.25, dur: 0.058, tipo: 'sine', vol: 0.075, atraso: 0.032, ataque: 0.003, rev: 0.2 });
   },
+
+  feiticoEquipar(id) {
+    const ctx = garantirAudio();
+    if (!ctx) return;
+    if (id === 'lightning') {
+      [659.25, 987.77, 1318.51].forEach((f, i) => {
+        tocarVoz(ctx, { freq: f, dur: 0.11, tipo: 'triangle', vol: 0.075, atraso: i * 0.032, filtroTipo: 'lowpass', filtroHz: 3600, rev: 0.32 });
+      });
+      tocarRuidoFx(ctx, { dur: 0.055, vol: 0.08, rosa: false, filtroHz: 3600, filtroQ: 2.6, atraso: 0.02, rev: 0.2 });
+    } else if (id === 'rainbow') {
+      [523.25, 659.25, 783.99, 987.77, 1318.51].forEach((f, i) => {
+        tocarVoz(ctx, { freq: f, dur: 0.16, tipo: 'sine', vol: 0.068, atraso: i * 0.026, pan: (i - 2) * 0.16, rev: 0.44 });
+      });
+    } else if (id === 'bomb') {
+      tocarVoz(ctx, { freq: 135, freqFim: 210, dur: 0.14, tipo: 'sine', vol: 0.15, rev: 0.18 });
+      tocarVoz(ctx, { freq: 392, freqFim: 523.25, dur: 0.13, tipo: 'triangle', vol: 0.07, atraso: 0.03, filtroTipo: 'lowpass', filtroHz: 1800, rev: 0.28 });
+    } else if (id === 'fireball') {
+      tocarRuidoFx(ctx, { dur: 0.18, vol: 0.13, rosa: true, filtroHz: 320, filtroFim: 1250, filtroQ: 1.6, rev: 0.2 });
+      tocarVoz(ctx, { freq: 293.66, freqFim: 440, dur: 0.15, tipo: 'triangle', vol: 0.08, filtroTipo: 'lowpass', filtroHz: 1600, rev: 0.3 });
+    } else {
+      this.troca();
+    }
+  },
+
+  feiticoCancelar() {
+    const ctx = garantirAudio();
+    if (!ctx) return;
+    tocarVoz(ctx, { freq: 523.25, freqFim: 440, dur: 0.055, tipo: 'sine', vol: 0.075, rev: 0.14 });
+    tocarVoz(ctx, { freq: 392.00, freqFim: 329.63, dur: 0.065, tipo: 'sine', vol: 0.07, atraso: 0.032, rev: 0.16 });
+  },
+
+  negado() {
+    const ctx = garantirAudio();
+    if (!ctx || !podeTocar('negado', 0.12)) return;
+    tocarVoz(ctx, { freq: 175, freqFim: 140, dur: 0.075, tipo: 'sine', vol: 0.11, ataque: 0.004 });
+    tocarVoz(ctx, { freq: 145, freqFim: 112, dur: 0.09, tipo: 'sine', vol: 0.095, atraso: 0.055, ataque: 0.004 });
+  },
+
+  manaPronta() {
+    const ctx = garantirAudio();
+    if (!ctx || !podeTocar('manaPronta', 0.45)) return;
+    tocarVoz(ctx, { freq: 880, dur: 0.16, tipo: 'sine', vol: 0.052, ataque: 0.005, rev: 0.45 });
+    tocarVoz(ctx, { freq: 1318.51, dur: 0.22, tipo: 'sine', vol: 0.055, atraso: 0.055, ataque: 0.005, rev: 0.5 });
+  },
+
+  pop(idx = 0, combo = 0, x = W / 2) {
+    const ctx = garantirAudio();
+    if (!ctx) return;
+    // Em explosões gigantes (14+ bolhas), concentra sem saturar nem atrasar demais
+    if (idx > 16) return;
+    const pan = xParaPan(x);
+    const passo = Math.min(ESCALA_POP.length - 1, idx + Math.min(5, Math.max(0, combo)));
+    const f = ESCALA_POP[passo] * (0.992 + Math.random() * 0.016);
+    const atraso = idx <= 10 ? idx * 0.034 : 0.34 + (idx - 10) * 0.022;
+    const atenuar = idx > 7 ? Math.max(0.55, 1 - (idx - 7) * 0.06) : 1;
+
+    // 1) "Bloop" líquido característico de bolha estourando (chirp ascendente rápido)
+    tocarVoz(ctx, {
+      freq: f * 0.58, freqMid: f * 1.12, midRatio: 0.28, freqFim: f * 1.32,
+      dur: 0.088, tipo: 'sine', vol: 0.155 * atenuar, atraso, ataque: 0.0025, pan, rev: 0.18,
+    });
+    // 2) Estalo nítido da película de ar
+    tocarRuidoFx(ctx, {
+      dur: 0.017, vol: 0.08 * atenuar, atraso, ataque: 0.001,
+      rosa: false, filtroHz: Math.min(5200, Math.max(1700, f * 2.8)), filtroQ: 2.5, pan, rev: 0.08,
+    });
+    // 3) Brilho cristalino arcano (harmônico agudo suave)
+    tocarVoz(ctx, {
+      freq: f * 2.0, freqFim: f * 2.02,
+      dur: 0.115, tipo: 'sine', vol: 0.042 * atenuar, atraso: atraso + 0.004, ataque: 0.004, pan, rev: 0.38,
+    });
+  },
+
+  combo(nivel = 2) {
+    const ctx = garantirAudio();
+    if (!ctx || !podeTocar('combo', 0.15)) return;
+    const baseIdx = Math.min(ESCALA_POP.length - 4, 2 + Math.min(6, nivel - 2));
+    const n1 = ESCALA_POP[baseIdx];
+    const n2 = ESCALA_POP[baseIdx + 2];
+    const n3 = ESCALA_POP[baseIdx + 3];
+    tocarVoz(ctx, { freq: n1, dur: 0.20, tipo: 'sine', vol: 0.065, atraso: 0.08, pan: -0.22, rev: 0.45 });
+    tocarVoz(ctx, { freq: n2, dur: 0.22, tipo: 'sine', vol: 0.070, atraso: 0.125, pan: 0.22, rev: 0.48 });
+    if (nivel >= 3) {
+      tocarVoz(ctx, { freq: n3, dur: 0.28, tipo: 'sine', vol: 0.065, atraso: 0.17, pan: 0, rev: 0.52 });
+    }
+  },
+
+  avalanche(qtd = 4) {
+    const ctx = garantirAudio();
+    if (!ctx || !podeTocar('avalanche', 0.22)) return;
+    const intens = Math.min(1, 0.55 + qtd * 0.05);
+    tocarRuidoFx(ctx, {
+      dur: 0.24, vol: 0.085 * intens, rosa: true,
+      filtroHz: 480, filtroFim: 1850, filtroQ: 1.5, rev: 0.28,
+    });
+    const brilhos = [659.25, 880, 1108.73, 1318.51];
+    brilhos.forEach((f, i) => {
+      tocarVoz(ctx, {
+        freq: f, dur: 0.15, tipo: 'sine', vol: 0.045 * intens,
+        atraso: i * 0.032, pan: (i - 1.5) * 0.22, rev: 0.44,
+      });
+    });
+  },
+
+  arcoIris(x = W / 2) {
+    const ctx = garantirAudio();
+    if (!ctx || !podeTocar('arcoIris', 0.12)) return;
+    const pan = xParaPan(x);
+    [523.25, 659.25, 783.99, 987.77, 1318.51].forEach((f, i) => {
+      tocarVoz(ctx, {
+        freq: f, dur: 0.24, tipo: 'sine', vol: 0.078,
+        atraso: i * 0.028, pan: Math.max(-0.55, Math.min(0.55, pan + (i - 2) * 0.14)), rev: 0.48,
+      });
+      tocarVoz(ctx, {
+        freq: f * 2, dur: 0.16, tipo: 'sine', vol: 0.025,
+        atraso: i * 0.028 + 0.008, pan, rev: 0.52,
+      });
+    });
+  },
+
+  corrente(x = W / 2) {
+    const ctx = garantirAudio();
+    if (!ctx || !podeTocar('corrente', 0.045)) return;
+    const pan = xParaPan(x);
+    const jit = 0.95 + Math.random() * 0.1;
+    // Estalo e tilintar metálico realista (parciais inarmônicos + transiente agudo)
+    [1180, 1810, 2670, 3890].forEach((f, i) => {
+      tocarVoz(ctx, {
+        freq: f * jit, freqFim: f * jit * 0.96,
+        dur: 0.13 - i * 0.018, tipo: i === 0 ? 'triangle' : 'sine',
+        vol: 0.062 - i * 0.009, atraso: i * 0.006, ataque: 0.0015, pan, rev: 0.3,
+      });
+    });
+    tocarVoz(ctx, { freq: 480 * jit, freqFim: 260 * jit, dur: 0.055, tipo: 'sine', vol: 0.09, ataque: 0.002, pan });
+    tocarRuidoFx(ctx, { dur: 0.075, vol: 0.125, rosa: false, filtroTipo: 'highpass', filtroHz: 2600, filtroQ: 1.2, pan, rev: 0.22 });
+  },
+
+  gelo(x = W / 2) {
+    const ctx = garantirAudio();
+    if (!ctx || !podeTocar('gelo', 0.04)) return;
+    const pan = xParaPan(x);
+    const jit = 0.94 + Math.random() * 0.12;
+    // Estilhaço cristalino delicado
+    [2280, 3140, 4180, 5120].forEach((f, i) => {
+      tocarVoz(ctx, {
+        freq: f * jit, freqFim: f * jit * 1.03,
+        dur: 0.085 + i * 0.012, tipo: 'sine', vol: 0.048 - i * 0.006,
+        atraso: i * 0.014, ataque: 0.0015, pan: pan + (i - 1.5) * 0.08, rev: 0.42,
+      });
+    });
+    tocarRuidoFx(ctx, { dur: 0.068, vol: 0.088, rosa: false, filtroTipo: 'highpass', filtroHz: 4200, filtroQ: 1.1, pan, rev: 0.3 });
+  },
+
+  bomba(x = W / 2) {
+    const ctx = garantirAudio();
+    if (!ctx || !podeTocar('bomba', 0.07)) return;
+    const pan = xParaPan(x);
+    // Sub grave limpo + corpo quente + estrondo filtrado sem distorção
+    tocarVoz(ctx, { freq: 132, freqFim: 28, dur: 0.34, tipo: 'sine', vol: 0.32, ataque: 0.003, pan, rev: 0.1 });
+    tocarVoz(ctx, {
+      freq: 195, freqFim: 46, dur: 0.24, tipo: 'triangle', vol: 0.15, ataque: 0.003,
+      filtroTipo: 'lowpass', filtroHz: 920, filtroFim: 140, pan, rev: 0.16,
+    });
+    tocarRuidoFx(ctx, {
+      dur: 0.38, vol: 0.27, rosa: true, filtroTipo: 'lowpass',
+      filtroHz: 2200, filtroFim: 135, filtroQ: 1.3, pan, rev: 0.24,
+    });
+    tocarRuidoFx(ctx, { dur: 0.026, vol: 0.15, rosa: false, filtroHz: 1800, filtroQ: 1.4, pan });
+  },
+
+  raio(x = W / 2) {
+    const ctx = garantirAudio();
+    if (!ctx || !podeTocar('raio', 0.07)) return;
+    const pan = xParaPan(x);
+    // Trovão seco + descargas elétricas estaladas
+    tocarVoz(ctx, { freq: 165, freqFim: 46, dur: 0.16, tipo: 'sine', vol: 0.21, ataque: 0.002, pan, rev: 0.18 });
+    tocarVoz(ctx, {
+      freq: 1550, freqFim: 320, dur: 0.19, tipo: 'sawtooth', vol: 0.08, ataque: 0.002,
+      filtroTipo: 'bandpass', filtroHz: 2200, filtroFim: 680, filtroQ: 3.4, pan, rev: 0.32,
+    });
+    [0, 0.032, 0.072].forEach((at, i) => {
+      tocarRuidoFx(ctx, {
+        dur: 0.048, vol: 0.155 - i * 0.03, atraso: at, ataque: 0.001,
+        rosa: false, filtroHz: [3600, 4700, 2600][i], filtroQ: 2.2, pan, rev: 0.26,
+      });
+    });
+  },
+
   fogo() {
-    tocarTom(220, 0.32, 'sawtooth', 0.16, 0, 560);
-    tocarRuido(0.30, 0.20, 900);
+    const ctx = garantirAudio();
+    if (!ctx) return;
+    // Sopro ígneo encorpado e quente
+    tocarRuidoFx(ctx, {
+      dur: 0.38, vol: 0.25, ataque: 0.018, rosa: true,
+      filtroTipo: 'bandpass', filtroHz: 280, filtroFim: 1180, filtroQ: 1.35, rev: 0.24,
+    });
+    tocarRuidoFx(ctx, {
+      dur: 0.26, vol: 0.12, atraso: 0.05, ataque: 0.01, rosa: false,
+      filtroTipo: 'bandpass', filtroHz: 2200, filtroFim: 900, filtroQ: 1.8, rev: 0.18,
+    });
+    tocarVoz(ctx, {
+      freq: 98, freqMid: 195, midRatio: 0.4, freqFim: 112,
+      dur: 0.32, tipo: 'triangle', vol: 0.16, ataque: 0.015,
+      filtroTipo: 'lowpass', filtroHz: 620, rev: 0.14,
+    });
   },
-  caldeirao(idx = 0) {
-    const f = ESCALA[(3 + idx) % ESCALA.length];
-    tocarTom(f, 0.16, 'triangle', 0.11, 0, f * 1.25);
+
+  fogoQueima(x = W / 2) {
+    const ctx = garantirAudio();
+    if (!ctx || !podeTocar('fogoQueima', 0.045)) return;
+    const pan = xParaPan(x);
+    const jit = 0.92 + Math.random() * 0.16;
+    tocarRuidoFx(ctx, {
+      dur: 0.068, vol: 0.105, rosa: true, filtroTipo: 'bandpass',
+      filtroHz: 1750 * jit, filtroFim: 680 * jit, filtroQ: 1.6, pan, rev: 0.15,
+    });
+    tocarVoz(ctx, {
+      freq: 310 * jit, freqFim: 540 * jit, dur: 0.055, tipo: 'sine',
+      vol: 0.075, ataque: 0.002, pan, rev: 0.16,
+    });
   },
+
+  caldeirao(slot = 2, x = W / 2) {
+    const ctx = garantirAudio();
+    if (!ctx || !podeTocar('caldeirao', 0.026)) return;
+    const agora = ctx.currentTime;
+    if (agora - caldeiraoUltTempo < 0.42) caldeiraoStreak = Math.min(8, caldeiraoStreak + 1);
+    else caldeiraoStreak = 0;
+    caldeiraoUltTempo = agora;
+
+    const pan = xParaPan(x);
+    const fBase = CALDEIRAO_NOTAS[Math.max(0, Math.min(4, slot))] * Math.pow(1.032, caldeiraoStreak);
+    const atenuar = caldeiraoStreak > 4 ? 0.78 : 1;
+
+    // Gota mágica entrando na poção + sino cristalino
+    tocarVoz(ctx, {
+      freq: 230, freqFim: 560, dur: 0.048, tipo: 'sine',
+      vol: 0.075 * atenuar, ataque: 0.002, pan, rev: 0.15,
+    });
+    tocarVoz(ctx, {
+      freq: fBase, dur: 0.18, tipo: 'sine',
+      vol: 0.115 * atenuar, ataque: 0.003, pan, rev: 0.34,
+    });
+    tocarVoz(ctx, {
+      freq: fBase * 2, dur: 0.12, tipo: 'sine',
+      vol: 0.036 * atenuar, ataque: 0.004, pan, rev: 0.4,
+    });
+    if (slot === 2) {
+      // Caldeirão central (250 pts): brilho dourado extra
+      tocarVoz(ctx, {
+        freq: fBase * 1.5, dur: 0.22, tipo: 'sine',
+        vol: 0.058 * atenuar, atraso: 0.024, ataque: 0.004, pan, rev: 0.46,
+      });
+    }
+  },
+
+  miasmaEspalha(x = W / 2) {
+    const ctx = garantirAudio();
+    if (!ctx || !podeTocar('miasmaEspalha', 0.15)) return;
+    const pan = xParaPan(x);
+    // Bolha viscosa / esporo sombrio
+    tocarRuidoFx(ctx, {
+      dur: 0.17, vol: 0.11, rosa: true, filtroTipo: 'bandpass',
+      filtroHz: 560, filtroFim: 170, filtroQ: 4.5, pan, rev: 0.18,
+    });
+    tocarVoz(ctx, { freq: 235, freqMid: 150, midRatio: 0.5, freqFim: 185, dur: 0.13, tipo: 'sine', vol: 0.11, pan });
+    tocarVoz(ctx, { freq: 175, freqFim: 112, dur: 0.12, tipo: 'sine', vol: 0.085, atraso: 0.065, pan });
+  },
+
+  miasmaLimpa(x = W / 2) {
+    const ctx = garantirAudio();
+    if (!ctx || !podeTocar('miasmaLimpa', 0.05)) return;
+    const pan = xParaPan(x);
+    tocarRuidoFx(ctx, { dur: 0.085, vol: 0.09, rosa: false, filtroTipo: 'highpass', filtroHz: 2400, pan, rev: 0.25 });
+    tocarVoz(ctx, { freq: 620, freqFim: 990, dur: 0.11, tipo: 'sine', vol: 0.085, pan, rev: 0.32 });
+  },
+
+  tetoDesce() {
+    const ctx = garantirAudio();
+    if (!ctx || !podeTocar('tetoDesce', 0.18)) return;
+    // Deslize pesado de pedra/cristal (distinto do feitiço do chefe)
+    tocarRuidoFx(ctx, {
+      dur: 0.28, vol: 0.22, ataque: 0.012, rosa: true,
+      filtroTipo: 'lowpass', filtroHz: 340, filtroFim: 110, filtroQ: 1.4, rev: 0.16,
+    });
+    tocarVoz(ctx, { freq: 96, freqFim: 42, dur: 0.22, tipo: 'sine', vol: 0.22, ataque: 0.006, rev: 0.1 });
+    tocarVoz(ctx, { freq: 130, freqFim: 68, dur: 0.09, tipo: 'triangle', vol: 0.11, atraso: 0.14, filtroTipo: 'lowpass', filtroHz: 320 });
+  },
+
   chefeDano() {
-    tocarTom(180, 0.22, 'sawtooth', 0.18, 0, 70);
-    tocarTom(520, 0.15, 'triangle', 0.12, 0.05, 880);
+    const ctx = garantirAudio();
+    if (!ctx || !podeTocar('chefeDano', 0.1)) return;
+    // Impacto pesado no núcleo + ressonância metálica + brilho de acerto
+    tocarVoz(ctx, { freq: 148, freqFim: 40, dur: 0.26, tipo: 'sine', vol: 0.27, ataque: 0.003, rev: 0.15 });
+    [330, 512, 786].forEach((f, i) => {
+      tocarVoz(ctx, {
+        freq: f, freqFim: f * 0.94, dur: 0.26 - i * 0.04, tipo: 'triangle',
+        vol: 0.085 - i * 0.015, atraso: 0.008, filtroTipo: 'lowpass', filtroHz: 1800, rev: 0.38,
+      });
+    });
+    tocarVoz(ctx, { freq: 880, freqFim: 1174.66, dur: 0.14, tipo: 'sine', vol: 0.08, atraso: 0.045, rev: 0.4 });
   },
+
   chefeAcao() {
-    tocarTom(240, 0.26, 'sawtooth', 0.14, 0, 140);
+    const ctx = garantirAudio();
+    if (!ctx || !podeTocar('chefeAcao', 0.18)) return;
+    // Pulso arcano sombrio filtrado (sem zumbido áspero)
+    [146.83, 207.65].forEach((f, i) => {
+      tocarVoz(ctx, {
+        freq: f, freqFim: f * 0.86, dur: 0.34, tipo: 'triangle', vol: 0.115,
+        ataque: 0.02, filtroTipo: 'lowpass', filtroHz: 920, filtroFim: 250, filtroQ: 2.2,
+        pan: i === 0 ? -0.25 : 0.25, rev: 0.42,
+      });
+    });
+    tocarRuidoFx(ctx, {
+      dur: 0.30, vol: 0.11, ataque: 0.025, rosa: true,
+      filtroTipo: 'bandpass', filtroHz: 680, filtroFim: 240, filtroQ: 2.0, rev: 0.32,
+    });
   },
-  estrela() {
-    tocarTom(659.25, 0.14, 'sine', 0.15, 0);
-    tocarTom(880.00, 0.16, 'sine', 0.15, 0.07);
-    tocarTom(1318.5, 0.24, 'sine', 0.16, 0.14);
+
+  estrela(x = W / 2) {
+    const ctx = garantirAudio();
+    if (!ctx) return;
+    const pan = xParaPan(x);
+    [659.25, 880.00, 1174.66, 1318.51, 1760.00].forEach((f, i) => {
+      tocarVoz(ctx, {
+        freq: f, dur: 0.22 + i * 0.03, tipo: 'sine', vol: 0.105,
+        atraso: i * 0.046, ataque: 0.003, pan: Math.max(-0.55, Math.min(0.55, pan + (i - 2) * 0.1)), rev: 0.48,
+      });
+      tocarVoz(ctx, {
+        freq: f * 2, dur: 0.14, tipo: 'sine', vol: 0.028,
+        atraso: i * 0.046 + 0.006, ataque: 0.004, pan, rev: 0.54,
+      });
+    });
   },
+
   vitoria() {
-    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tocarTom(f, 0.26, 'triangle', 0.15, i * 0.09));
+    const ctx = garantirAudio();
+    if (!ctx) return;
+    // Fanfarra cristalina luminosa em Dó Maior 9ª
+    tocarVoz(ctx, { freq: 261.63, dur: 0.72, tipo: 'triangle', vol: 0.11, ataque: 0.02, filtroTipo: 'lowpass', filtroHz: 950, rev: 0.38 });
+    const notas = [523.25, 659.25, 783.99, 987.77, 1046.50, 1318.51];
+    notas.forEach((f, i) => {
+      const at = i * 0.072;
+      const pan = (i - 2.5) * 0.16;
+      tocarVoz(ctx, { freq: f, dur: 0.34 + (i === notas.length - 1 ? 0.28 : 0), tipo: 'sine', vol: 0.115, atraso: at, ataque: 0.005, pan, rev: 0.48 });
+      tocarVoz(ctx, { freq: f * 2, dur: 0.20, tipo: 'sine', vol: 0.032, atraso: at + 0.008, ataque: 0.006, pan: -pan * 0.6, rev: 0.55 });
+    });
   },
+
   derrota() {
-    [392.0, 349.23, 311.13, 261.63].forEach((f, i) => tocarTom(f, 0.26, 'sawtooth', 0.11, i * 0.11));
+    const ctx = garantirAudio();
+    if (!ctx) return;
+    // Cadência descendente suave e aveludada (sem onda dente-de-serra irritante)
+    const notas = [392.00, 349.23, 311.13, 261.63];
+    notas.forEach((f, i) => {
+      const at = i * 0.125;
+      const dur = i === notas.length - 1 ? 0.52 : 0.26;
+      tocarVoz(ctx, {
+        freq: f, freqFim: f * 0.985, dur, tipo: 'triangle', vol: 0.11,
+        atraso: at, ataque: 0.012, filtroTipo: 'lowpass', filtroHz: 900, filtroFim: 420, rev: 0.42,
+      });
+      tocarVoz(ctx, {
+        freq: f * 0.5, dur: dur * 0.9, tipo: 'sine', vol: 0.075,
+        atraso: at, ataque: 0.015, rev: 0.28,
+      });
+    });
   },
 };
 
@@ -1718,7 +2288,7 @@ function adicionarLinhaNoTopoInfinito() {
   estado.ondaInfinita++;
   estado.reino = REINOS[Math.floor((estado.ondaInfinita - 1) / 3) % REINOS.length];
   estado.tremor = 5;
-  SFX.chefeAcao();
+  SFX.tetoDesce();
   adicionarTextoFlutuante(W / 2, 130, `NOVA ONDA #${estado.ondaInfinita}`, '#ff94d2', 16, 1.1);
 }
 
@@ -1837,7 +2407,7 @@ function trocarOrbes() {
   if (estado.feiticoAtivo) {
     // Cancela feitiço equipado
     desequiparFeitico();
-    SFX.troca();
+    SFX.feiticoCancelar();
     return;
   }
   const tmp = estado.atual;
@@ -1849,23 +2419,25 @@ function trocarOrbes() {
 function alternarFeitico(id) {
   if (estado.tela !== 'jogando' || estado.tiro) return;
   if (estado.fase && estado.fase.tipo === 'puzzle') {
+    SFX.negado();
     adicionarTextoFlutuante(W / 2, 540, 'Feitiços desativados em Quebra-Cabeça', '#ffcc80', 13, 1.1);
     return;
   }
   if (estado.feiticoAtivo === id) {
     desequiparFeitico();
-    SFX.troca();
+    SFX.feiticoCancelar();
     return;
   }
   const f = FEITICOS.find(x => x.id === id);
   if (!f || estado.mana < f.custo) {
+    SFX.negado();
     adicionarTextoFlutuante(W / 2, 560, `Precisa de ${f ? f.custo : 0} Mana`, '#ff8899', 13, 0.9);
     return;
   }
   if (!estado.feiticoAtivo) estado.salvoAntesFeitico = estado.atual;
   estado.feiticoAtivo = id;
   estado.atual = { kind: id, color: -1 };
-  SFX.troca();
+  SFX.feiticoEquipar(id);
 }
 
 function desequiparFeitico() {
@@ -1909,7 +2481,7 @@ function disparar() {
   };
 
   if (orb.kind === 'fireball') SFX.fogo();
-  else SFX.tiro();
+  else SFX.tiro(orb.kind);
 }
 
 function criarParticulas(x, y, cor, qtd = 10, vel = 170) {
@@ -1934,8 +2506,12 @@ function adicionarTextoFlutuante(x, y, texto, cor = '#fff', tamanho = 17, dur = 
 
 function adicionarMana(qtd) {
   if (estado.fase && estado.fase.tipo === 'puzzle') return;
+  const antes = estado.mana;
   const mult = (estado.fase && estado.fase.mod && estado.fase.mod.id === 'manaRapida') ? 1.5 : 1;
   estado.mana = Math.min(100, estado.mana + qtd * mult);
+  if (FEITICOS.some(f => antes < f.custo && estado.mana >= f.custo)) {
+    SFX.manaPronta();
+  }
 }
 
 function corHexDaCelula(cell) {
@@ -2007,7 +2583,7 @@ function processarImpacto(snap, tiro) {
       cell.chained = false;
       const p = celulaParaXY(r, c, estado.parity, estado.topY);
       criarParticulas(p.x, p.y, '#d8e2f0', 10, 190);
-      SFX.corrente();
+      SFX.corrente(p.x);
       estado.pontos += 60 * ricocheteMult;
       adicionarMana(4 * ricocheteMult);
       houvePop = true;
@@ -2021,7 +2597,7 @@ function processarImpacto(snap, tiro) {
 
   // 1) Feitiço direto de impacto: Bomba ou Raio
   if (orb.kind === 'bomb') {
-    SFX.bomba();
+    SFX.bomba(snap.x);
     estado.tremor = 12;
     estado.flashTela = 0.25;
     criarParticulas(snap.x, snap.y, '#ff8833', 28, 320);
@@ -2037,7 +2613,7 @@ function processarImpacto(snap, tiro) {
     }
     houvePop = true;
   } else if (orb.kind === 'lightning') {
-    SFX.raio();
+    SFX.raio(snap.x);
     estado.tremor = 9;
     estado.raiosFx.push({ y: snap.y, vida: 0.35, maxVida: 0.35 });
     for (let c = 0; c < estado.grid[snap.r].length; c++) {
@@ -2070,6 +2646,7 @@ function processarImpacto(snap, tiro) {
     // Coleta cores a testar
     let coresTestar = [];
     if (orb.kind === 'rainbow') {
+      SFX.arcoIris(snap.x);
       const s = new Set();
       for (const [vr, vc] of vizinhosHex(snap.r, snap.c, estado.parity, estado.grid.length)) {
         const viz = estado.grid[vr][vc];
@@ -2114,7 +2691,7 @@ function processarImpacto(snap, tiro) {
     const ep = celulaParaXY(esp.r, esp.c, estado.parity, estado.topY);
 
     if (esp.kind === 'bomb') {
-      SFX.bomba();
+      SFX.bomba(ep.x);
       estado.tremor = Math.max(estado.tremor, 11);
       criarParticulas(ep.x, ep.y, '#ff8833', 24, 300);
       for (let r = 0; r < estado.grid.length; r++) {
@@ -2127,7 +2704,7 @@ function processarImpacto(snap, tiro) {
         }
       }
     } else if (esp.kind === 'lightning') {
-      SFX.raio();
+      SFX.raio(ep.x);
       estado.tremor = Math.max(estado.tremor, 8);
       estado.raiosFx.push({ y: ep.y, vida: 0.35, maxVida: 0.35 });
       for (let c = 0; c < estado.grid[esp.r].length; c++) {
@@ -2158,6 +2735,7 @@ function processarImpacto(snap, tiro) {
           // Estourar ao lado do Miasma elimina o esporo!
           const mp = celulaParaXY(vr, vc, estado.parity, estado.topY);
           estado.grid[vr][vc] = null;
+          SFX.miasmaLimpa(mp.x);
           criarParticulas(mp.x, mp.y, '#9dff4a', 12, 180);
           estado.pontos += 120 * ricocheteMult;
           adicionarMana(6 * ricocheteMult);
@@ -2166,13 +2744,13 @@ function processarImpacto(snap, tiro) {
 
       if (cell.target) {
         estado.estrelasSalvas++;
-        SFX.estrela();
+        SFX.estrela(p.x);
         criarParticulas(p.x, p.y, '#ffeb3b', 18, 220);
         adicionarTextoFlutuante(p.x, p.y - 10, '★ RESGATADA!', '#ffe066', 16, 1.1);
       }
 
       criarParticulas(p.x, p.y, corHexDaCelula(cell), 9, 175);
-      SFX.pop(idxPop++);
+      SFX.pop(idxPop++, estado.combo, p.x);
       estado.grid[r][c] = null;
     }
 
@@ -2182,7 +2760,7 @@ function processarImpacto(snap, tiro) {
         cell.frozen = false;
         const p = celulaParaXY(gr, gc, estado.parity, estado.topY);
         criarParticulas(p.x, p.y, '#bdf4ff', 10, 160);
-        SFX.gelo();
+        SFX.gelo(p.x);
       }
     }
 
@@ -2197,13 +2775,14 @@ function processarImpacto(snap, tiro) {
     cx /= estouradas.size;
     cy /= estouradas.size;
     if (estado.combo >= 2) {
+      SFX.combo(estado.combo);
       adicionarTextoFlutuante(cx, cy - 22, `COMBO ×${estado.combo}!`, '#ff94f0', 18, 1.0);
     }
     adicionarTextoFlutuante(cx, cy, `+${Math.round(basePts)}`, '#ffffff', 15, 0.9);
   } else if (!houvePop) {
     estado.combo = 0;
     estado.tirosSemPop++;
-    SFX.encaixe();
+    SFX.encaixe(snap.x);
   }
 
   // 4) Avalanches: tudo sem conexão com a linha 0 (ou núcleo do chefe) despenca!
@@ -2267,7 +2846,7 @@ function derrubarFlutuantes(ricocheteMult = 1) {
 
       if (cell.target) {
         estado.estrelasSalvas++;
-        SFX.estrela();
+        SFX.estrela(p.x);
         adicionarTextoFlutuante(p.x, p.y - 12, '★ RESGATE AÉREO!', '#ffe066', 16, 1.2);
       }
 
@@ -2286,6 +2865,7 @@ function derrubarFlutuantes(ricocheteMult = 1) {
     adicionarMana(qtd * 5.5 * ricocheteMult);
     if (qtd >= 4) {
       estado.tremor = Math.max(estado.tremor, Math.min(10, 3 + qtd * 0.5));
+      SFX.avalanche(qtd);
       adicionarTextoFlutuante(W / 2, 260, `AVALANCHE ×${qtd}!`, '#6ef0ff', 22, 1.2);
     }
   }
@@ -2325,6 +2905,7 @@ function aplicarEfeitosDeTurno(houveAcerto) {
       const [ar, ac] = alvos[Math.floor(Math.random() * alvos.length)];
       estado.grid[ar][ac] = { kind: 'miasma', color: -1 };
       const p = celulaParaXY(ar, ac, estado.parity, estado.topY);
+      SFX.miasmaEspalha(p.x);
       criarParticulas(p.x, p.y, '#9dff4a', 10, 140);
       adicionarTextoFlutuante(p.x, p.y - 12, 'MIASMA ESPALHOU!', '#a8ff60', 13, 0.95);
     }
@@ -2337,7 +2918,7 @@ function aplicarEfeitosDeTurno(houveAcerto) {
       estado.descidaCont = 0;
       estado.targetTopY += ROW_H;
       estado.tremor = 5;
-      SFX.chefeAcao();
+      SFX.tetoDesce();
       adicionarTextoFlutuante(W / 2, estado.targetTopY + 30, 'O TETO DESCEU!', '#ff7a8a', 16, 1.0);
     }
   }
@@ -2584,13 +3165,13 @@ function atualizar(dt) {
         t.x = LEFT_X + R + (LEFT_X + R - t.x);
         t.vx = Math.abs(t.vx);
         t.bounces++;
-        SFX.ricochete();
+        SFX.ricochete(LEFT_X + R, t.bounces);
         criarParticulas(LEFT_X + 4, t.y, '#6ef0ff', 6, 120);
       } else if (t.x >= RIGHT_X - R) {
         t.x = RIGHT_X - R - (t.x - (RIGHT_X - R));
         t.vx = -Math.abs(t.vx);
         t.bounces++;
-        SFX.ricochete();
+        SFX.ricochete(RIGHT_X - R, t.bounces);
         criarParticulas(RIGHT_X - 4, t.y, '#6ef0ff', 6, 120);
       }
 
@@ -2607,7 +3188,8 @@ function atualizar(dt) {
                 encerrou = true;
                 break;
               } else {
-                if (cell.target) { estado.estrelasSalvas++; SFX.estrela(); }
+                if (cell.target) { estado.estrelasSalvas++; SFX.estrela(p.x); }
+                else SFX.fogoQueima(p.x);
                 criarParticulas(p.x, p.y, '#ff9922', 12, 230);
                 estado.grid[r][c] = null;
                 estado.pontos += 90;
@@ -2664,7 +3246,7 @@ function atualizar(dt) {
       const slot = Math.max(0, Math.min(4, Math.floor(((b.x - LEFT_X) / (RIGHT_X - LEFT_X)) * 5)));
       const ganho = CALDEIROES_PTS[slot] * (b.mult || 1);
       estado.pontos += ganho;
-      SFX.caldeirao(slot);
+      SFX.caldeirao(slot, b.x);
       criarParticulas(b.x, FAIL_Y + 22, '#6ef0ff', 7, 150);
       adicionarTextoFlutuante(b.x, FAIL_Y + 8, `+${ganho}`, slot === 2 ? '#ffcb3d' : '#8af4ff', slot === 2 ? 16 : 13, 0.75);
       estado.caindo.splice(i, 1);
@@ -3422,7 +4004,7 @@ function renderizarSeletorFases() {
     const btn = document.createElement('button');
     btn.className = 'reino-tab' + (idx === reinoSelecionado ? ' ativo' : '');
     btn.textContent = nomesCurtos[idx];
-    btn.onclick = () => { reinoSelecionado = idx; renderizarSeletorFases(); };
+    btn.onclick = () => { SFX.clique(); reinoSelecionado = idx; renderizarSeletorFases(); };
     tabs.appendChild(btn);
   });
 
@@ -3456,7 +4038,7 @@ function renderizarSeletorFases() {
       <div class="fase-estrelas">${bloqueada ? '' : '★'.repeat(est) + '☆'.repeat(3 - est)}</div>
     `;
     if (!bloqueada) {
-      btn.onclick = () => { garantirAudio(); iniciarFase(f, 'campanha'); };
+      btn.onclick = () => { garantirAudio(); SFX.clique(); iniciarFase(f, 'campanha'); };
     }
     lista.appendChild(btn);
   }
@@ -3499,10 +4081,12 @@ document.getElementById('btn-jogos-fim').onclick = voltarAosJogos;
 
 document.getElementById('btn-continuar').onclick = () => {
   garantirAudio();
+  SFX.clique();
   const proxId = Math.min(FASES.length, progresso.desbloqueada || 1);
   iniciarFase(FASES[proxId - 1], 'campanha');
 };
 document.getElementById('btn-fases').onclick = () => {
+  SFX.clique();
   const proxId = Math.min(FASES.length, progresso.desbloqueada || 1);
   reinoSelecionado = FASES[proxId - 1].reino;
   renderizarSeletorFases();
@@ -3510,18 +4094,21 @@ document.getElementById('btn-fases').onclick = () => {
 };
 document.getElementById('btn-diario').onclick = () => {
   garantirAudio();
+  SFX.clique();
   iniciarFase(gerarFaseDiaria(), 'diario');
 };
 document.getElementById('btn-infinito').onclick = () => {
   garantirAudio();
+  SFX.clique();
   iniciarModoInfinito();
 };
-document.getElementById('btn-guia').onclick = () => mostrarOverlay('ov-guia');
-document.getElementById('btn-fechar-guia').onclick = () => { atualizarMenu(); mostrarOverlay('ov-menu'); };
-document.getElementById('btn-voltar-menu').onclick = () => { atualizarMenu(); mostrarOverlay('ov-menu'); };
+document.getElementById('btn-guia').onclick = () => { SFX.clique(); mostrarOverlay('ov-guia'); };
+document.getElementById('btn-fechar-guia').onclick = () => { SFX.clique(); atualizarMenu(); mostrarOverlay('ov-menu'); };
+document.getElementById('btn-voltar-menu').onclick = () => { SFX.clique(); atualizarMenu(); mostrarOverlay('ov-menu'); };
 document.getElementById('btn-modo-livre').onclick = () => {
   config.livre = !config.livre;
   salvarJSON(LS_CFG, config);
+  SFX.clique();
   renderizarSeletorFases();
 };
 
@@ -3530,11 +4117,13 @@ const alternarSom = () => {
   salvarJSON(LS_CFG, config);
   atualizarBotoesConfig();
   if (config.som) SFX.troca();
+  else silenciarAudioImediato();
 };
 const alternarSimbolos = () => {
   config.simbolos = !config.simbolos;
   salvarJSON(LS_CFG, config);
   atualizarBotoesConfig();
+  SFX.clique();
 };
 document.getElementById('btn-som-menu').onclick = alternarSom;
 document.getElementById('btn-som-pausa').onclick = alternarSom;
