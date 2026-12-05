@@ -15,6 +15,7 @@ Página inicial e jogos, publicados no GitHub Pages: https://jusgador.github.io/
 | Truco do Clube | `truco/` |
 | Xadrez do Clube | `xadrez/` |
 | Baduk (Go) | `go/` |
+| Bolhas Arcanas | `bolhas/` |
 
 Cada jogo é desenvolvido direto na sua pasta, num único `index.html`. Os jogos começaram em repositórios próprios, e o histórico de cada um veio junto (`git log --follow asas/index.html`).
 
@@ -69,6 +70,7 @@ Roteiro para uma sessão aberta em `D:\dev\jogos` para criar um jogo novo, do co
   | `truco-` | Truco do Clube |
   | `xadrez-` | Xadrez do Clube |
   | `go-` | Baduk (Go) |
+  | `bolhas-` | Bolhas Arcanas |
 
 ### 2. O arquivo do jogo
 

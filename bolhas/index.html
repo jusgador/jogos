@@ -1,0 +1,3573 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icone-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#100422">
+<title>Bolhas Arcanas</title>
+<style>
+  :root {
+    --seguro-topo: env(safe-area-inset-top, 0px);
+    --seguro-base: env(safe-area-inset-bottom, 0px);
+    --seguro-esq: env(safe-area-inset-left, 0px);
+    --seguro-dir: env(safe-area-inset-right, 0px);
+    --bg: #0b0318;
+    --painel: rgba(24, 10, 48, 0.92);
+    --borda: rgba(168, 102, 255, 0.35);
+    --destaque: #3be8ff;
+    --ouro: #ffcb3d;
+    --roxo: #b45cff;
+    --texto: #f4eeff;
+    --fraco: #b2a2d4;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; width: 100%; overflow: hidden;
+    background: radial-gradient(circle at 50% 25%, #230948 0%, #0d031d 65%, #06010f 100%);
+    color: var(--texto);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    user-select: none; -webkit-user-select: none;
+  }
+  #app {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    padding: var(--seguro-topo) var(--seguro-dir) var(--seguro-base) var(--seguro-esq);
+    gap: 20px;
+  }
+  #palco-wrap {
+    position: relative;
+    display: flex; align-items: center; justify-content: center;
+    height: 100%; max-height: 100%;
+    aspect-ratio: 460 / 820;
+    max-width: 100%;
+  }
+  canvas#jogo {
+    display: block;
+    width: 100%; height: 100%;
+    border-radius: 16px;
+    box-shadow: 0 0 40px rgba(138, 43, 226, 0.32), 0 0 0 1px rgba(176, 118, 255, 0.28);
+    touch-action: none;
+    cursor: crosshair;
+  }
+  @media (max-width: 560px) {
+    #app { padding: 0; }
+    #palco-wrap { width: 100%; height: 100%; aspect-ratio: auto; }
+    canvas#jogo { border-radius: 0; box-shadow: none; }
+  }
+  /* Painéis laterais só em telas largas (computador) */
+  .lateral {
+    display: none;
+    width: 240px; max-height: 92vh; overflow-y: auto;
+    background: var(--painel);
+    border: 1px solid var(--borda);
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+    flex-direction: column; gap: 12px;
+  }
+  @media (min-width: 980px) {
+    .lateral { display: flex; }
+  }
+  .lateral h3 {
+    margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .1em;
+    color: var(--destaque); border-bottom: 1px solid rgba(168, 102, 255, 0.22); padding-bottom: 6px;
+  }
+  .dica-item { font-size: 13px; color: var(--fraco); line-height: 1.4; }
+  .dica-item b { color: var(--texto); }
+  .tecla {
+    display: inline-block; padding: 1px 6px; border-radius: 5px;
+    background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+    color: #fff; font-size: 11px; font-weight: 700; font-family: ui-monospace, Consolas, monospace;
+  }
+  .legenda-grid { display: flex; flex-direction: column; gap: 7px; }
+  .legenda-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--fraco); }
+  .bolinha-ico {
+    width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 800; color: #fff;
+  }
+
+  /* Overlays (Menu, Fases, Pausa, Fim de Fase, Guia) */
+  .overlay {
+    position: absolute; inset: 0; z-index: 20;
+    display: none; flex-direction: column;
+    background: linear-gradient(180deg, rgba(16, 4, 38, 0.94) 0%, rgba(10, 2, 24, 0.97) 100%);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-radius: 16px;
+    padding: calc(16px + var(--seguro-topo)) calc(16px + var(--seguro-dir)) calc(16px + var(--seguro-base)) calc(16px + var(--seguro-esq));
+    overflow-y: auto;
+  }
+  @media (max-width: 560px) { .overlay { border-radius: 0; } }
+  .overlay.ativo { display: flex; }
+  .ov-topo {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 12px;
+  }
+  .btn-topo {
+    background: rgba(255,255,255,0.08); color: var(--texto);
+    border: 1px solid rgba(255,255,255,0.2); border-radius: 10px;
+    padding: 7px 12px; font-size: 13px; font-weight: 700; cursor: pointer;
+    text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+    transition: transform .12s, background .12s, border-color .12s;
+  }
+  .btn-topo:hover, .btn-topo:focus-visible {
+    background: rgba(180, 92, 255, 0.25); border-color: var(--destaque); outline: none;
+  }
+  .btn-topo:active { transform: scale(0.96); }
+
+  .titulo-logo {
+    text-align: center; margin: 2px 0 2px;
+    font-size: 28px; font-weight: 900; letter-spacing: 0.04em;
+    background: linear-gradient(180deg, #ffffff 0%, #6ef0ff 48%, #c96eff 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 4px 16px rgba(180, 92, 255, 0.55));
+  }
+  .subtitulo {
+    text-align: center; color: var(--fraco); font-size: 12.5px; margin: 0 0 10px;
+  }
+  .orbes-hero {
+    display: flex; justify-content: center; gap: 10px; margin: 2px 0 8px;
+  }
+  .orbe-demo {
+    width: 30px; height: 30px; border-radius: 50%;
+    box-shadow: inset -4px -5px 10px rgba(0,0,0,0.45), inset 4px 4px 8px rgba(255,255,255,0.65), 0 4px 12px rgba(0,0,0,0.5);
+    animation: flutuar 2.8s ease-in-out infinite;
+  }
+  .orbe-demo:nth-child(2) { animation-delay: .3s; }
+  .orbe-demo:nth-child(3) { animation-delay: .6s; }
+  .orbe-demo:nth-child(4) { animation-delay: .9s; }
+  .orbe-demo:nth-child(5) { animation-delay: 1.2s; }
+  @keyframes flutuar {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+
+  .menu-btns { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 10px; }
+  .btn-primario, .btn-secundario {
+    width: 100%; border: 0; border-radius: 13px; padding: 10px 14px;
+    font-size: 14.5px; font-weight: 800; cursor: pointer; text-align: left;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    transition: transform .12s, filter .12s;
+  }
+  .btn-primario {
+    background: linear-gradient(135deg, #27c8ff 0%, #8a3cff 55%, #e238c4 100%);
+    color: #fff; box-shadow: 0 6px 20px rgba(138, 60, 255, 0.45);
+  }
+  .btn-secundario {
+    background: rgba(255,255,255,0.07); color: var(--texto);
+    border: 1px solid rgba(180, 120, 255, 0.3);
+  }
+  .btn-primario:hover, .btn-secundario:hover { filter: brightness(1.12); }
+  .btn-primario:active, .btn-secundario:active { transform: scale(0.98); }
+  .btn-sub { font-size: 11px; font-weight: 500; opacity: 0.85; display: block; text-align: left; line-height: 1.3; }
+  .btn-col { display: flex; flex-direction: column; align-items: flex-start; text-align: left; flex: 1; min-width: 0; }
+  .badge {
+    font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+    background: rgba(0,0,0,0.32); color: var(--ouro); white-space: nowrap;
+  }
+
+  .stats-strip {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px;
+  }
+  .stat-box {
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px; padding: 8px 6px; text-align: center;
+  }
+  .stat-val { font-size: 16px; font-weight: 800; color: var(--ouro); }
+  .stat-lbl { font-size: 10.5px; color: var(--fraco); text-transform: uppercase; letter-spacing: .05em; }
+
+  .toggles-row {
+    display: flex; gap: 8px; margin-top: auto; padding-top: 8px;
+  }
+  .toggles-row button { flex: 1; justify-content: center; }
+
+  /* Seletor de Reinos e Fases */
+  .reino-tabs {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px;
+    margin-bottom: 8px; flex-shrink: 0;
+  }
+  .reino-tab {
+    padding: 7px 2px; border-radius: 9px; font-size: 10.5px; font-weight: 800;
+    background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.15);
+    color: var(--fraco); cursor: pointer; text-align: center; white-space: nowrap;
+  }
+  .reino-tab.ativo {
+    background: linear-gradient(135deg, rgba(59,232,255,0.28), rgba(180,92,255,0.42));
+    border-color: var(--destaque); color: #fff;
+  }
+  .reino-desc {
+    font-size: 12.5px; color: var(--fraco); margin: 0 0 10px;
+    background: rgba(255,255,255,0.04); padding: 8px 10px; border-radius: 10px;
+    border-left: 3px solid var(--roxo);
+  }
+  .fases-lista { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  .fase-card {
+    display: flex; align-items: center; gap: 10px;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(180,120,255,0.22);
+    border-radius: 12px; padding: 10px 12px; cursor: pointer; text-align: left; color: var(--texto);
+    transition: transform .1s, border-color .12s, background .12s;
+  }
+  .fase-card:hover:not(:disabled) {
+    border-color: var(--destaque); background: rgba(180,92,255,0.18); transform: translateY(-1px);
+  }
+  .fase-card:disabled { opacity: 0.45; cursor: not-allowed; }
+  .fase-num {
+    width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; font-weight: 900;
+    background: linear-gradient(135deg, #3c1e75, #6c2bb8);
+    border: 1px solid rgba(255,255,255,0.2);
+  }
+  .fase-card.chefe .fase-num {
+    background: linear-gradient(135deg, #a81c38, #f05a24);
+  }
+  .fase-info { flex: 1; min-width: 0; }
+  .fase-titulo { font-size: 14px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+  .fase-meta { font-size: 11.5px; color: var(--fraco); margin-top: 2px; }
+  .fase-tag {
+    font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 6px;
+    background: rgba(59, 232, 255, 0.2); color: #8af4ff; text-transform: uppercase;
+  }
+  .fase-tag.chefe { background: rgba(255, 80, 90, 0.28); color: #ff9ca3; }
+  .fase-tag.desafio { background: rgba(255, 203, 61, 0.24); color: #ffe085; }
+  .fase-tag.resgate { background: rgba(50, 230, 120, 0.22); color: #8affba; }
+  .fase-tag.sobrev { background: rgba(200, 100, 255, 0.26); color: #e2a8ff; }
+  .fase-estrelas { font-size: 14px; letter-spacing: 1px; color: var(--ouro); white-space: nowrap; }
+
+  /* Modal central (Pausa / Vitória / Derrota / Guia) */
+  .modal-card {
+    margin: auto 0;
+    background: rgba(28, 12, 58, 0.96);
+    border: 1px solid rgba(180, 120, 255, 0.42);
+    border-radius: 18px;
+    padding: 20px 18px;
+    text-align: center;
+    box-shadow: 0 14px 40px rgba(0,0,0,0.65);
+  }
+  .modal-card h2 { margin: 0 0 6px; font-size: 24px; }
+  .modal-card p { margin: 0 0 14px; color: var(--fraco); font-size: 13.5px; line-height: 1.45; }
+  .estrelas-grandes { font-size: 36px; letter-spacing: 6px; margin: 8px 0 12px; }
+  .resumo-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px;
+  }
+  .resumo-item {
+    background: rgba(255,255,255,0.06); border-radius: 10px; padding: 8px;
+  }
+  .resumo-item b { display: block; font-size: 17px; color: var(--destaque); }
+  .resumo-item span { font-size: 11px; color: var(--fraco); }
+  .modal-acoes { display: flex; flex-direction: column; gap: 8px; }
+
+  /* Guia de mecânicas */
+  .guia-lista { display: flex; flex-direction: column; gap: 8px; text-align: left; }
+  .guia-box {
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 11px; padding: 9px 11px; font-size: 12.5px; color: var(--fraco); line-height: 1.4;
+  }
+  .guia-box strong { color: #fff; display: block; margin-bottom: 2px; font-size: 13px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- Painel esquerdo (desktop) -->
+  <aside class="lateral" aria-label="Controles e feitiços">
+    <h3>Controles</h3>
+    <div class="dica-item">
+      <b>Mirar:</b> mova o mouse ou <span class="tecla">←</span> <span class="tecla">→</span> (<span class="tecla">Shift</span> ajusta fino)<br>
+      <b>Disparar:</b> clique ou <span class="tecla">Espaço</span><br>
+      <b>Trocar orbe:</b> botão direito ou <span class="tecla">S</span> / <span class="tecla">C</span><br>
+      <b>Feitiços:</b> teclas <span class="tecla">1</span> <span class="tecla">2</span> <span class="tecla">3</span> <span class="tecla">4</span><br>
+      <b>Pausar / Reiniciar:</b> <span class="tecla">P</span> ou <span class="tecla">R</span>
+    </div>
+    <h3>Feitiços Arcanos</h3>
+    <div class="dica-item">
+      Estoure combos e derrube avalanches para carregar <b>Mana</b>:<br><br>
+      <b>1 · Raio (40):</b> limpa uma linha inteira horizontal.<br>
+      <b>2 · Arco-Íris (50):</b> combina com todas as cores ao redor.<br>
+      <b>3 · Bomba (65):</b> explode 2 anéis, quebra aço e correntes.<br>
+      <b>4 · Fogo (85):</b> atravessa e pulveriza tudo na trajetória!
+    </div>
+    <h3>Dica de Mestre</h3>
+    <div class="dica-item">
+      Corte os grupos lá no topo! Todas as bolhas que perderem apoio (inclusive <b>Aço</b> e <b>Correntes</b>) despencam nos caldeirões dando pontos e Mana em dobro.
+    </div>
+  </aside>
+
+  <!-- Palco principal -->
+  <div id="palco-wrap">
+    <canvas id="jogo" width="460" height="820"></canvas>
+
+    <!-- OVERLAY: MENU PRINCIPAL -->
+    <section id="ov-menu" class="overlay ativo" aria-label="Menu principal">
+      <div class="ov-topo">
+        <button class="btn-topo" id="btn-jogos-menu" title="Voltar à lista de jogos">← Jogos</button>
+        <button class="btn-topo" id="btn-guia">? Mecânicas</button>
+      </div>
+      <div class="orbes-hero" aria-hidden="true">
+        <span class="orbe-demo" style="background:radial-gradient(circle at 32% 28%, #aff7ff, #00c4ff 48%, #004e99)"></span>
+        <span class="orbe-demo" style="background:radial-gradient(circle at 32% 28%, #ffb4be, #ff2e46 48%, #8f0018)"></span>
+        <span class="orbe-demo" style="background:radial-gradient(circle at 32% 28%, #b9ffbf, #22dc48 48%, #076c1f)"></span>
+        <span class="orbe-demo" style="background:radial-gradient(circle at 32% 28%, #fff1a8, #ffbb14 48%, #a65500)"></span>
+        <span class="orbe-demo" style="background:radial-gradient(circle at 32% 28%, #ecc1ff, #be42ff 48%, #5b0996)"></span>
+      </div>
+      <h1 class="titulo-logo">BOLHAS ARCANAS</h1>
+      <p class="subtitulo">5 Reinos · 25 Fases Táticas · Chefes · Modo Infinito · Desafio Diário</p>
+
+      <div class="stats-strip">
+        <div class="stat-box"><div class="stat-val" id="st-estrelas">0 / 75</div><div class="stat-lbl">Estrelas</div></div>
+        <div class="stat-box"><div class="stat-val" id="st-infinito">0</div><div class="stat-lbl">Recorde Infinito</div></div>
+        <div class="stat-box"><div class="stat-val" id="st-diario">0</div><div class="stat-lbl">Sequência Diária</div></div>
+      </div>
+
+      <div class="menu-btns">
+        <button class="btn-primario" id="btn-continuar">
+          <span class="btn-col">
+            <span id="lbl-continuar">Jogar Campanha</span>
+            <span class="btn-sub" id="sub-continuar">Fase 1 · Câmara das Poções</span>
+          </span>
+          <span class="badge" id="bdg-continuar">FASE 1</span>
+        </button>
+        <button class="btn-secundario" id="btn-fases">
+          <span class="btn-col">
+            <span>Escolher Reino e Fase</span>
+            <span class="btn-sub">Clássico, Resgate, Quebra-Cabeça, Sobrevivência e Chefes</span>
+          </span>
+          <span class="badge">25 FASES</span>
+        </button>
+        <button class="btn-secundario" id="btn-diario">
+          <span class="btn-col">
+            <span>Desafio Diário</span>
+            <span class="btn-sub" id="sub-diario">Tabuleiro e modificador inéditos de hoje</span>
+          </span>
+          <span class="badge" id="bdg-diario">HOJE</span>
+        </button>
+        <button class="btn-secundario" id="btn-infinito">
+          <span class="btn-col">
+            <span>Modo Infinito</span>
+            <span class="btn-sub">Descida progressiva com bolhas especiais e recorde</span>
+          </span>
+          <span class="badge">ARCADE</span>
+        </button>
+      </div>
+
+      <div class="toggles-row">
+        <button class="btn-topo" id="btn-som-menu">🔊 Som: Ligado</button>
+        <button class="btn-topo" id="btn-simbolos-menu">◈ Símbolos: Off</button>
+      </div>
+    </section>
+
+    <!-- OVERLAY: SELEÇÃO DE FASES -->
+    <section id="ov-fases" class="overlay" aria-label="Escolha de fases">
+      <div class="ov-topo">
+        <button class="btn-topo" id="btn-voltar-menu">← Menu</button>
+        <div style="display:flex;align-items:center;gap:8px">
+          <button class="btn-topo" id="btn-modo-livre" title="Liberar acesso a qualquer fase para experimentar">🔓 Livre: Off</button>
+          <span style="font-weight:800;color:var(--ouro);font-size:14px" id="fases-estrelas-tot">★ 0 / 75</span>
+        </div>
+      </div>
+      <div class="reino-tabs" id="reino-tabs"></div>
+      <p class="reino-desc" id="reino-desc"></p>
+      <div class="fases-lista" id="fases-lista"></div>
+    </section>
+
+    <!-- OVERLAY: GUIA DE MECÂNICAS -->
+    <section id="ov-guia" class="overlay" aria-label="Guia de mecânicas">
+      <div class="ov-topo">
+        <button class="btn-topo" id="btn-fechar-guia">← Voltar</button>
+        <span style="font-weight:800;color:var(--destaque);font-size:14px">Grimório de Bolhas</span>
+      </div>
+      <div class="guia-lista">
+        <div class="guia-box"><strong>◐ Bolha Dupla (Yin-Yang)</strong>Combina com qualquer uma das suas duas cores! Ótima para conectar grupos e cortar suportes inteiros.</div>
+        <div class="guia-box"><strong>⛓ Bolha Acorrentada</strong>Combine com a cor dela para quebrar as correntes (ou destrua de vez com 5+ bolhas, Bomba, Fogo ou cortando o apoio acima!).</div>
+        <div class="guia-box"><strong>● Esfera de Aço</strong>Não estoura por cor. Derrube-a cortando as bolhas acima dela ou destrua com Bomba, Fogo ou Raio.</div>
+        <div class="guia-box"><strong>❄ Bolha Congelada</strong>Estoure qualquer grupo vizinho para derreter o gelo e liberar a cor interna.</div>
+        <div class="guia-box"><strong>★ Estrela Aprisionada (Resgate)</strong>Estoure a bolha dela ou derrube-a numa avalanche para resgatá-la!</div>
+        <div class="guia-box"><strong>💣 Bomba & ⚡ Raio no Tabuleiro</strong>Acerte diretamente ou estoure ao lado para detonar reações em cadeia enormes!</div>
+        <div class="guia-box"><strong>🦎 Camaleão & ☣ Miasma</strong>Camaleão muda de cor a cada disparo. Miasma espalha corrupção se você errar um tiro sem estourar — priorize eliminá-lo!</div>
+        <div class="guia-box"><strong>👑 Guardiões (Chefes)</strong>Cada 5ª fase tem um Núcleo Guardião no topo. Estoure grupos encostados nele, acerte feitiços ou cause grandes avalanches para derrubar sua vida!</div>
+      </div>
+    </section>
+
+    <!-- OVERLAY: PAUSA -->
+    <section id="ov-pausa" class="overlay" aria-label="Jogo pausado">
+      <div class="ov-topo">
+        <button class="btn-topo" id="btn-jogos-pausa">← Jogos</button>
+        <button class="btn-topo" id="btn-som-pausa">🔊 Som</button>
+      </div>
+      <div class="modal-card">
+        <h2>Pausa</h2>
+        <p id="pausa-desc">Fase atual</p>
+        <div class="modal-acoes">
+          <button class="btn-primario" id="btn-retomar" style="justify-content:center">Continuar Jogando</button>
+          <button class="btn-secundario" id="btn-reiniciar" style="justify-content:center">Reiniciar Fase</button>
+          <button class="btn-secundario" id="btn-simbolos-pausa" style="justify-content:center">Símbolos de Cor: Off</button>
+          <button class="btn-secundario" id="btn-sair-menu" style="justify-content:center">Voltar ao Menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- OVERLAY: FIM DE FASE (VITÓRIA / DERROTA) -->
+    <section id="ov-fim" class="overlay" aria-label="Resultado da fase">
+      <div class="ov-topo">
+        <button class="btn-topo" id="btn-jogos-fim">← Jogos</button>
+        <button class="btn-topo" id="btn-menu-fim">Menu</button>
+      </div>
+      <div class="modal-card">
+        <h2 id="fim-titulo">Fase Concluída!</h2>
+        <p id="fim-sub">Avalanche espetacular!</p>
+        <div class="estrelas-grandes" id="fim-estrelas">★★★</div>
+        <div class="resumo-grid">
+          <div class="resumo-item"><b id="fim-pontos">0</b><span>Pontuação</span></div>
+          <div class="resumo-item"><b id="fim-bonus">0</b><span>Bônus Tiros</span></div>
+          <div class="resumo-item"><b id="fim-avalanches">0</b><span>Derrubadas</span></div>
+          <div class="resumo-item"><b id="fim-combo">x1</b><span>Maior Combo</span></div>
+        </div>
+        <div class="modal-acoes">
+          <button class="btn-primario" id="btn-proxima" style="justify-content:center">Próxima Fase →</button>
+          <button class="btn-secundario" id="btn-tentar-novo" style="justify-content:center">Jogar Novamente</button>
+          <button class="btn-secundario" id="btn-fases-fim" style="justify-content:center">Lista de Fases</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Painel direito (desktop) -->
+  <aside class="lateral" aria-label="Legenda de bolhas especiais">
+    <h3>Bolhas Especiais</h3>
+    <div class="legenda-grid">
+      <div class="legenda-row"><span class="bolinha-ico" style="background:linear-gradient(135deg,#ff3344 50%,#00d4ff 50%)">◐</span><span><b>Dupla Cor:</b> combina com as 2 cores</span></div>
+      <div class="legenda-row"><span class="bolinha-ico" style="background:#0099cc;border:2px dashed #d8e2f0">⛓</span><span><b>Correntes:</b> 1º match quebra elo</span></div>
+      <div class="legenda-row"><span class="bolinha-ico" style="background:radial-gradient(circle at 35% 30%,#eef,#7e8899)">●</span><span><b>Aço:</b> derrube ou use Bomba/Fogo</span></div>
+      <div class="legenda-row"><span class="bolinha-ico" style="background:radial-gradient(circle at 35% 30%,#e6fbff,#66c2ff);color:#083559">❄</span><span><b>Gelo:</b> estoure ao lado p/ derreter</span></div>
+      <div class="legenda-row"><span class="bolinha-ico" style="background:radial-gradient(circle at 35% 30%,#fff08a,#d68800);color:#5a2600">★</span><span><b>Estrela:</b> resgate todas na fase</span></div>
+      <div class="legenda-row"><span class="bolinha-ico" style="background:radial-gradient(circle at 35% 30%,#ff9844,#b5180c)">💣</span><span><b>Bomba:</b> explode ao tocar/vizinho</span></div>
+      <div class="legenda-row"><span class="bolinha-ico" style="background:radial-gradient(circle at 35% 30%,#aef,#1b59ff)">⚡</span><span><b>Raio:</b> limpa toda a linha</span></div>
+      <div class="legenda-row"><span class="bolinha-ico" style="background:conic-gradient(#ff3344,#ffbb11,#22dd44,#00d4ff,#c244ff,#ff3344)">?</span><span><b>Camaleão:</b> muda de cor a cada tiro</span></div>
+      <div class="legenda-row"><span class="bolinha-ico" style="background:radial-gradient(circle at 35% 30%,#b8ff6e,#2b0b3d)">☣</span><span><b>Miasma:</b> espalha se errar tiro</span></div>
+    </div>
+    <h3>Objetivo Atual</h3>
+    <div class="dica-item" id="lateral-objetivo">Escolha uma fase na Campanha, enfrente o Desafio Diário ou jogue no Modo Infinito.</div>
+  </aside>
+</div>
+
+<script>
+'use strict';
+
+// ============================================================================
+// 1. CONSTANTES, CORES E ARMAZENAMENTO (PREFIXO bolhas-)
+// ============================================================================
+const W = 460;
+const H = 820;
+const COLS = 11;
+const R = 20;
+const DIAM = R * 2;
+const ROW_H = R * Math.sqrt(3);
+const LEFT_X = 10;
+const RIGHT_X = W - 10; // 450
+const TOP_BASE_Y = 66;
+const FAIL_Y = 594;
+const LAUNCH_X = W / 2; // 230
+const LAUNCH_Y = 678;
+const SWAP_X = 128;
+const SWAP_Y = 716;
+const MENU_BTN_X = 48;
+const MENU_BTN_Y = 716;
+const SHOT_SPEED = 1220;
+
+const LS_PROG = 'bolhas-progresso';
+const LS_INF  = 'bolhas-infinito';
+const LS_DIA  = 'bolhas-diario';
+const LS_CFG  = 'bolhas-config';
+
+// Paleta vibrante inspirada em orbes vítreos + símbolos opcionais p/ acessibilidade
+const CORES = [
+  { id: 0, cod: 'C', nome: 'Ciano',     hi: '#c4fbff', mid: '#00c8ff', lo: '#004f96', glow: 'rgba(0,212,255,0.6)',   sym: '●' },
+  { id: 1, cod: 'R', nome: 'Rubi',      hi: '#ffc2c8', mid: '#ff2b44', lo: '#8c0018', glow: 'rgba(255,55,75,0.6)',   sym: '▲' },
+  { id: 2, cod: 'G', nome: 'Esmeralda', hi: '#c9ffbe', mid: '#20df45', lo: '#086c1c', glow: 'rgba(40,235,80,0.6)',   sym: '■' },
+  { id: 3, cod: 'Y', nome: 'Âmbar',     hi: '#fff4ad', mid: '#ffba08', lo: '#9e4c00', glow: 'rgba(255,195,20,0.6)',  sym: '◆' },
+  { id: 4, cod: 'P', nome: 'Ametista',  hi: '#f2c7ff', mid: '#bd3dff', lo: '#57078f', glow: 'rgba(195,70,255,0.6)',  sym: '✦' },
+  { id: 5, cod: 'M', nome: 'Coral',     hi: '#ffd1eb', mid: '#ff4fa3', lo: '#8c0e4f', glow: 'rgba(255,85,170,0.6)',  sym: '✚' },
+];
+const COD_PARA_ID = { C: 0, R: 1, G: 2, Y: 3, P: 4, M: 5 };
+
+const FEITICOS = [
+  { id: 'lightning', nome: 'Raio',     tecla: '1', custo: 40, cor: '#38e8ff', icone: '⚡', desc: 'Limpa uma linha inteira' },
+  { id: 'rainbow',   nome: 'Arco-Íris',tecla: '2', custo: 50, cor: '#ff80f0', icone: '🌈', desc: 'Combina com todas as cores' },
+  { id: 'bomb',      nome: 'Bomba',    tecla: '3', custo: 65, cor: '#ff7033', icone: '💣', desc: 'Explode 2 anéis e aço' },
+  { id: 'fireball',  nome: 'Fogo',     tecla: '4', custo: 85, cor: '#ffcc22', icone: '🔥', desc: 'Atravessa tudo em linha reta' },
+];
+
+const REINOS = [
+  {
+    id: 0, nome: 'Câmara das Poções',
+    desc: 'O laboratório arcano clássico. Domine ricochetes, correntes, bolhas duplas Yin-Yang e derrube barreiras de aço!',
+    bgTop: '#1d073a', bgMid: '#120329', bgBot: '#090118', aura: 'rgba(170, 55, 255, 0.22)', particula: '#c87cff',
+  },
+  {
+    id: 1, nome: 'Cidadela de Gelo',
+    desc: 'Paredes cristalinas com bolhas congeladas, túneis estreitos e descargas de raio embutidas.',
+    bgTop: '#07223d', bgMid: '#05152a', bgBot: '#030b18', aura: 'rgba(55, 210, 255, 0.20)', particula: '#8cf2ff',
+  },
+  {
+    id: 2, nome: 'Forja Solar',
+    desc: 'Reações em cadeia explosivas, bolhas Camaleão que trocam de cor e tetos em descida!',
+    bgTop: '#380b18', bgMid: '#210610', bgBot: '#110308', aura: 'rgba(255, 110, 45, 0.22)', particula: '#ffaa55',
+  },
+  {
+    id: 3, nome: 'Floresta Sombria',
+    desc: 'Cuidado com os esporos de Miasma: tiros desperdiçados espalham a corrupção!',
+    bgTop: '#08291e', bgMid: '#051a14', bgBot: '#020e0b', aura: 'rgba(65, 235, 130, 0.18)', particula: '#6effa8',
+  },
+  {
+    id: 4, nome: 'Observatório Astral',
+    desc: 'O ápice tático! Todas as mecânicas reunidas até o confronto final contra o Arquiteto Astral.',
+    bgTop: '#130b3d', bgMid: '#090624', bgBot: '#040212', aura: 'rgba(110, 145, 255, 0.25)', particula: '#ffe999',
+  },
+];
+
+// ============================================================================
+// 2. DADOS PERSISTIDOS
+// ============================================================================
+function carregarJSON(chave, padrao) {
+  try {
+    const raw = localStorage.getItem(chave);
+    if (!raw) return structuredClone(padrao);
+    return Object.assign(structuredClone(padrao), JSON.parse(raw));
+  } catch (e) { return structuredClone(padrao); }
+}
+function salvarJSON(chave, valor) {
+  try { localStorage.setItem(chave, JSON.stringify(valor)); } catch (e) {}
+}
+
+const config = carregarJSON(LS_CFG, { som: true, simbolos: false, livre: false });
+const progresso = carregarJSON(LS_PROG, { desbloqueada: 1, estrelas: {}, recordes: {} });
+const dadosInfinito = carregarJSON(LS_INF, { recorde: 0, maiorCombo: 1, ondas: 0 });
+const dadosDiario = carregarJSON(LS_DIA, { datas: [], sequencia: 0, melhor: 0 });
+
+// ============================================================================
+// 3. ÁUDIO PROCEDURAL (WEB AUDIO API)
+// ============================================================================
+let audioCtx = null;
+function garantirAudio() {
+  if (!config.som) return null;
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  return audioCtx;
+}
+
+const ESCALA = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.50];
+
+function tocarTom(freq, dur, tipo = 'sine', vol = 0.14, atraso = 0, freqFim = null) {
+  const ctx = garantirAudio();
+  if (!ctx) return;
+  const t0 = ctx.currentTime + atraso;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = tipo;
+  osc.frequency.setValueAtTime(freq, t0);
+  if (freqFim !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(25, freqFim), t0 + dur);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.linearRampToValueAtTime(vol, t0 + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.02);
+}
+
+function tocarRuido(dur, vol = 0.12, filtroHz = 1200, atraso = 0) {
+  const ctx = garantirAudio();
+  if (!ctx) return;
+  const t0 = ctx.currentTime + atraso;
+  const len = Math.floor(ctx.sampleRate * dur);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const filt = ctx.createBiquadFilter();
+  filt.type = 'bandpass';
+  filt.frequency.setValueAtTime(filtroHz, t0);
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(vol, t0);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(filt); filt.connect(gain); gain.connect(ctx.destination);
+  src.start(t0);
+}
+
+const SFX = {
+  tiro() { tocarTom(280, 0.11, 'triangle', 0.13, 0, 620); },
+  ricochete() { tocarTom(740, 0.06, 'sine', 0.09, 0, 520); },
+  encaixe() { tocarTom(190, 0.07, 'sine', 0.10, 0, 125); },
+  troca() { tocarTom(420, 0.06, 'sine', 0.09, 0, 660); },
+  pop(idx = 0) {
+    const f = ESCALA[Math.min(ESCALA.length - 1, idx % ESCALA.length)] * (idx >= ESCALA.length ? 1.5 : 1);
+    tocarTom(f, 0.14, 'sine', 0.15, idx * 0.028, f * 1.45);
+  },
+  corrente() {
+    tocarRuido(0.14, 0.18, 2800);
+    tocarTom(1150, 0.11, 'square', 0.07, 0, 680);
+  },
+  gelo() {
+    tocarTom(1480, 0.12, 'triangle', 0.10, 0, 2100);
+    tocarRuido(0.10, 0.10, 3600);
+  },
+  bomba() {
+    tocarTom(130, 0.34, 'sawtooth', 0.22, 0, 32);
+    tocarRuido(0.32, 0.25, 420);
+  },
+  raio() {
+    tocarTom(980, 0.22, 'sawtooth', 0.14, 0, 220);
+    tocarRuido(0.20, 0.18, 2200);
+  },
+  fogo() {
+    tocarTom(220, 0.32, 'sawtooth', 0.16, 0, 560);
+    tocarRuido(0.30, 0.20, 900);
+  },
+  caldeirao(idx = 0) {
+    const f = ESCALA[(3 + idx) % ESCALA.length];
+    tocarTom(f, 0.16, 'triangle', 0.11, 0, f * 1.25);
+  },
+  chefeDano() {
+    tocarTom(180, 0.22, 'sawtooth', 0.18, 0, 70);
+    tocarTom(520, 0.15, 'triangle', 0.12, 0.05, 880);
+  },
+  chefeAcao() {
+    tocarTom(240, 0.26, 'sawtooth', 0.14, 0, 140);
+  },
+  estrela() {
+    tocarTom(659.25, 0.14, 'sine', 0.15, 0);
+    tocarTom(880.00, 0.16, 'sine', 0.15, 0.07);
+    tocarTom(1318.5, 0.24, 'sine', 0.16, 0.14);
+  },
+  vitoria() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tocarTom(f, 0.26, 'triangle', 0.15, i * 0.09));
+  },
+  derrota() {
+    [392.0, 349.23, 311.13, 261.63].forEach((f, i) => tocarTom(f, 0.26, 'sawtooth', 0.11, i * 0.11));
+  },
+};
+
+// ============================================================================
+// 4. DESIGN DAS 25 FASES (5 REINOS · VARIEDADE REAL DE MECÂNICAS E LAYOUTS)
+// ============================================================================
+// Notação por célula:
+//  . = vazio | C,R,G,Y,P,M = cores | RG,CY,etc = Dupla Cor (Yin-Yang)
+//  # = Acorrentada | * = Congelada | ! = Estrela-Alvo
+//  S = Aço | B = Bomba | L = Raio | X = Camaleão | V = Miasma | K = Núcleo do Chefe
+
+const FASES = [
+  // ==================== REINO 1: CÂMARA DAS POÇÕES ====================
+  {
+    id: 1, reino: 0, nome: 'Primeiro Feitiço', tipo: 'clear', tiros: 24, manaIni: 20,
+    star2: 4500, star3: 7500,
+    dica: 'Estoure os grupos de cima para derrubar as bolhas presas abaixo!',
+    mapa: [
+      'C C R R G G Y Y C C R',
+      'C R R G G Y Y C C R',
+      '. C R G G Y C C R . .',
+      '. . R G Y Y C R . .',
+      '. . . G Y C R . . . .',
+      '. . . . Y C . . . .',
+    ],
+  },
+  {
+    id: 2, reino: 0, nome: 'Elos de Ferro', tipo: 'clear', tiros: 25, manaIni: 25,
+    star2: 5200, star3: 8500,
+    dica: 'Bolhas acorrentadas soltam os elos no 1º acerto — ou caem direto se você cortar o topo!',
+    mapa: [
+      'C C C . R R R . G G G',
+      'C# C# . R# R# . G# G# . .',
+      'Y Y C# . G G R# . C C G#',
+      'Y Y . . G G . . C C',
+      '. Y Y . . G . . C . .',
+      '. . Y . . B . . . .',
+    ],
+  },
+  {
+    id: 3, reino: 0, nome: 'Espelhos Yin-Yang', tipo: 'rescue', tiros: 22, manaIni: 30,
+    star2: 5600, star3: 9000,
+    dica: 'Bolhas Duplas (Yin-Yang) combinam com as duas cores! Resgate as 3 Estrelas.',
+    mapa: [
+      '. C C! C . R R! R . G G',
+      'C CY Y . R RG G . G! G',
+      '. Y Y CY . G G RG . C .',
+      'Y Y . CY G G . RG C C',
+      '. . Y . . G . . C . .',
+      '. . . Y G . G C . .',
+    ],
+  },
+  {
+    id: 4, reino: 0, nome: 'Muralha de Prata', tipo: 'clear', tiros: 26, manaIni: 40,
+    star2: 7000, star3: 11500,
+    dica: 'Inspirada no clássico! Esferas de Aço bloqueiam por baixo: use ricochetes laterais ou cor dupla.',
+    mapa: [
+      'R C# . . C# R RC . YC C C',
+      '. R C# . G C# CG YG . C',
+      '. . RC C# Y RG S C G . .',
+      'G G G R S RG . C CR R',
+      'G C# G RC S RG . G C G .',
+      'G C# C# C# RG . Y . . YG',
+      '. C G Y C# Y Y C# C# YG .',
+      'G . . G C# Y C# Y C C# G',
+      '. Y . . C C# C# R . G C#',
+      'R . . G C C# G . . G C#',
+      'S S S C C# C C# S S C C#',
+    ],
+  },
+  {
+    id: 5, reino: 0, nome: 'Caldeirão de Ferro', tipo: 'boss', tiros: 28, manaIni: 50,
+    bossNome: 'Caldeirão de Ferro', bossHp: 12, bossCiclo: 4, bossPoder: 'chain',
+    star2: 8500, star3: 13000,
+    dica: 'CHEFE! Estoure bolhas encostadas no Núcleo, use bombas ou cause avalanches para causar dano!',
+    mapa: [
+      'C C . . K K K . . R R',
+      'C C# . G Y G . R# R .',
+      '. G G# S C S G# G . . .',
+      'Y Y G RG . RC G Y Y .',
+      '. . Y B . . B Y . . .',
+    ],
+  },
+
+  // ==================== REINO 2: CIDADELA DE GELO ====================
+  {
+    id: 6, reino: 1, nome: 'Cristais Congelados', tipo: 'rescue', tiros: 24, manaIni: 30,
+    star2: 6000, star3: 9800,
+    dica: 'Estoure grupos ao lado das bolhas congeladas para derreter o gelo e salvar 4 Estrelas!',
+    mapa: [
+      'C C! C . R R! R . G G! G',
+      'C* C* . R* R* . G* G* . Y*',
+      'Y Y C* . C C R* . R R G*',
+      '. Y Y . . C C . . R R',
+      '. . Y! . . . . . . . .',
+      '. . Y* Y* . . . . . .',
+    ],
+  },
+  {
+    id: 7, reino: 1, nome: 'Ponte de Ricochete', tipo: 'puzzle', tiros: 11, manaIni: 0,
+    star2: 6500, star3: 9500,
+    dica: 'QUEBRA-CABEÇA (11 tiros): use as paredes laterais para acertar as Bombas ocultas!',
+    mapa: [
+      'S S C C C B C C C S S',
+      'S S . C# C# C# . S S .',
+      'S . . . R R . . . . S',
+      '. . . R R R . . . .',
+      'S S . . G B G . . S S',
+      'S S . . G G . . S S',
+      '. . . . Y Y Y . . . .',
+    ],
+  },
+  {
+    id: 8, reino: 1, nome: 'Avalanche Glacial', tipo: 'clear', tiros: 24, manaIni: 35,
+    star2: 7200, star3: 12000,
+    dica: 'Três grandes estalactites presas por pontos estreitos de cor dupla. Corte no alto!',
+    mapa: [
+      'C C . . R R . . G G .',
+      'CY . . RG . . GC . . .',
+      'Y* Y* . G* G* . C* C* . . .',
+      'Y R . G C . C Y . .',
+      'R# Y . C# G . Y# C . . .',
+      'S R . S C . S Y . .',
+      'R R . C C . Y Y . . .',
+    ],
+  },
+  {
+    id: 9, reino: 1, nome: 'Câmara dos Raios', tipo: 'rescue', tiros: 23, manaIni: 30,
+    star2: 7500, star3: 12500,
+    dica: 'Acerte as bolhas de Raio (⚡) para varrer fileiras inteiras de aço e gelo!',
+    mapa: [
+      'P P! P . C C! C . Y Y! Y',
+      'S S S L S S S L S S',
+      'C* C* P* . Y* Y* C* . P* P* Y*',
+      'C C . Y Y . P P . .',
+      '. G G L G G L G G . .',
+      '. . G . . G! . . G .',
+    ],
+  },
+  {
+    id: 10, reino: 1, nome: 'Coroa de Gelo', tipo: 'boss', tiros: 30, manaIni: 50,
+    bossNome: 'Coroa de Gelo', bossHp: 15, bossCiclo: 4, bossPoder: 'freeze',
+    star2: 9500, star3: 14500,
+    dica: 'CHEFE! A Coroa congela orbes a cada 4 tiros. Use os Raios laterais para quebrar a defesa!',
+    mapa: [
+      'C C . . K K K . . C C',
+      'C* P* . C* Y* C* . P* C* .',
+      'L S P . G* G* . P S L .',
+      '. P P R . . R P P .',
+      '. . R R Y Y R R . . .',
+    ],
+  },
+
+  // ==================== REINO 3: FORJA SOLAR ====================
+  {
+    id: 11, reino: 2, nome: 'Reação em Cadeia', tipo: 'puzzle', tiros: 10, manaIni: 0,
+    star2: 7000, star3: 10500,
+    dica: 'QUEBRA-CABEÇA (10 tiros): acione as bombas na ordem certa para limpar o aço!',
+    mapa: [
+      'S R R S B S B S G G S',
+      'S R . S S S . G S .',
+      '. Y Y B . . B Y Y . .',
+      '. . Y S S S Y . . .',
+      '. . . C B C . . . . .',
+      '. . . . C C . . . .',
+    ],
+  },
+  {
+    id: 12, reino: 2, nome: 'Camaleões da Chama', tipo: 'clear', tiros: 25, manaIni: 35,
+    star2: 7400, star3: 11800,
+    dica: 'Bolhas Camaleão trocam de cor a cada disparo! Planeje o ritmo ou derrube-as por cima.',
+    mapa: [
+      'R R . Y Y . G G . P P',
+      'R X . Y X . G X . P',
+      '. X R . X Y . X G . .',
+      'C C X . R R X . Y Y',
+      '. C C . . R R . . Y .',
+      '. . C# . . B . . Y# .',
+    ],
+  },
+  {
+    id: 13, reino: 2, nome: 'Teto em Queda', tipo: 'survival', tiros: 26, manaIni: 40, descentEvery: 4,
+    star2: 7800, star3: 12200,
+    dica: 'SOBREVIVÊNCIA! O teto desce a cada 4 tiros. Resgate as 4 Estrelas antes que cheguem na linha vermelha!',
+    mapa: [
+      'R R! R . Y Y! Y . C C! C',
+      'R# G . Y# P . C# R . .',
+      'G G . P P . R R . G .',
+      '. G Y . P C . R Y! .',
+      '. . Y Y . C C . Y Y .',
+    ],
+  },
+  {
+    id: 14, reino: 2, nome: 'Trança Dupla', tipo: 'clear', tiros: 27, manaIni: 40,
+    star2: 8600, star3: 13500,
+    dica: 'Duas tranças entrelaçadas de cor dupla e correntes — um corte bem mirado desaba metade da fase!',
+    mapa: [
+      '. R R# RG . . . YC C# C .',
+      '. . RG G# . . Y# YC . .',
+      '. . . G# GY Y# Y . . . .',
+      '. . . GY# Y# GY# . . . .',
+      '. . R# RG . . YC C# . . .',
+      '. R R# . . . . C# C .',
+      'S R# G . . B . . Y C# S',
+      'S G G . . . . Y Y S',
+    ],
+  },
+  {
+    id: 15, reino: 2, nome: 'Núcleo Vulcânico', tipo: 'boss', tiros: 30, manaIni: 55,
+    bossNome: 'Núcleo Vulcânico', bossHp: 18, bossCiclo: 4, bossPoder: 'chameleon',
+    star2: 10500, star3: 16000,
+    dica: 'CHEFE! O Núcleo transforma orbes em Camaleões! Use as bombas nas bordas para romper o escudo.',
+    mapa: [
+      'R R . . K K K . . Y Y',
+      'R X . S R Y S . X Y',
+      'B S R# . X X . Y# S B .',
+      '. R R G . . G Y Y .',
+      '. . G G P P G G . . .',
+    ],
+  },
+
+  // ==================== REINO 4: FLORESTA SOMBRIA ====================
+  {
+    id: 16, reino: 3, nome: 'Esporos da Maldição', tipo: 'clear', tiros: 26, manaIni: 40,
+    star2: 7800, star3: 12500,
+    dica: 'Bolhas de Miasma (☣) contaminam vizinhas se você atirar sem estourar! Elimine-as primeiro.',
+    mapa: [
+      'G G . P P . C C . Y Y',
+      'G V . P P . C V . Y',
+      '. G G . P# P# . C C . .',
+      'R R G . . P . . C R',
+      '. R R . Y Y Y . R R .',
+      '. . . . Y B Y . . .',
+    ],
+  },
+  {
+    id: 17, reino: 3, nome: 'Estrelas na Teia', tipo: 'rescue', tiros: 25, manaIni: 35,
+    star2: 8200, star3: 13200,
+    dica: '5 Estrelas escondidas em bolsões! Use ricochetes nas laterais para atingir os nichos altos.',
+    mapa: [
+      'G! G S . P! P . S C C! .',
+      'G# S . P* P* . S C# . .',
+      '. S . . G G . . S . .',
+      'Y! Y . G# R# G# . R R!',
+      'Y* Y* . . R R . . R* R* .',
+      '. Y . . . B . . . R',
+    ],
+  },
+  {
+    id: 18, reino: 3, nome: 'Cirurgia Arcana', tipo: 'puzzle', tiros: 9, manaIni: 0,
+    star2: 7800, star3: 11500,
+    dica: 'QUEBRA-CABEÇA (9 tiros): abra a janela de gelo e acerte o Raio central para derrubar tudo!',
+    mapa: [
+      'S S . C C L C C . S S',
+      'S . . C* C* C* . . S .',
+      'S . R R S S S G G . S',
+      '. R R . S S . G G .',
+      '. . R Y Y B Y Y G . .',
+      '. . . . Y Y . . . .',
+    ],
+  },
+  {
+    id: 19, reino: 3, nome: 'Fortaleza Viva', tipo: 'survival', tiros: 28, manaIni: 45, descentEvery: 5,
+    star2: 9000, star3: 14000,
+    dica: 'SOBREVIVÊNCIA! Miasma + teto descendo a cada 5 tiros. Use os Raios para segurar o avanço!',
+    mapa: [
+      'P P . G G . C C . R R',
+      'P V . G# G# . C V . R',
+      'L P G . . G . . C R L',
+      '. Y Y . P P . Y Y .',
+      '. . Y# R R R R Y# . . .',
+      '. . . . R B R . . .',
+    ],
+  },
+  {
+    id: 20, reino: 3, nome: 'Hidra de Miasma', tipo: 'boss', tiros: 32, manaIni: 55,
+    bossNome: 'Hidra de Miasma', bossHp: 20, bossCiclo: 4, bossPoder: 'miasma',
+    star2: 11500, star3: 17500,
+    dica: 'CHEFE! A Hidra gera Miasma a cada 4 tiros. Mantenha combos constantes para carregar Fogo e Bomba!',
+    mapa: [
+      'G G . . K K K . . P P',
+      'G V . G# P# G# . V P',
+      '. C C S . . S C C . .',
+      'C C Y . B B . Y C C',
+      '. . Y Y R R Y Y . . .',
+    ],
+  },
+
+  // ==================== REINO 5: OBSERVATÓRIO ASTRAL ====================
+  {
+    id: 21, reino: 4, nome: 'A Grande Espiral', tipo: 'clear', tiros: 28, manaIni: 45,
+    star2: 9500, star3: 15000,
+    dica: '5 cores + Correntes + Dupla Cor em espiral cósmica. Procure os elos Yin-Yang no alto!',
+    mapa: [
+      'P P PC C C# . . . . . .',
+      '. . . C# CG G G . . .',
+      '. . . . . G# GY Y Y . .',
+      '. . . . . . . Y# YR R',
+      '. . . S S . . . YR# R# .',
+      '. . S M M S . R# RM .',
+      '. . . M M B M M . . .',
+    ],
+  },
+  {
+    id: 22, reino: 4, nome: 'Constelação de Cristal', tipo: 'rescue', tiros: 28, manaIni: 45,
+    star2: 10000, star3: 16000,
+    dica: 'Resgate as 6 Estrelas da constelação! Combine gelo, camaleões e raios com precisão.',
+    mapa: [
+      'C! C . . P! P . . M! M .',
+      'C* X . P* P* . X M* . .',
+      '. S . . L . . . S . .',
+      'Y! Y G . . . G R R! .',
+      'Y* G* G# . X . G# R* R* .',
+      '. . G . . Y! . . R .',
+      '. . . S Y* Y* S . . . .',
+    ],
+  },
+  {
+    id: 23, reino: 4, nome: 'Relógio Cósmico', tipo: 'puzzle', tiros: 11, manaIni: 0,
+    star2: 9000, star3: 13500,
+    dica: 'QUEBRA-CABEÇA (11 tiros): três engrenagens ligadas por raios e cores duplas!',
+    mapa: [
+      'S C C . L . L . R R S',
+      'S C# CY . S . RG R# S .',
+      '. . Y Y B B G G . . .',
+      '. . . Y# S G# . . . .',
+      '. . P P L L P P . . .',
+      '. . . P P P . . . .',
+    ],
+  },
+  {
+    id: 24, reino: 4, nome: 'Queda das Galáxias', tipo: 'survival', tiros: 30, manaIni: 55, descentEvery: 4,
+    star2: 11000, star3: 17000,
+    dica: 'SOBREVIVÊNCIA! O cosmos desaba a cada 4 tiros. Encadeie avalanches para manter o espaço livre!',
+    mapa: [
+      'M M . C C . P P . Y Y',
+      'M# C . C# P . P# Y . Y#',
+      'R R B G G B R R B G G',
+      '. R* G* . X X . R* G* .',
+      '. . . C C# P# C . . . .',
+    ],
+  },
+  {
+    id: 25, reino: 4, nome: 'O Arquiteto Astral', tipo: 'boss', tiros: 36, manaIni: 65,
+    bossNome: 'Arquiteto Astral', bossHp: 26, bossCiclo: 3, bossPoder: 'astral',
+    star2: 14000, star3: 22000,
+    dica: 'CHEFE FINAL! Alterna Correntes, Gelo e Camaleão a cada 3 tiros. Use todos os seus Feitiços!',
+    mapa: [
+      'P P . . K K K . . M M',
+      'P# S . C* Y* C* . S M#',
+      'L C C# . X X . M# M L .',
+      '. B G G S S G G B .',
+      '. . G# R RC CR R G# . . .',
+      '. . . R R Y Y R R . .',
+    ],
+  },
+];
+
+// ============================================================================
+// 5. GERADOR DETERMINÍSTICO PARA DESAFIO DIÁRIO
+// ============================================================================
+function chaveHoje() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function criarPRNG(seedStr) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < seedStr.length; i++) {
+    h ^= seedStr.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return function () {
+    h += 0x6D2B79F5;
+    let t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const MODS_DIARIOS = [
+  { id: 'ricochete2x', nome: 'Ricochete 2×', desc: 'Tiros com tabela na parede rendem pontos e Mana em dobro!' },
+  { id: 'bombas',      nome: 'Chuva de Bombas', desc: 'Mais bombas embutidas no tabuleiro para grandes cascatas!' },
+  { id: 'manaRapida',  nome: 'Fluxo Arcano', desc: 'Mana recarrega 50% mais rápido em cada estouro!' },
+  { id: 'resgate',     nome: 'Caça às Estrelas', desc: 'Resgate todas as 5 Estrelas aprisionadas no tabuleiro!' },
+];
+
+function gerarFaseDiaria() {
+  const hoje = chaveHoje();
+  const rnd = criarPRNG('bolhas-diario-' + hoje);
+  const mod = MODS_DIARIOS[Math.floor(rnd() * MODS_DIARIOS.length)];
+  const reino = Math.floor(rnd() * REINOS.length);
+  const numCores = 4 + (rnd() > 0.5 ? 1 : 0);
+  const pal = ['C', 'R', 'G', 'Y', 'P', 'M'].slice(0, numCores);
+  const mapa = [];
+  const linhas = 7;
+  let estrelasColocadas = 0;
+  const modoResgate = mod.id === 'resgate';
+
+  for (let r = 0; r < linhas; r++) {
+    const cols = r % 2 === 0 ? 11 : 10;
+    const row = [];
+    for (let c = 0; c < cols; c++) {
+      // Simetria horizontal para parecer artesanal e estratégico
+      const espelho = cols - 1 - c;
+      if (c > espelho) {
+        row.push(row[espelho].replace('!', ''));
+        continue;
+      }
+      const p = rnd();
+      if (r >= 4 && p < 0.25) { row.push('.'); continue; }
+      if (r >= 2 && p < 0.12) { row.push('.'); continue; }
+      const cor = pal[Math.floor(rnd() * pal.length)];
+      const spec = rnd();
+      if (modoResgate && r <= 3 && estrelasColocadas < 5 && spec < 0.16) {
+        row.push(cor + '!');
+        estrelasColocadas++;
+      } else if (spec < (mod.id === 'bombas' ? 0.13 : 0.05) && r >= 1) {
+        row.push('B');
+      } else if (spec < 0.09 && r >= 1 && r <= 4) {
+        row.push('L');
+      } else if (spec < 0.17 && r >= 2) {
+        row.push('S');
+      } else if (spec < 0.28) {
+        const cor2 = pal[(pal.indexOf(cor) + 1 + Math.floor(rnd() * (pal.length - 1))) % pal.length];
+        row.push(cor + cor2);
+      } else if (spec < 0.39) {
+        row.push(cor + '#');
+      } else if (spec < 0.47 && r >= 1) {
+        row.push(cor + '*');
+      } else if (spec < 0.52 && r >= 2) {
+        row.push('X');
+      } else {
+        row.push(cor);
+      }
+    }
+    mapa.push(row.join(' '));
+  }
+  if (modoResgate) {
+    // Garantir exatamente 4 a 5 estrelas bem distribuídas nas linhas superiores
+    const pontosAlvo = [[0, 2], [0, 8], [1, 4], [2, 1], [2, 9]];
+    let colocadas = 0;
+    for (let r = 0; r < mapa.length; r++) {
+      for (const tok of mapa[r].split(' ')) if (tok.includes('!')) colocadas++;
+    }
+    for (const [tr, tc] of pontosAlvo) {
+      if (colocadas >= 5) break;
+      const parts = mapa[tr].split(' ');
+      if (parts[tc] && !parts[tc].includes('!') && !['.', 'S', 'B', 'L', 'X', 'V'].includes(parts[tc])) {
+        parts[tc] = parts[tc] + '!';
+        mapa[tr] = parts.join(' ');
+        colocadas++;
+      } else if (parts[tc] === '.' || parts[tc] === 'S') {
+        parts[tc] = pal[colocadas % pal.length] + '!';
+        mapa[tr] = parts.join(' ');
+        colocadas++;
+      }
+    }
+    estrelasColocadas = colocadas;
+  }
+  const dicaFinal = modoResgate
+    ? `Resgate todas as ${estrelasColocadas} Estrelas aprisionadas no tabuleiro!`
+    : mod.desc;
+  return {
+    id: 0, diario: true, data: hoje, mod: { ...mod, desc: dicaFinal },
+    reino, nome: `Diário · ${mod.nome}`,
+    tipo: modoResgate ? 'rescue' : 'clear',
+    tiros: 26, manaIni: 40, star2: 7500, star3: 12000,
+    dica: dicaFinal,
+    mapa,
+  };
+}
+
+// ============================================================================
+// 6. GRADE HEXAGONAL E PARSER DE CÉLULAS
+// ============================================================================
+function colsNaLinha(r, parity) {
+  return ((r + parity) & 1) === 0 ? COLS : COLS - 1;
+}
+function celulaParaXY(r, c, parity, topY) {
+  const odd = ((r + parity) & 1) === 1;
+  const x = LEFT_X + R + c * DIAM + (odd ? R : 0);
+  const y = topY + R + r * ROW_H;
+  return { x, y };
+}
+function vizinhosHex(r, c, parity, maxRows) {
+  const odd = ((r + parity) & 1) === 1;
+  const deltas = odd
+    ? [[-1, 0], [-1, 1], [0, -1], [0, 1], [1, 0], [1, 1]]
+    : [[-1, -1], [-1, 0], [0, -1], [0, 1], [1, -1], [1, 0]];
+  const res = [];
+  for (const [dr, dc] of deltas) {
+    const nr = r + dr;
+    const nc = c + dc;
+    if (nr < 0 || nr >= maxRows) continue;
+    if (nc < 0 || nc >= colsNaLinha(nr, parity)) continue;
+    res.push([nr, nc]);
+  }
+  return res;
+}
+
+function parseToken(tok) {
+  if (!tok || tok === '.') return null;
+  if (tok === 'S') return { kind: 'steel', color: -1 };
+  if (tok === 'B') return { kind: 'bomb', color: -1 };
+  if (tok === 'L') return { kind: 'lightning', color: -1 };
+  if (tok === 'X') return { kind: 'chameleon', color: Math.floor(Math.random() * 4) };
+  if (tok === 'V') return { kind: 'miasma', color: -1 };
+  if (tok === 'K') return { kind: 'boss', color: -1 };
+
+  let chained = false, frozen = false, target = false;
+  let core = tok;
+  if (core.includes('#')) { chained = true; core = core.replace('#', ''); }
+  if (core.includes('*')) { frozen = true; core = core.replace('*', ''); }
+  if (core.includes('!')) { target = true; core = core.replace('!', ''); }
+
+  if (core.length === 2 && COD_PARA_ID[core[0]] !== undefined && COD_PARA_ID[core[1]] !== undefined) {
+    return {
+      kind: 'dual',
+      color: COD_PARA_ID[core[0]],
+      color2: COD_PARA_ID[core[1]],
+      chained, frozen, target,
+    };
+  }
+  const cId = COD_PARA_ID[core[0]] ?? 0;
+  return { kind: 'normal', color: cId, chained, frozen, target };
+}
+
+function celulaTemCor(cell, cor) {
+  if (!cell || cor < 0) return false;
+  if (cell.frozen) return false; // Gelo protege a cor até derreter!
+  if (cell.kind === 'normal' || cell.kind === 'chameleon') return cell.color === cor;
+  if (cell.kind === 'dual') return cell.color === cor || cell.color2 === cor;
+  return false;
+}
+
+function coresDaCelula(cell) {
+  if (!cell) return [];
+  if (cell.kind === 'normal' || cell.kind === 'chameleon') return [cell.color];
+  if (cell.kind === 'dual') return [cell.color, cell.color2];
+  return [];
+}
+
+// ============================================================================
+// 7. CACHE DE SPRITES DE ORBES (RENDERIZAÇÃO 3D VÍTREA DE ALTA QUALIDADE)
+// ============================================================================
+const spriteCache = new Map();
+function desenharEsferaBase(ctx, x, y, r, hi, mid, lo) {
+  // Corpo principal com gradiente esférico
+  const g = ctx.createRadialGradient(x - r * 0.32, y - r * 0.34, r * 0.08, x, y, r);
+  g.addColorStop(0, hi);
+  g.addColorStop(0.42, mid);
+  g.addColorStop(0.86, lo);
+  g.addColorStop(1, '#080312');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r - 0.6, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Brilho interno translúcido na base (caustics)
+  const g2 = ctx.createRadialGradient(x + r * 0.16, y + r * 0.42, 1, x, y + r * 0.35, r * 0.65);
+  g2.addColorStop(0, 'rgba(255,255,255,0.45)');
+  g2.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g2;
+  ctx.beginPath();
+  ctx.arc(x, y, r - 1.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Reflexo especular vítreo superior esquerdo
+  ctx.save();
+  ctx.translate(x - r * 0.32, y - r * 0.35);
+  ctx.rotate(-0.55);
+  ctx.fillStyle = 'rgba(255,255,255,0.72)';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, r * 0.32, r * 0.16, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Pequeno brilho pontual
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.beginPath();
+  ctx.arc(x - r * 0.45, y - r * 0.12, r * 0.07, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Contorno suave
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(x, y, r - 0.8, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+function obterSpriteOrbe(chave, desenhador) {
+  if (spriteCache.has(chave)) return spriteCache.get(chave);
+  const sz = (R + 4) * 2;
+  const off = document.createElement('canvas');
+  off.width = sz * 2;
+  off.height = sz * 2;
+  const octx = off.getContext('2d');
+  octx.scale(2, 2);
+  desenhador(octx, sz / 2, sz / 2, R);
+  spriteCache.set(chave, off);
+  return off;
+}
+
+function spriteCorNormal(corId) {
+  const c = CORES[corId] || CORES[0];
+  return obterSpriteOrbe('n-' + corId, (ctx, x, y, r) => {
+    desenharEsferaBase(ctx, x, y, r, c.hi, c.mid, c.lo);
+  });
+}
+
+function spriteCorDupla(c1, c2) {
+  const a = CORES[c1] || CORES[0];
+  const b = CORES[c2] || CORES[1];
+  return obterSpriteOrbe(`d-${c1}-${c2}`, (ctx, x, y, r) => {
+    // Metade 1
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, r - 0.6, 0, Math.PI * 2);
+    ctx.clip();
+    desenharEsferaBase(ctx, x, y, r, a.hi, a.mid, a.lo);
+
+    // Forma Yin-Yang em S para a segunda cor
+    ctx.beginPath();
+    ctx.arc(x, y, r, -Math.PI * 0.5, Math.PI * 0.5, false);
+    ctx.arc(x, y + r * 0.5, r * 0.5, Math.PI * 0.5, -Math.PI * 0.5, true);
+    ctx.arc(x, y - r * 0.5, r * 0.5, Math.PI * 0.5, -Math.PI * 0.5, false);
+    ctx.closePath();
+    ctx.clip();
+    desenharEsferaBase(ctx, x, y, r, b.hi, b.mid, b.lo);
+    ctx.restore();
+
+    // Linha suave brilhante no contorno
+    ctx.strokeStyle = 'rgba(255,255,255,0.34)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(x, y, r - 0.8, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+}
+
+function spriteAco() {
+  return obterSpriteOrbe('steel', (ctx, x, y, r) => {
+    desenharEsferaBase(ctx, x, y, r, '#f5f8fc', '#9aa4b4', '#39414f');
+    // Anel metálico sutil
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.66, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+}
+
+function desenharCorrentes(ctx, x, y, r) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.clip();
+  // Duas correntes cruzadas em X (como na imagem de referência!)
+  const angs = [-0.72, 0.72];
+  for (const ang of angs) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    for (let lx = -r - 2; lx <= r + 2; lx += 8.5) {
+      ctx.strokeStyle = '#18202c';
+      ctx.lineWidth = 4.6;
+      ctx.beginPath();
+      ctx.ellipse(lx, 0, 4.8, 2.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#c8d6e8';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(lx, 0, 4.8, 2.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function desenharGelo(ctx, x, y, r) {
+  ctx.save();
+  const g = ctx.createRadialGradient(x - 5, y - 5, 2, x, y, r);
+  g.addColorStop(0, 'rgba(235, 252, 255, 0.75)');
+  g.addColorStop(0.65, 'rgba(130, 220, 255, 0.58)');
+  g.addColorStop(1, 'rgba(70, 165, 235, 0.75)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const a = (Math.PI / 3) * i - Math.PI / 6;
+    const px = x + Math.cos(a) * (r + 1);
+    const py = y + Math.sin(a) * (r + 1);
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#e8fbff';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  // Cristais internos
+  ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(x - 8, y - 4); ctx.lineTo(x + 7, y + 5);
+  ctx.moveTo(x - 3, y + 8); ctx.lineTo(x + 5, y - 7);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function desenharEstrelaAlvo(ctx, x, y, r, tempo) {
+  ctx.save();
+  const esc = 1 + Math.sin(tempo * 5) * 0.09;
+  ctx.translate(x, y);
+  ctx.scale(esc, esc);
+  ctx.fillStyle = '#fff59d';
+  ctx.shadowColor = '#ffbe0b';
+  ctx.shadowBlur = 10;
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = (i * Math.PI) / 5 - Math.PI / 2;
+    const rr = i % 2 === 0 ? r * 0.58 : r * 0.26;
+    const px = Math.cos(a) * rr;
+    const py = Math.sin(a) * rr;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#d97706';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function desenharCelula(ctx, cell, x, y, tempo, scale = 1) {
+  if (!cell) return;
+  ctx.save();
+  if (scale !== 1) {
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    x = 0; y = 0;
+  }
+  const off = R + 4;
+
+  if (cell.kind === 'normal' || cell.kind === 'chameleon') {
+    const sp = spriteCorNormal(cell.color);
+    ctx.drawImage(sp, x - off, y - off, off * 2, off * 2);
+    if (cell.kind === 'chameleon') {
+      // Halo arco-íris rotativo indicando que muda de cor
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(tempo * 2.4);
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 0, R * 0.62, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  } else if (cell.kind === 'dual') {
+    const sp = spriteCorDupla(cell.color, cell.color2);
+    ctx.drawImage(sp, x - off, y - off, off * 2, off * 2);
+  } else if (cell.kind === 'steel') {
+    const sp = spriteAco();
+    ctx.drawImage(sp, x - off, y - off, off * 2, off * 2);
+  } else if (cell.kind === 'bomb') {
+    desenharEsferaBase(ctx, x, y, R, '#ffb066', '#d62828', '#330606');
+    const p = 0.5 + 0.5 * Math.sin(tempo * 10);
+    ctx.strokeStyle = `rgba(255, 220, 100, ${0.5 + p * 0.5})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y, R * 0.56, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#fff5b8';
+    ctx.font = 'bold 16px system-ui';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('💣', x, y + 1);
+  } else if (cell.kind === 'lightning') {
+    desenharEsferaBase(ctx, x, y, R, '#d6fbff', '#1b7aff', '#081b6e');
+    ctx.fillStyle = '#fff9a6';
+    ctx.shadowColor = '#3be8ff'; ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.moveTo(x + 3, y - 11); ctx.lineTo(x - 6, y + 1); ctx.lineTo(x, y + 1);
+    ctx.lineTo(x - 3, y + 11); ctx.lineTo(x + 6, y - 1); ctx.lineTo(x, y - 1);
+    ctx.closePath();
+    ctx.fill();
+  } else if (cell.kind === 'miasma') {
+    desenharEsferaBase(ctx, x, y, R, '#c6ff6b', '#4d1466', '#160324');
+    const p = Math.sin(tempo * 6 + x) * 2;
+    ctx.strokeStyle = '#9dff4a';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(x, y, 7 + p * 0.4, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#d4ff8a';
+    ctx.beginPath(); ctx.arc(x - 4, y - 3, 2.3, 0, Math.PI * 2); ctx.arc(x + 4, y + 2, 2, 0, Math.PI * 2); ctx.fill();
+  } else if (cell.kind === 'rainbow') {
+    const g = ctx.createRadialGradient(x - 5, y - 5, 2, x, y, R);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.35, `hsl(${(tempo * 160) % 360}, 95%, 65%)`);
+    g.addColorStop(0.7, `hsl(${(tempo * 160 + 120) % 360}, 95%, 52%)`);
+    g.addColorStop(1, `hsl(${(tempo * 160 + 240) % 360}, 90%, 35%)`);
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, R - 0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(x, y, R - 1, 0, Math.PI * 2); ctx.stroke();
+  } else if (cell.kind === 'fireball') {
+    const g = ctx.createRadialGradient(x, y, 2, x, y, R + 2);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.4, '#ffdd33');
+    g.addColorStop(0.75, '#ff4d00');
+    g.addColorStop(1, 'rgba(255,30,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, R + 2, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Símbolo de acessibilidade (se ativado)
+  if (config.simbolos && !cell.frozen && !cell.target && (cell.kind === 'normal' || cell.kind === 'chameleon')) {
+    const c = CORES[cell.color];
+    if (c) {
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.font = 'bold 13px system-ui';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(c.sym, x, y + 1);
+    }
+  }
+
+  if (cell.chained) desenharCorrentes(ctx, x, y, R);
+  if (cell.frozen) desenharGelo(ctx, x, y, R);
+  if (cell.target) desenharEstrelaAlvo(ctx, x, y, R, tempo);
+
+  ctx.restore();
+}
+
+// ============================================================================
+// 8. ESTADO DO JOGO
+// ============================================================================
+const canvas = document.getElementById('jogo');
+const ctx = canvas.getContext('2d');
+
+const estado = {
+  tela: 'menu', // 'menu' | 'jogando' | 'pausa' | 'fim'
+  modo: 'campanha', // 'campanha' | 'infinito' | 'diario'
+  fase: null,
+  reino: REINOS[0],
+  grid: [], // array de linhas (até 20)
+  parity: 0,
+  topY: TOP_BASE_Y,
+  targetTopY: TOP_BASE_Y,
+  tirosRestantes: 20,
+  tirosUsados: 0,
+  tirosSemPop: 0,
+  descidaCont: 0,
+  pontos: 0,
+  mana: 0,
+  combo: 0,
+  maiorCombo: 1,
+  derrubadasTot: 0,
+  estrelasTotal: 0,
+  estrelasSalvas: 0,
+
+  // Chefe
+  bossHp: 0,
+  bossMaxHp: 0,
+  bossCont: 0,
+  bossHitFlash: 0,
+
+  // Canhão e fila
+  atual: null, // { kind: 'normal'|'bomb'|'rainbow'|'fireball'|'lightning', color }
+  proxima: null,
+  feiticoAtivo: null, // id do feitiço armado para o próximo tiro
+  salvoAntesFeitico: null,
+  angulo: -Math.PI / 2,
+  mirando: false,
+  cancelando: false,
+
+  // Projétil em voo
+  tiro: null, // { x, y, vx, vy, orb, bounces, trail }
+
+  // Efeitos e partículas
+  caindo: [], // bolhas despencando nos caldeirões
+  particulas: [],
+  flutuantes: [], // textos de pontuação/combo
+  raiosFx: [], // flashes de raio horizontal
+  tremor: 0,
+  flashTela: 0,
+  tempo: 0,
+  estrelasFundo: [],
+  ondaInfinita: 1,
+
+  // Teclado
+  teclas: { esq: false, dir: false, shift: false },
+};
+
+// Inicializar partículas ambientais do fundo
+for (let i = 0; i < 42; i++) {
+  estado.estrelasFundo.push({
+    x: Math.random() * W,
+    y: Math.random() * H,
+    r: 0.8 + Math.random() * 2.1,
+    vy: -8 - Math.random() * 18,
+    fase: Math.random() * Math.PI * 2,
+  });
+}
+
+// ============================================================================
+// 9. LÓGICA DE FASE, FILA E CHEFE
+// ============================================================================
+function garantirLinhas(n) {
+  while (estado.grid.length < n) {
+    const r = estado.grid.length;
+    estado.grid.push(new Array(colsNaLinha(r, estado.parity)).fill(null));
+  }
+}
+
+function coresAtivasNoTabuleiro() {
+  const set = new Set();
+  for (let r = 0; r < estado.grid.length; r++) {
+    for (let c = 0; c < estado.grid[r].length; c++) {
+      const cell = estado.grid[r][c];
+      if (!cell) continue;
+      for (const cor of coresDaCelula(cell)) set.add(cor);
+    }
+  }
+  return Array.from(set);
+}
+
+function sortearOrbe() {
+  const ativas = coresAtivasNoTabuleiro();
+  if (ativas.length === 0) return { kind: 'normal', color: 0 };
+  // Pequena chance de orbe Dupla Cor na fila a partir da fase 3 ou no infinito/diário!
+  const permiteDupla = (estado.modo !== 'campanha' || (estado.fase && estado.fase.id >= 3)) && ativas.length >= 2;
+  if (permiteDupla && Math.random() < 0.08) {
+    const c1 = ativas[Math.floor(Math.random() * ativas.length)];
+    const outras = ativas.filter(x => x !== c1);
+    const c2 = outras[Math.floor(Math.random() * outras.length)];
+    return { kind: 'dual', color: c1, color2: c2 };
+  }
+  return { kind: 'normal', color: ativas[Math.floor(Math.random() * ativas.length)] };
+}
+
+function validarOrbesNaFila() {
+  const ativas = coresAtivasNoTabuleiro();
+  if (ativas.length === 0) return;
+  const ajustar = (orb) => {
+    if (!orb || (orb.kind !== 'normal' && orb.kind !== 'dual')) return;
+    if (orb.kind === 'normal' && !ativas.includes(orb.color)) {
+      orb.color = ativas[Math.floor(Math.random() * ativas.length)];
+    } else if (orb.kind === 'dual') {
+      if (!ativas.includes(orb.color) && !ativas.includes(orb.color2)) {
+        orb.kind = 'normal';
+        orb.color = ativas[Math.floor(Math.random() * ativas.length)];
+        delete orb.color2;
+      }
+    }
+  };
+  if (!estado.feiticoAtivo) ajustar(estado.atual);
+  ajustar(estado.proxima);
+}
+
+function iniciarFase(faseObj, modo = 'campanha') {
+  estado.modo = modo;
+  estado.fase = faseObj;
+  estado.reino = REINOS[faseObj.reino || 0];
+  estado.grid = [];
+  estado.parity = 0;
+  estado.topY = TOP_BASE_Y;
+  estado.targetTopY = TOP_BASE_Y;
+  estado.tirosRestantes = modo === 'infinito' ? 999 : faseObj.tiros;
+  estado.tirosUsados = 0;
+  estado.tirosSemPop = 0;
+  estado.descidaCont = 0;
+  estado.pontos = 0;
+  estado.mana = faseObj.manaIni || 0;
+  estado.combo = 0;
+  estado.maiorCombo = 1;
+  estado.derrubadasTot = 0;
+  estado.estrelasTotal = 0;
+  estado.estrelasSalvas = 0;
+  estado.bossHp = faseObj.bossHp || 0;
+  estado.bossMaxHp = faseObj.bossHp || 0;
+  estado.bossCont = 0;
+  estado.bossHitFlash = 0;
+  estado.feiticoAtivo = null;
+  estado.salvoAntesFeitico = null;
+  estado.tiro = null;
+  estado.caindo = [];
+  estado.particulas = [];
+  estado.flutuantes = [];
+  estado.raiosFx = [];
+  estado.tremor = 0;
+  estado.ondaInfinita = 1;
+  estado.angulo = -Math.PI / 2;
+
+  garantirLinhas(18);
+  const mapa = faseObj.mapa || [];
+  for (let r = 0; r < mapa.length; r++) {
+    const toks = mapa[r].trim().split(/\s+/);
+    const maxC = colsNaLinha(r, estado.parity);
+    for (let c = 0; c < Math.min(toks.length, maxC); c++) {
+      const cell = parseToken(toks[c]);
+      if (cell) {
+        estado.grid[r][c] = cell;
+        if (cell.target) estado.estrelasTotal++;
+      }
+    }
+  }
+
+  estado.atual = sortearOrbe();
+  estado.proxima = sortearOrbe();
+  estado.tela = 'jogando';
+  esconderOverlays();
+  atualizarPainelLateral();
+  adicionarTextoFlutuante(W / 2, 310, faseObj.nome, '#6ef0ff', 22, 1.5);
+  if (faseObj.dica) {
+    adicionarTextoFlutuante(W / 2, 342, faseObj.tipo === 'boss' ? 'BATALHA DE CHEFE!' : faseObj.tipo === 'puzzle' ? 'QUEBRA-CABEÇA' : faseObj.tipo === 'rescue' ? `RESGATE ${estado.estrelasTotal} ESTRELAS` : '', '#ffcb3d', 14, 1.5);
+  }
+}
+
+function iniciarModoInfinito() {
+  const mapaIni = [];
+  const pal = ['C', 'R', 'G', 'Y'];
+  for (let r = 0; r < 6; r++) {
+    const cols = r % 2 === 0 ? 11 : 10;
+    const arr = [];
+    for (let c = 0; c < cols; c++) {
+      if (r >= 4 && Math.random() < 0.22) { arr.push('.'); continue; }
+      const cor = pal[Math.floor(Math.random() * pal.length)];
+      const p = Math.random();
+      if (p < 0.08 && r >= 1) arr.push(cor + '#');
+      else if (p < 0.14 && r >= 1) arr.push(cor + pal[(pal.indexOf(cor) + 1) % pal.length]);
+      else arr.push(cor);
+    }
+    mapaIni.push(arr.join(' '));
+  }
+  iniciarFase({
+    id: -1, reino: 0, nome: 'Modo Infinito', tipo: 'endless',
+    tiros: 999, manaIni: 35,
+    dica: 'Mantenha o tabuleiro limpo! A cada onda surgem novas cores e bolhas especiais.',
+    mapa: mapaIni,
+  }, 'infinito');
+}
+
+function adicionarLinhaNoTopoInfinito() {
+  estado.parity ^= 1;
+  const cols = colsNaLinha(0, estado.parity);
+  const numCores = Math.min(6, 4 + Math.floor((estado.ondaInfinita - 1) / 3));
+  const pal = ['C', 'R', 'G', 'Y', 'P', 'M'].slice(0, numCores);
+  const nova = new Array(cols).fill(null);
+  for (let c = 0; c < cols; c++) {
+    const cor = pal[Math.floor(Math.random() * pal.length)];
+    const p = Math.random();
+    if (p < 0.045) nova[c] = parseToken('B');
+    else if (p < 0.075 && estado.ondaInfinita >= 2) nova[c] = parseToken('L');
+    else if (p < 0.13 && estado.ondaInfinita >= 3) nova[c] = parseToken('S');
+    else if (p < 0.22 && estado.ondaInfinita >= 2) nova[c] = parseToken(cor + '#');
+    else if (p < 0.30 && estado.ondaInfinita >= 2) nova[c] = parseToken(cor + '*');
+    else if (p < 0.38) {
+      const cor2 = pal[(pal.indexOf(cor) + 1) % pal.length];
+      nova[c] = parseToken(cor + cor2);
+    } else if (p < 0.42 && estado.ondaInfinita >= 4) nova[c] = parseToken('X');
+    else nova[c] = parseToken(cor);
+  }
+  estado.grid.unshift(nova);
+  if (estado.grid.length > 20) estado.grid.pop();
+  estado.ondaInfinita++;
+  estado.reino = REINOS[Math.floor((estado.ondaInfinita - 1) / 3) % REINOS.length];
+  estado.tremor = 5;
+  SFX.chefeAcao();
+  adicionarTextoFlutuante(W / 2, 130, `NOVA ONDA #${estado.ondaInfinita}`, '#ff94d2', 16, 1.1);
+}
+
+// ============================================================================
+// 10. MIRA, RICOCHETE E COLISÃO (RAYCAST EXATO)
+// ============================================================================
+function calcularTrajetoria(ang, maxBounces = 1, piercing = false) {
+  const pts = [{ x: LAUNCH_X, y: LAUNCH_Y }];
+  let x = LAUNCH_X, y = LAUNCH_Y;
+  let vx = Math.cos(ang), vy = Math.sin(ang);
+  let bounces = 0;
+  const passo = 5;
+  const maxPassos = 440;
+  let snap = null;
+
+  for (let i = 0; i < maxPassos; i++) {
+    x += vx * passo;
+    y += vy * passo;
+
+    if (x <= LEFT_X + R) {
+      x = LEFT_X + R + (LEFT_X + R - x);
+      vx = Math.abs(vx);
+      pts.push({ x: LEFT_X + R, y });
+      bounces++;
+      if (bounces > maxBounces) break;
+    } else if (x >= RIGHT_X - R) {
+      x = RIGHT_X - R - (x - (RIGHT_X - R));
+      vx = -Math.abs(vx);
+      pts.push({ x: RIGHT_X - R, y });
+      bounces++;
+      if (bounces > maxBounces) break;
+    }
+
+    if (y <= estado.topY + R) {
+      pts.push({ x, y: estado.topY + R });
+      if (!piercing) snap = encontrarCelulaEncaixe(x, estado.topY + R);
+      break;
+    }
+
+    if (!piercing) {
+      const col = verificarColisaoGrade(x, y);
+      if (col) {
+        pts.push({ x, y });
+        snap = encontrarCelulaEncaixe(x, y, col);
+        break;
+      }
+    }
+  }
+  if (pts.length === 1 || pts[pts.length - 1].y > estado.topY + R + 1) {
+    if (!snap) pts.push({ x, y });
+  }
+  return { pts, snap };
+}
+
+function verificarColisaoGrade(x, y) {
+  const lim = (R * 1.76) * (R * 1.76);
+  let melhor = null;
+  let menorD2 = lim;
+  for (let r = 0; r < estado.grid.length; r++) {
+    const row = estado.grid[r];
+    for (let c = 0; c < row.length; c++) {
+      if (!row[c]) continue;
+      const pos = celulaParaXY(r, c, estado.parity, estado.topY);
+      const dx = x - pos.x, dy = y - pos.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < menorD2) {
+        menorD2 = d2;
+        melhor = { r, c };
+      }
+    }
+  }
+  return melhor;
+}
+
+function encontrarCelulaEncaixe(x, y, col = null) {
+  garantirLinhas(19);
+  let melhor = null;
+  let menorD2 = Infinity;
+
+  // Preferir vizinhos vazios da bolha atingida (ou linha 0 se bateu no teto)
+  const candidatos = [];
+  if (col) {
+    for (const [nr, nc] of vizinhosHex(col.r, col.c, estado.parity, estado.grid.length)) {
+      if (!estado.grid[nr][nc]) candidatos.push([nr, nc]);
+    }
+  }
+  if (candidatos.length === 0) {
+    // Teto ou todos vizinhos ocupados: procurar célula vazia mais próxima conectada ao teto/bolha
+    const rAprox = Math.max(0, Math.min(estado.grid.length - 1, Math.round((y - estado.topY - R) / ROW_H)));
+    for (let r = Math.max(0, rAprox - 2); r <= Math.min(estado.grid.length - 1, rAprox + 2); r++) {
+      const cols = colsNaLinha(r, estado.parity);
+      for (let c = 0; c < cols; c++) {
+        if (estado.grid[r][c]) continue;
+        const temApoio = r === 0 || vizinhosHex(r, c, estado.parity, estado.grid.length).some(([vr, vc]) => estado.grid[vr][vc]);
+        if (temApoio) candidatos.push([r, c]);
+      }
+    }
+  }
+  for (const [r, c] of candidatos) {
+    const pos = celulaParaXY(r, c, estado.parity, estado.topY);
+    const dx = x - pos.x, dy = y - pos.y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 < menorD2) {
+      menorD2 = d2;
+      melhor = { r, c, x: pos.x, y: pos.y };
+    }
+  }
+  return melhor;
+}
+
+// ============================================================================
+// 11. DISPARO, COMBINAÇÕES, FEITIÇOS E AVALANCHES
+// ============================================================================
+function trocarOrbes() {
+  if (estado.tela !== 'jogando' || estado.tiro) return;
+  if (estado.feiticoAtivo) {
+    // Cancela feitiço equipado
+    desequiparFeitico();
+    SFX.troca();
+    return;
+  }
+  const tmp = estado.atual;
+  estado.atual = estado.proxima;
+  estado.proxima = tmp;
+  SFX.troca();
+}
+
+function alternarFeitico(id) {
+  if (estado.tela !== 'jogando' || estado.tiro) return;
+  if (estado.fase && estado.fase.tipo === 'puzzle') {
+    adicionarTextoFlutuante(W / 2, 540, 'Feitiços desativados em Quebra-Cabeça', '#ffcc80', 13, 1.1);
+    return;
+  }
+  if (estado.feiticoAtivo === id) {
+    desequiparFeitico();
+    SFX.troca();
+    return;
+  }
+  const f = FEITICOS.find(x => x.id === id);
+  if (!f || estado.mana < f.custo) {
+    adicionarTextoFlutuante(W / 2, 560, `Precisa de ${f ? f.custo : 0} Mana`, '#ff8899', 13, 0.9);
+    return;
+  }
+  if (!estado.feiticoAtivo) estado.salvoAntesFeitico = estado.atual;
+  estado.feiticoAtivo = id;
+  estado.atual = { kind: id, color: -1 };
+  SFX.troca();
+}
+
+function desequiparFeitico() {
+  if (estado.feiticoAtivo && estado.salvoAntesFeitico) {
+    estado.atual = estado.salvoAntesFeitico;
+  }
+  estado.feiticoAtivo = null;
+  estado.salvoAntesFeitico = null;
+}
+
+function disparar() {
+  if (estado.tela !== 'jogando' || estado.tiro) return;
+  if (estado.modo !== 'infinito' && estado.tirosRestantes <= 0) return;
+
+  const orb = estado.atual;
+  const eraFeitico = estado.feiticoAtivo;
+  if (eraFeitico) {
+    const f = FEITICOS.find(x => x.id === eraFeitico);
+    if (f) estado.mana = Math.max(0, estado.mana - f.custo);
+    estado.feiticoAtivo = null;
+    estado.atual = estado.salvoAntesFeitico || estado.proxima;
+    estado.salvoAntesFeitico = null;
+  } else {
+    estado.atual = estado.proxima;
+    estado.proxima = sortearOrbe();
+  }
+
+  if (estado.modo !== 'infinito') estado.tirosRestantes--;
+  estado.tirosUsados++;
+
+  const speed = orb.kind === 'fireball' ? SHOT_SPEED * 1.18 : SHOT_SPEED;
+  estado.tiro = {
+    x: LAUNCH_X,
+    y: LAUNCH_Y,
+    vx: Math.cos(estado.angulo) * speed,
+    vy: Math.sin(estado.angulo) * speed,
+    orb,
+    bounces: 0,
+    trail: [],
+    eraFeitico,
+  };
+
+  if (orb.kind === 'fireball') SFX.fogo();
+  else SFX.tiro();
+}
+
+function criarParticulas(x, y, cor, qtd = 10, vel = 170) {
+  for (let i = 0; i < qtd; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const v = vel * (0.35 + Math.random() * 0.85);
+    estado.particulas.push({
+      x, y,
+      vx: Math.cos(a) * v,
+      vy: Math.sin(a) * v - 30,
+      r: 2.2 + Math.random() * 3.8,
+      cor,
+      vida: 0.4 + Math.random() * 0.35,
+      maxVida: 0.75,
+    });
+  }
+}
+
+function adicionarTextoFlutuante(x, y, texto, cor = '#fff', tamanho = 17, dur = 1.0) {
+  estado.flutuantes.push({ x, y, texto, cor, tamanho, vida: dur, maxVida: dur });
+}
+
+function adicionarMana(qtd) {
+  if (estado.fase && estado.fase.tipo === 'puzzle') return;
+  const mult = (estado.fase && estado.fase.mod && estado.fase.mod.id === 'manaRapida') ? 1.5 : 1;
+  estado.mana = Math.min(100, estado.mana + qtd * mult);
+}
+
+function corHexDaCelula(cell) {
+  if (!cell) return '#ffffff';
+  if (cell.color >= 0 && CORES[cell.color]) return CORES[cell.color].mid;
+  if (cell.kind === 'steel') return '#c8d6e8';
+  if (cell.kind === 'bomb') return '#ff7733';
+  if (cell.kind === 'lightning') return '#3be8ff';
+  if (cell.kind === 'miasma') return '#9dff4a';
+  return '#ffffff';
+}
+
+function coletarGrupoCor(rIni, cIni, cor) {
+  const vis = new Set();
+  const fila = [[rIni, cIni]];
+  vis.add(`${rIni},${cIni}`);
+  const grupo = [];
+
+  while (fila.length > 0) {
+    const [r, c] = fila.shift();
+    grupo.push([r, c]);
+    for (const [nr, nc] of vizinhosHex(r, c, estado.parity, estado.grid.length)) {
+      const k = `${nr},${nc}`;
+      if (vis.has(k)) continue;
+      const cell = estado.grid[nr][nc];
+      if (celulaTemCor(cell, cor)) {
+        vis.add(k);
+        fila.push([nr, nc]);
+      }
+    }
+  }
+  return grupo;
+}
+
+function danificarChefe(dano, origemX, origemY) {
+  if (estado.bossMaxHp <= 0 || estado.bossHp <= 0) return;
+  estado.bossHp = Math.max(0, estado.bossHp - dano);
+  estado.bossHitFlash = 0.45;
+  estado.tremor = Math.max(estado.tremor, 8);
+  SFX.chefeDano();
+  criarParticulas(W / 2, estado.topY + 26, '#ffcb3d', 20, 260);
+  adicionarTextoFlutuante(W / 2, estado.topY + 56, `-${dano} HP CHEFE!`, '#ffcb3d', 20, 1.1);
+}
+
+function processarImpacto(snap, tiro) {
+  const orb = tiro.orb;
+  const ricocheteMult = (tiro.bounces > 0 && estado.fase && estado.fase.mod && estado.fase.mod.id === 'ricochete2x') ? 2 : 1;
+  if (tiro.bounces > 0) {
+    adicionarTextoFlutuante(snap.x, snap.y - 24, ricocheteMult > 1 ? 'RICOCHETE 2×!' : 'RICOCHETE!', '#6ef0ff', 14, 0.85);
+  }
+
+  let houvePop = false;
+  let danoChefeTotal = 0;
+  const estouradas = new Set();
+  const filaEspeciais = []; // bombas / raios para detonar em cadeia
+
+  const marcarPop = (r, c, forcarTotal = false) => {
+    const k = `${r},${c}`;
+    if (estouradas.has(k)) return;
+    const cell = estado.grid[r] && estado.grid[r][c];
+    if (!cell) return;
+    if (cell.kind === 'boss') {
+      danoChefeTotal += forcarTotal ? 2 : 1;
+      return;
+    }
+    if (cell.kind === 'steel' && !forcarTotal) return;
+    if (cell.chained && !forcarTotal) {
+      // Quebra as correntes no primeiro match!
+      cell.chained = false;
+      const p = celulaParaXY(r, c, estado.parity, estado.topY);
+      criarParticulas(p.x, p.y, '#d8e2f0', 10, 190);
+      SFX.corrente();
+      estado.pontos += 60 * ricocheteMult;
+      adicionarMana(4 * ricocheteMult);
+      houvePop = true;
+      return;
+    }
+    estouradas.add(k);
+    if (cell.kind === 'bomb' || cell.kind === 'lightning') {
+      filaEspeciais.push({ r, c, kind: cell.kind });
+    }
+  };
+
+  // 1) Feitiço direto de impacto: Bomba ou Raio
+  if (orb.kind === 'bomb') {
+    SFX.bomba();
+    estado.tremor = 12;
+    estado.flashTela = 0.25;
+    criarParticulas(snap.x, snap.y, '#ff8833', 28, 320);
+    // Raio de 2 anéis
+    for (let r = 0; r < estado.grid.length; r++) {
+      for (let c = 0; c < estado.grid[r].length; c++) {
+        if (!estado.grid[r][c]) continue;
+        const p = celulaParaXY(r, c, estado.parity, estado.topY);
+        if (Math.hypot(p.x - snap.x, p.y - snap.y) <= DIAM * 2.35) {
+          marcarPop(r, c, true);
+        }
+      }
+    }
+    houvePop = true;
+  } else if (orb.kind === 'lightning') {
+    SFX.raio();
+    estado.tremor = 9;
+    estado.raiosFx.push({ y: snap.y, vida: 0.35, maxVida: 0.35 });
+    for (let c = 0; c < estado.grid[snap.r].length; c++) {
+      if (estado.grid[snap.r][c]) marcarPop(snap.r, c, true);
+    }
+    houvePop = true;
+  } else {
+    // Encaixa orbe normal, dupla ou arco-íris na grade
+    estado.grid[snap.r][snap.c] = {
+      kind: orb.kind,
+      color: orb.color,
+      color2: orb.color2,
+      chained: false,
+      frozen: false,
+      target: false,
+    };
+
+    // Verifica se tocou diretamente numa bomba ou raio do tabuleiro!
+    for (const [vr, vc] of vizinhosHex(snap.r, snap.c, estado.parity, estado.grid.length)) {
+      const viz = estado.grid[vr][vc];
+      if (viz && (viz.kind === 'bomb' || viz.kind === 'lightning')) {
+        marcarPop(vr, vc, true);
+        houvePop = true;
+      }
+      if (viz && viz.kind === 'boss' && orb.kind === 'rainbow') {
+        danoChefeTotal += 2;
+      }
+    }
+
+    // Coleta cores a testar
+    let coresTestar = [];
+    if (orb.kind === 'rainbow') {
+      const s = new Set();
+      for (const [vr, vc] of vizinhosHex(snap.r, snap.c, estado.parity, estado.grid.length)) {
+        const viz = estado.grid[vr][vc];
+        if (viz && !viz.frozen) for (const cc of coresDaCelula(viz)) s.add(cc);
+      }
+      coresTestar = Array.from(s);
+    } else {
+      coresTestar = coresDaCelula(orb);
+    }
+
+    const totalMatch = new Set();
+    for (const cor of coresTestar) {
+      const g = coletarGrupoCor(snap.r, snap.c, cor);
+      // Para rainbow, a própria célula arco-íris + 1 vizinho (ou 2+) daquela cor já dispara!
+      const minLen = orb.kind === 'rainbow' ? 2 : 3;
+      if (g.length >= minLen) {
+        for (const [mr, mc] of g) totalMatch.add(`${mr},${mc}`);
+      }
+    }
+
+    if (totalMatch.size > 0) {
+      houvePop = true;
+      const quebraTudo = totalMatch.size >= 5 || orb.kind === 'rainbow';
+      for (const k of totalMatch) {
+        const [mr, mc] = k.split(',').map(Number);
+        marcarPop(mr, mc, quebraTudo);
+      }
+    } else if (orb.kind === 'rainbow') {
+      // Arco-íris sem cor adjacente ainda estoura a si mesmo + derrete gelos vizinhos
+      marcarPop(snap.r, snap.c, true);
+      houvePop = true;
+    }
+  }
+
+  // 2) Propagar explosões em cadeia (Bombas e Raios do tabuleiro)
+  const especiaisJa = new Set();
+  while (filaEspeciais.length > 0) {
+    const esp = filaEspeciais.shift();
+    const ek = `${esp.r},${esp.c}`;
+    if (especiaisJa.has(ek)) continue;
+    especiaisJa.add(ek);
+    const ep = celulaParaXY(esp.r, esp.c, estado.parity, estado.topY);
+
+    if (esp.kind === 'bomb') {
+      SFX.bomba();
+      estado.tremor = Math.max(estado.tremor, 11);
+      criarParticulas(ep.x, ep.y, '#ff8833', 24, 300);
+      for (let r = 0; r < estado.grid.length; r++) {
+        for (let c = 0; c < estado.grid[r].length; c++) {
+          if (!estado.grid[r][c]) continue;
+          const p = celulaParaXY(r, c, estado.parity, estado.topY);
+          if (Math.hypot(p.x - ep.x, p.y - ep.y) <= DIAM * 2.25) {
+            marcarPop(r, c, true);
+          }
+        }
+      }
+    } else if (esp.kind === 'lightning') {
+      SFX.raio();
+      estado.tremor = Math.max(estado.tremor, 8);
+      estado.raiosFx.push({ y: ep.y, vida: 0.35, maxVida: 0.35 });
+      for (let c = 0; c < estado.grid[esp.r].length; c++) {
+        if (estado.grid[esp.r][c]) marcarPop(esp.r, c, true);
+      }
+    }
+  }
+
+  // 3) Executar remoções + efeitos em vizinhos (derreter Gelo, detonar Bomba/Raio vizinha, ferir Chefe, limpar Miasma vizinho!)
+  if (estouradas.size > 0) {
+    const gelosDerreter = [];
+    let idxPop = 0;
+    let cx = 0, cy = 0;
+
+    for (const k of estouradas) {
+      const [r, c] = k.split(',').map(Number);
+      const cell = estado.grid[r][c];
+      if (!cell) continue;
+      const p = celulaParaXY(r, c, estado.parity, estado.topY);
+      cx += p.x; cy += p.y;
+
+      for (const [vr, vc] of vizinhosHex(r, c, estado.parity, estado.grid.length)) {
+        const viz = estado.grid[vr][vc];
+        if (!viz) continue;
+        if (viz.frozen) gelosDerreter.push([vr, vc]);
+        if (viz.kind === 'boss') danoChefeTotal += 1;
+        if (viz.kind === 'miasma' && !estouradas.has(`${vr},${vc}`)) {
+          // Estourar ao lado do Miasma elimina o esporo!
+          const mp = celulaParaXY(vr, vc, estado.parity, estado.topY);
+          estado.grid[vr][vc] = null;
+          criarParticulas(mp.x, mp.y, '#9dff4a', 12, 180);
+          estado.pontos += 120 * ricocheteMult;
+          adicionarMana(6 * ricocheteMult);
+        }
+      }
+
+      if (cell.target) {
+        estado.estrelasSalvas++;
+        SFX.estrela();
+        criarParticulas(p.x, p.y, '#ffeb3b', 18, 220);
+        adicionarTextoFlutuante(p.x, p.y - 10, '★ RESGATADA!', '#ffe066', 16, 1.1);
+      }
+
+      criarParticulas(p.x, p.y, corHexDaCelula(cell), 9, 175);
+      SFX.pop(idxPop++);
+      estado.grid[r][c] = null;
+    }
+
+    for (const [gr, gc] of gelosDerreter) {
+      const cell = estado.grid[gr] && estado.grid[gr][gc];
+      if (cell && cell.frozen) {
+        cell.frozen = false;
+        const p = celulaParaXY(gr, gc, estado.parity, estado.topY);
+        criarParticulas(p.x, p.y, '#bdf4ff', 10, 160);
+        SFX.gelo();
+      }
+    }
+
+    estado.combo++;
+    if (estado.combo > estado.maiorCombo) estado.maiorCombo = estado.combo;
+    estado.tirosSemPop = 0;
+
+    const basePts = estouradas.size * 50 * (1 + (estado.combo - 1) * 0.25) * ricocheteMult;
+    estado.pontos += Math.round(basePts);
+    adicionarMana(estouradas.size * 3.5 * ricocheteMult + (estado.combo > 1 ? estado.combo * 2 : 0));
+
+    cx /= estouradas.size;
+    cy /= estouradas.size;
+    if (estado.combo >= 2) {
+      adicionarTextoFlutuante(cx, cy - 22, `COMBO ×${estado.combo}!`, '#ff94f0', 18, 1.0);
+    }
+    adicionarTextoFlutuante(cx, cy, `+${Math.round(basePts)}`, '#ffffff', 15, 0.9);
+  } else if (!houvePop) {
+    estado.combo = 0;
+    estado.tirosSemPop++;
+    SFX.encaixe();
+  }
+
+  // 4) Avalanches: tudo sem conexão com a linha 0 (ou núcleo do chefe) despenca!
+  const derrubadas = derrubarFlutuantes(ricocheteMult);
+  if (derrubadas >= 5 && estado.bossHp > 0) {
+    danoChefeTotal += Math.min(3, Math.floor(derrubadas / 4));
+  }
+
+  if (danoChefeTotal > 0) {
+    danificarChefe(Math.min(5, danoChefeTotal), snap.x, snap.y);
+  }
+
+  // 5) Efeitos de turno (Camaleão, Miasma, Descida, Chefe)
+  aplicarEfeitosDeTurno(houvePop || derrubadas > 0);
+
+  // 6) Validar cores na fila e checar Vitória / Derrota
+  validarOrbesNaFila();
+  checarEstadoFim();
+}
+
+function derrubarFlutuantes(ricocheteMult = 1) {
+  const ancoradas = new Set();
+  const fila = [];
+
+  for (let c = 0; c < estado.grid[0].length; c++) {
+    if (estado.grid[0][c]) {
+      ancoradas.add(`0,${c}`);
+      fila.push([0, c]);
+    }
+  }
+  // Núcleo do chefe também ancora
+  for (let r = 0; r < estado.grid.length; r++) {
+    for (let c = 0; c < estado.grid[r].length; c++) {
+      if (estado.grid[r][c] && estado.grid[r][c].kind === 'boss' && !ancoradas.has(`${r},${c}`)) {
+        ancoradas.add(`${r},${c}`);
+        fila.push([r, c]);
+      }
+    }
+  }
+
+  while (fila.length > 0) {
+    const [r, c] = fila.shift();
+    for (const [nr, nc] of vizinhosHex(r, c, estado.parity, estado.grid.length)) {
+      const k = `${nr},${nc}`;
+      if (!ancoradas.has(k) && estado.grid[nr][nc]) {
+        ancoradas.add(k);
+        fila.push([nr, nc]);
+      }
+    }
+  }
+
+  let qtd = 0;
+  for (let r = 0; r < estado.grid.length; r++) {
+    for (let c = 0; c < estado.grid[r].length; c++) {
+      const cell = estado.grid[r][c];
+      if (!cell || ancoradas.has(`${r},${c}`)) continue;
+      const p = celulaParaXY(r, c, estado.parity, estado.topY);
+      estado.grid[r][c] = null;
+      qtd++;
+      estado.derrubadasTot++;
+
+      if (cell.target) {
+        estado.estrelasSalvas++;
+        SFX.estrela();
+        adicionarTextoFlutuante(p.x, p.y - 12, '★ RESGATE AÉREO!', '#ffe066', 16, 1.2);
+      }
+
+      estado.caindo.push({
+        cell,
+        x: p.x,
+        y: p.y,
+        vx: (Math.random() - 0.5) * 150,
+        vy: -70 - Math.random() * 90,
+        mult: ricocheteMult,
+      });
+    }
+  }
+
+  if (qtd > 0) {
+    adicionarMana(qtd * 5.5 * ricocheteMult);
+    if (qtd >= 4) {
+      estado.tremor = Math.max(estado.tremor, Math.min(10, 3 + qtd * 0.5));
+      adicionarTextoFlutuante(W / 2, 260, `AVALANCHE ×${qtd}!`, '#6ef0ff', 22, 1.2);
+    }
+  }
+  return qtd;
+}
+
+function aplicarEfeitosDeTurno(houveAcerto) {
+  // 1) Camaleões trocam de cor!
+  const ativas = coresAtivasNoTabuleiro();
+  const pool = ativas.length >= 2 ? ativas : [0, 1, 2, 3];
+  for (let r = 0; r < estado.grid.length; r++) {
+    for (let c = 0; c < estado.grid[r].length; c++) {
+      const cell = estado.grid[r][c];
+      if (cell && cell.kind === 'chameleon') {
+        const idx = pool.indexOf(cell.color);
+        cell.color = pool[(idx + 1) % pool.length];
+      }
+    }
+  }
+
+  // 2) Miasma se espalha se o tiro não estourou nada!
+  if (!houveAcerto) {
+    const alvos = [];
+    for (let r = 0; r < estado.grid.length; r++) {
+      for (let c = 0; c < estado.grid[r].length; c++) {
+        const cell = estado.grid[r][c];
+        if (!cell || cell.kind !== 'miasma') continue;
+        for (const [vr, vc] of vizinhosHex(r, c, estado.parity, estado.grid.length)) {
+          const viz = estado.grid[vr][vc];
+          if (viz && (viz.kind === 'normal' || viz.kind === 'dual') && !viz.target) {
+            alvos.push([vr, vc]);
+          }
+        }
+      }
+    }
+    if (alvos.length > 0) {
+      const [ar, ac] = alvos[Math.floor(Math.random() * alvos.length)];
+      estado.grid[ar][ac] = { kind: 'miasma', color: -1 };
+      const p = celulaParaXY(ar, ac, estado.parity, estado.topY);
+      criarParticulas(p.x, p.y, '#9dff4a', 10, 140);
+      adicionarTextoFlutuante(p.x, p.y - 12, 'MIASMA ESPALHOU!', '#a8ff60', 13, 0.95);
+    }
+  }
+
+  // 3) Descida em Sobrevivência
+  if (estado.fase && estado.fase.descentEvery) {
+    estado.descidaCont++;
+    if (estado.descidaCont >= estado.fase.descentEvery) {
+      estado.descidaCont = 0;
+      estado.targetTopY += ROW_H;
+      estado.tremor = 5;
+      SFX.chefeAcao();
+      adicionarTextoFlutuante(W / 2, estado.targetTopY + 30, 'O TETO DESCEU!', '#ff7a8a', 16, 1.0);
+    }
+  }
+
+  // 4) Nova linha no Modo Infinito
+  if (estado.modo === 'infinito') {
+    const intervalo = Math.max(3, 6 - Math.floor(estado.ondaInfinita / 4));
+    estado.descidaCont++;
+    if (estado.descidaCont >= intervalo || estado.tirosSemPop >= 4) {
+      estado.descidaCont = 0;
+      estado.tirosSemPop = 0;
+      adicionarLinhaNoTopoInfinito();
+    }
+  }
+
+  // 5) Poder do Chefe!
+  if (estado.bossHp > 0 && estado.fase && estado.fase.bossCiclo) {
+    estado.bossCont++;
+    if (estado.bossCont >= estado.fase.bossCiclo) {
+      estado.bossCont = 0;
+      executarPoderChefe();
+    }
+  }
+}
+
+function executarPoderChefe() {
+  const poder = estado.fase.bossPoder;
+  const efetivo = poder === 'astral'
+    ? ['chain', 'freeze', 'chameleon'][Math.floor(Math.random() * 3)]
+    : poder;
+
+  const candidatas = [];
+  for (let r = 0; r < estado.grid.length; r++) {
+    for (let c = 0; c < estado.grid[r].length; c++) {
+      const cell = estado.grid[r][c];
+      if (cell && (cell.kind === 'normal' || cell.kind === 'dual')) candidatas.push([r, c]);
+    }
+  }
+
+  // Se sobraram poucas bolhas de escudo, o chefe conjura reforços abaixo do núcleo!
+  if (candidatas.length < 5) {
+    const pal = [0, 1, 2, 3];
+    for (let c = 3; c <= 7; c++) {
+      if (!estado.grid[1][c]) {
+        estado.grid[1][c] = { kind: 'normal', color: pal[Math.floor(Math.random() * pal.length)], chained: efetivo === 'chain', frozen: efetivo === 'freeze' };
+      }
+    }
+    SFX.chefeAcao();
+    adicionarTextoFlutuante(W / 2, estado.topY + 70, 'ESCUDO CONJURADO!', '#ff80a0', 16, 1.1);
+    return;
+  }
+
+  const qtd = Math.min(2, candidatas.length);
+  for (let i = 0; i < qtd; i++) {
+    const idx = Math.floor(Math.random() * candidatas.length);
+    const [r, c] = candidatas.splice(idx, 1)[0];
+    const cell = estado.grid[r][c];
+    const p = celulaParaXY(r, c, estado.parity, estado.topY);
+    if (efetivo === 'chain') { cell.chained = true; criarParticulas(p.x, p.y, '#c8d6e8', 10, 140); }
+    else if (efetivo === 'freeze') { cell.frozen = true; criarParticulas(p.x, p.y, '#9beeff', 10, 140); }
+    else if (efetivo === 'chameleon') { cell.kind = 'chameleon'; criarParticulas(p.x, p.y, '#ffcb3d', 10, 140); }
+    else if (efetivo === 'miasma') { estado.grid[r][c] = { kind: 'miasma', color: -1 }; criarParticulas(p.x, p.y, '#9dff4a', 10, 140); }
+  }
+  SFX.chefeAcao();
+  const rot = { chain: 'CORRENTES!', freeze: 'CONGELAR!', chameleon: 'ILUSÃO!', miasma: 'ESPOROS!' }[efetivo] || 'FEITIÇO!';
+  adicionarTextoFlutuante(W / 2, estado.topY + 72, `${estado.fase.bossNome.toUpperCase()}: ${rot}`, '#ff94a8', 14, 1.15);
+}
+
+function contarPoppaveisRestantes() {
+  let qtd = 0;
+  for (let r = 0; r < estado.grid.length; r++) {
+    for (let c = 0; c < estado.grid[r].length; c++) {
+      const cell = estado.grid[r][c];
+      if (!cell) continue;
+      if (cell.kind !== 'steel' && cell.kind !== 'boss') qtd++;
+    }
+  }
+  return qtd;
+}
+
+function cruzouLinhaVermelha() {
+  for (let r = 0; r < estado.grid.length; r++) {
+    for (let c = 0; c < estado.grid[r].length; c++) {
+      if (!estado.grid[r][c]) continue;
+      const p = celulaParaXY(r, c, estado.parity, estado.targetTopY);
+      if (p.y + R >= FAIL_Y) return true;
+    }
+  }
+  return false;
+}
+
+function estourarRestoCelebracao() {
+  for (let r = 0; r < estado.grid.length; r++) {
+    for (let c = 0; c < estado.grid[r].length; c++) {
+      const cell = estado.grid[r][c];
+      if (!cell) continue;
+      const p = celulaParaXY(r, c, estado.parity, estado.topY);
+      criarParticulas(p.x, p.y, corHexDaCelula(cell), 8, 220);
+      estado.grid[r][c] = null;
+    }
+  }
+}
+
+function checarEstadoFim() {
+  if (estado.tela !== 'jogando') return;
+
+  // Vitória?
+  let venceu = false;
+  if (estado.modo !== 'infinito') {
+    const tipo = estado.fase.tipo;
+    if (tipo === 'boss' && estado.bossHp <= 0) venceu = true;
+    else if (tipo === 'rescue' && estado.estrelasSalvas >= estado.estrelasTotal) venceu = true;
+    else if ((tipo === 'clear' || tipo === 'puzzle' || tipo === 'survival') && contarPoppaveisRestantes() === 0) venceu = true;
+    else if (tipo === 'survival' && estado.estrelasTotal > 0 && estado.estrelasSalvas >= estado.estrelasTotal) venceu = true;
+  }
+
+  if (venceu) {
+    estourarRestoCelebracao();
+    const bonusTiros = estado.tirosRestantes * 250;
+    estado.pontos += bonusTiros;
+    SFX.vitoria();
+    finalizarPartida(true, bonusTiros);
+    return;
+  }
+
+  // Derrota?
+  if (cruzouLinhaVermelha()) {
+    SFX.derrota();
+    finalizarPartida(false, 0, 'As bolhas cruzaram a linha de perigo!');
+    return;
+  }
+  if (estado.modo !== 'infinito' && estado.tirosRestantes <= 0) {
+    SFX.derrota();
+    finalizarPartida(false, 0, 'Os disparos acabaram! Tente outra rota ou corte por cima.');
+  }
+}
+
+function finalizarPartida(venceu, bonusTiros, motivo = '') {
+  estado.tela = 'fim';
+  let estrelas = 0;
+  if (venceu && estado.modo !== 'infinito') {
+    estrelas = 1;
+    if (estado.pontos >= (estado.fase.star2 || 5000)) estrelas = 2;
+    if (estado.pontos >= (estado.fase.star3 || 9000)) estrelas = 3;
+  }
+
+  if (estado.modo === 'campanha' && venceu) {
+    const id = estado.fase.id;
+    progresso.estrelas[id] = Math.max(progresso.estrelas[id] || 0, estrelas);
+    progresso.recordes[id] = Math.max(progresso.recordes[id] || 0, estado.pontos);
+    if (id >= progresso.desbloqueada && id < FASES.length) progresso.desbloqueada = id + 1;
+    salvarJSON(LS_PROG, progresso);
+  } else if (estado.modo === 'infinito') {
+    dadosInfinito.recorde = Math.max(dadosInfinito.recorde, estado.pontos);
+    dadosInfinito.maiorCombo = Math.max(dadosInfinito.maiorCombo, estado.maiorCombo);
+    dadosInfinito.ondas = Math.max(dadosInfinito.ondas, estado.ondaInfinita);
+    salvarJSON(LS_INF, dadosInfinito);
+  } else if (estado.modo === 'diario' && venceu) {
+    const hoje = estado.fase.data;
+    if (!dadosDiario.datas.includes(hoje)) {
+      dadosDiario.datas.push(hoje);
+      dadosDiario.sequencia = (dadosDiario.sequencia || 0) + 1;
+    }
+    dadosDiario.melhor = Math.max(dadosDiario.melhor || 0, estado.pontos);
+    salvarJSON(LS_DIA, dadosDiario);
+  }
+
+  // Preencher overlay de fim
+  document.getElementById('fim-titulo').textContent =
+    estado.modo === 'infinito' ? 'Fim do Modo Infinito'
+    : venceu ? (estado.fase.id === FASES.length ? 'Reino Astral Conquistado!' : 'Fase Concluída!')
+    : 'Não foi desta vez!';
+  document.getElementById('fim-sub').textContent =
+    estado.modo === 'infinito' ? `Você sobreviveu até a Onda #${estado.ondaInfinita} · Recorde: ${dadosInfinito.recorde.toLocaleString('pt-BR')}`
+    : venceu ? `${estado.fase.nome} · Excelente precisão arcana!` : motivo;
+
+  const estEl = document.getElementById('fim-estrelas');
+  if (estado.modo === 'infinito') {
+    estEl.textContent = '✨';
+  } else {
+    estEl.textContent = '★'.repeat(estrelas) + '☆'.repeat(3 - estrelas);
+    estEl.style.color = venceu ? '#ffcb3d' : '#6c5a8a';
+  }
+
+  document.getElementById('fim-pontos').textContent = estado.pontos.toLocaleString('pt-BR');
+  document.getElementById('fim-bonus').textContent = `+${bonusTiros.toLocaleString('pt-BR')}`;
+  document.getElementById('fim-avalanches').textContent = estado.derrubadasTot;
+  document.getElementById('fim-combo').textContent = `×${estado.maiorCombo}`;
+
+  const btnProx = document.getElementById('btn-proxima');
+  if (estado.modo === 'campanha' && venceu && estado.fase.id < FASES.length) {
+    btnProx.style.display = 'flex';
+    btnProx.textContent = `Próxima Fase (${estado.fase.id + 1}) →`;
+  } else {
+    btnProx.style.display = 'none';
+  }
+
+  mostrarOverlay('ov-fim');
+}
+
+// ============================================================================
+// 12. ATUALIZAÇÃO DE FÍSICA (LOOP 60 FPS)
+// ============================================================================
+const CALDEIROES_PTS = [50, 100, 250, 100, 50];
+
+function atualizar(dt) {
+  estado.tempo += dt;
+
+  // Partículas de fundo
+  for (const s of estado.estrelasFundo) {
+    s.y += s.vy * dt;
+    if (s.y < -6) { s.y = H + 6; s.x = Math.random() * W; }
+  }
+
+  if (estado.tela !== 'jogando') return;
+
+  // Mira por teclado
+  const velAng = estado.teclas.shift ? 0.65 : 1.75;
+  if (estado.teclas.esq) estado.angulo -= velAng * dt;
+  if (estado.teclas.dir) estado.angulo += velAng * dt;
+  estado.angulo = Math.max(-Math.PI + 0.14, Math.min(-0.14, estado.angulo));
+
+  // Suavização da descida do teto
+  if (estado.topY < estado.targetTopY) {
+    estado.topY = Math.min(estado.targetTopY, estado.topY + 130 * dt);
+  }
+
+  if (estado.tremor > 0) estado.tremor = Math.max(0, estado.tremor - 28 * dt);
+  if (estado.flashTela > 0) estado.flashTela = Math.max(0, estado.flashTela - 1.4 * dt);
+  if (estado.bossHitFlash > 0) estado.bossHitFlash = Math.max(0, estado.bossHitFlash - 1.5 * dt);
+
+  // Movimento do projétil em sub-passos precisos
+  if (estado.tiro) {
+    const t = estado.tiro;
+    const sub = 6;
+    const subDt = dt / sub;
+    let encerrou = false;
+
+    for (let i = 0; i < sub && !encerrou; i++) {
+      t.x += t.vx * subDt;
+      t.y += t.vy * subDt;
+
+      if (t.x <= LEFT_X + R) {
+        t.x = LEFT_X + R + (LEFT_X + R - t.x);
+        t.vx = Math.abs(t.vx);
+        t.bounces++;
+        SFX.ricochete();
+        criarParticulas(LEFT_X + 4, t.y, '#6ef0ff', 6, 120);
+      } else if (t.x >= RIGHT_X - R) {
+        t.x = RIGHT_X - R - (t.x - (RIGHT_X - R));
+        t.vx = -Math.abs(t.vx);
+        t.bounces++;
+        SFX.ricochete();
+        criarParticulas(RIGHT_X - 4, t.y, '#6ef0ff', 6, 120);
+      }
+
+      if (t.orb.kind === 'fireball') {
+        // Bola de Fogo atravessa e pulveriza TUDO no caminho!
+        for (let r = 0; r < estado.grid.length; r++) {
+          for (let c = 0; c < estado.grid[r].length; c++) {
+            const cell = estado.grid[r][c];
+            if (!cell) continue;
+            const p = celulaParaXY(r, c, estado.parity, estado.topY);
+            if (Math.hypot(t.x - p.x, t.y - p.y) <= DIAM * 1.1) {
+              if (cell.kind === 'boss') {
+                danificarChefe(3, p.x, p.y);
+                encerrou = true;
+                break;
+              } else {
+                if (cell.target) { estado.estrelasSalvas++; SFX.estrela(); }
+                criarParticulas(p.x, p.y, '#ff9922', 12, 230);
+                estado.grid[r][c] = null;
+                estado.pontos += 90;
+                estado.tremor = Math.max(estado.tremor, 5);
+              }
+            }
+          }
+        }
+        if (t.y < estado.topY - R || encerrou) {
+          estado.tiro = null;
+          const d = derrubarFlutuantes(1);
+          if (d >= 5 && estado.bossHp > 0) danificarChefe(2, W / 2, 100);
+          aplicarEfeitosDeTurno(true);
+          validarOrbesNaFila();
+          checarEstadoFim();
+          encerrou = true;
+        }
+      } else {
+        if (t.y <= estado.topY + R) {
+          const snap = encontrarCelulaEncaixe(t.x, estado.topY + R);
+          estado.tiro = null;
+          if (snap) processarImpacto(snap, t);
+          encerrou = true;
+        } else {
+          const col = verificarColisaoGrade(t.x, t.y);
+          if (col) {
+            const snap = encontrarCelulaEncaixe(t.x, t.y, col);
+            estado.tiro = null;
+            if (snap) processarImpacto(snap, t);
+            encerrou = true;
+          }
+        }
+      }
+    }
+
+    if (estado.tiro) {
+      t.trail.push({ x: t.x, y: t.y });
+      if (t.trail.length > 10) t.trail.shift();
+      if (t.orb.kind === 'fireball') {
+        criarParticulas(t.x, t.y, '#ff9922', 2, 80);
+      }
+    }
+  }
+
+  // Bolhas despencando com gravidade até os caldeirões
+  for (let i = estado.caindo.length - 1; i >= 0; i--) {
+    const b = estado.caindo[i];
+    b.vy += 1280 * dt;
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    if (b.x < LEFT_X + R) { b.x = LEFT_X + R; b.vx = Math.abs(b.vx) * 0.7; }
+    if (b.x > RIGHT_X - R) { b.x = RIGHT_X - R; b.vx = -Math.abs(b.vx) * 0.7; }
+    if (b.y >= FAIL_Y + 26) {
+      const slot = Math.max(0, Math.min(4, Math.floor(((b.x - LEFT_X) / (RIGHT_X - LEFT_X)) * 5)));
+      const ganho = CALDEIROES_PTS[slot] * (b.mult || 1);
+      estado.pontos += ganho;
+      SFX.caldeirao(slot);
+      criarParticulas(b.x, FAIL_Y + 22, '#6ef0ff', 7, 150);
+      adicionarTextoFlutuante(b.x, FAIL_Y + 8, `+${ganho}`, slot === 2 ? '#ffcb3d' : '#8af4ff', slot === 2 ? 16 : 13, 0.75);
+      estado.caindo.splice(i, 1);
+    }
+  }
+
+  // Partículas
+  for (let i = estado.particulas.length - 1; i >= 0; i--) {
+    const p = estado.particulas[i];
+    p.vida -= dt;
+    if (p.vida <= 0) { estado.particulas.splice(i, 1); continue; }
+    p.vy += 260 * dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+  }
+
+  // Raios horizontais
+  for (let i = estado.raiosFx.length - 1; i >= 0; i--) {
+    estado.raiosFx[i].vida -= dt;
+    if (estado.raiosFx[i].vida <= 0) estado.raiosFx.splice(i, 1);
+  }
+
+  // Textos flutuantes
+  for (let i = estado.flutuantes.length - 1; i >= 0; i--) {
+    const f = estado.flutuantes[i];
+    f.vida -= dt;
+    if (f.vida <= 0) { estado.flutuantes.splice(i, 1); continue; }
+    f.y -= 34 * dt;
+  }
+}
+
+// ============================================================================
+// 13. RENDERIZAÇÃO NO CANVAS (ESTÉTICA ARCANA VIBRANTE)
+// ============================================================================
+const FEITICO_BOTOES = FEITICOS.map((f, i) => ({
+  ...f,
+  x: 68 + i * 108,
+  y: 786,
+  w: 96,
+  h: 46,
+}));
+
+function desenhar() {
+  const rno = estado.reino || REINOS[0];
+  ctx.save();
+
+  if (estado.tremor > 0.2) {
+    ctx.translate((Math.random() - 0.5) * estado.tremor, (Math.random() - 0.5) * estado.tremor);
+  }
+
+  // 1) Fundo cósmico do reino atual
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, rno.bgTop);
+  bg.addColorStop(0.55, rno.bgMid);
+  bg.addColorStop(1, rno.bgBot);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Aura radial central suave
+  const aura = ctx.createRadialGradient(W / 2, 340, 20, W / 2, 340, 290);
+  aura.addColorStop(0, rno.aura);
+  aura.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = aura;
+  ctx.fillRect(0, 0, W, H);
+
+  // Partículas luminosas flutuando no fundo
+  for (const s of estado.estrelasFundo) {
+    const a = 0.16 + 0.25 * (0.5 + 0.5 * Math.sin(estado.tempo * 2 + s.fase));
+    ctx.fillStyle = rno.particula;
+    ctx.globalAlpha = a;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Molduras laterais luminosas da arena
+  ctx.strokeStyle = 'rgba(180, 120, 255, 0.22)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(LEFT_X, 56); ctx.lineTo(LEFT_X, FAIL_Y + 30);
+  ctx.moveTo(RIGHT_X, 56); ctx.lineTo(RIGHT_X, FAIL_Y + 30);
+  ctx.stroke();
+
+  // Teto (piston/barra arcana descendente se topY > TOP_BASE_Y)
+  if (estado.topY > TOP_BASE_Y + 1) {
+    const gTeto = ctx.createLinearGradient(0, 56, 0, estado.topY);
+    gTeto.addColorStop(0, 'rgba(30,10,55,0.95)');
+    gTeto.addColorStop(1, 'rgba(120,40,180,0.55)');
+    ctx.fillStyle = gTeto;
+    ctx.fillRect(LEFT_X, 56, RIGHT_X - LEFT_X, estado.topY - 56);
+    ctx.strokeStyle = '#d98cff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(LEFT_X, estado.topY); ctx.lineTo(RIGHT_X, estado.topY);
+    ctx.stroke();
+  }
+
+  // 2) Linha vermelha neon de perigo (como na imagem de referência!)
+  let pertoPerigo = false;
+  for (let r = 0; r < estado.grid.length; r++) {
+    for (let c = 0; c < estado.grid[r].length; c++) {
+      if (estado.grid[r][c]) {
+        const p = celulaParaXY(r, c, estado.parity, estado.topY);
+        if (p.y + R > FAIL_Y - 75) pertoPerigo = true;
+      }
+    }
+  }
+  const pulsoRed = pertoPerigo ? (0.65 + 0.35 * Math.sin(estado.tempo * 10)) : 0.85;
+  ctx.save();
+  ctx.strokeStyle = `rgba(255, 42, 58, ${pulsoRed})`;
+  ctx.shadowColor = '#ff1e32';
+  ctx.shadowBlur = pertoPerigo ? 20 : 12;
+  ctx.lineWidth = pertoPerigo ? 3.5 : 2.5;
+  ctx.beginPath();
+  ctx.moveTo(0, FAIL_Y); ctx.lineTo(W, FAIL_Y);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 200, 205, 0.7)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, FAIL_Y); ctx.lineTo(W, FAIL_Y);
+  ctx.stroke();
+  ctx.restore();
+
+  // Caldeirões sutis abaixo da linha vermelha quando há bolhas caindo
+  const largSlot = (RIGHT_X - LEFT_X) / 5;
+  ctx.save();
+  ctx.globalAlpha = estado.caindo.length > 0 ? 0.75 : 0.22;
+  for (let i = 0; i < 5; i++) {
+    const sx = LEFT_X + i * largSlot + largSlot / 2;
+    ctx.fillStyle = i === 2 ? '#ffcb3d' : '#8af4ff';
+    ctx.font = 'bold 11px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillText(`+${CALDEIROES_PTS[i]}`, sx, FAIL_Y + 18);
+  }
+  ctx.restore();
+
+  // 3) Grade de bolhas
+  for (let r = 0; r < estado.grid.length; r++) {
+    for (let c = 0; c < estado.grid[r].length; c++) {
+      const cell = estado.grid[r][c];
+      if (!cell || cell.kind === 'boss') continue;
+      const p = celulaParaXY(r, c, estado.parity, estado.topY);
+      desenharCelula(ctx, cell, p.x, p.y, estado.tempo);
+    }
+  }
+
+  // Núcleo do Chefe (se fase de chefe)
+  if (estado.bossMaxHp > 0 && estado.bossHp > 0) {
+    desenharChefe(ctx);
+  }
+
+  // 4) Linha de mira e fantasma de encaixe
+  if (estado.tela === 'jogando' && !estado.tiro && !estado.cancelando) {
+    const isFire = estado.atual && estado.atual.kind === 'fireball';
+    const traj = calcularTrajetoria(estado.angulo, 1, isFire);
+    const corGuia = isFire ? '#ffaa33'
+      : estado.atual && estado.atual.color >= 0 ? CORES[estado.atual.color].hi : '#8af4ff';
+
+    ctx.save();
+    ctx.strokeStyle = corGuia;
+    ctx.lineWidth = isFire ? 3.5 : 2.5;
+    ctx.setLineDash([4, 9]);
+    ctx.lineDashOffset = -estado.tempo * 45;
+    ctx.shadowColor = corGuia;
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    traj.pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+    ctx.stroke();
+
+    if (traj.snap) {
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 0.55;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(traj.snap.x, traj.snap.y, R - 2, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 5) Projétil em voo
+  if (estado.tiro) {
+    const t = estado.tiro;
+    for (let i = 0; i < t.trail.length; i++) {
+      const tp = t.trail[i];
+      const f = (i + 1) / t.trail.length;
+      ctx.fillStyle = corHexDaCelula(t.orb);
+      ctx.globalAlpha = f * 0.25;
+      ctx.beginPath();
+      ctx.arc(tp.x, tp.y, R * f * 0.72, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    desenharCelula(ctx, t.orb, t.x, t.y, estado.tempo);
+  }
+
+  // 6) Bolhas caindo (avalanches)
+  for (const b of estado.caindo) {
+    desenharCelula(ctx, b.cell, b.x, b.y, estado.tempo, 0.94);
+  }
+
+  // 7) Raios horizontais FX
+  for (const rf of estado.raiosFx) {
+    const a = rf.vida / rf.maxVida;
+    ctx.save();
+    ctx.strokeStyle = `rgba(120, 240, 255, ${a})`;
+    ctx.shadowColor = '#38e8ff'; ctx.shadowBlur = 20;
+    ctx.lineWidth = 10 * a;
+    ctx.beginPath();
+    ctx.moveTo(LEFT_X, rf.y);
+    for (let x = LEFT_X + 20; x < RIGHT_X; x += 24) {
+      ctx.lineTo(x, rf.y + (Math.random() - 0.5) * 16);
+    }
+    ctx.lineTo(RIGHT_X, rf.y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 8) Partículas
+  for (const p of estado.particulas) {
+    ctx.globalAlpha = Math.max(0, p.vida / p.maxVida);
+    ctx.fillStyle = p.cor;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // 9) HUD inferior roxo curvo + Frasco Arcano + Troca + Feitiços (fiel ao estilo da imagem!)
+  desenharHudInferior(ctx);
+
+  // 10) Barra superior do jogo
+  desenharHudSuperior(ctx);
+
+  // 11) Textos flutuantes
+  for (const f of estado.flutuantes) {
+    const a = Math.min(1, (f.vida / f.maxVida) * 1.6);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.font = `900 ${f.tamanho}px system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.strokeStyle = 'rgba(12, 3, 28, 0.85)';
+    ctx.lineWidth = 4;
+    ctx.strokeText(f.texto, f.x, f.y);
+    ctx.fillStyle = f.cor;
+    ctx.fillText(f.texto, f.x, f.y);
+    ctx.restore();
+  }
+
+  if (estado.flashTela > 0) {
+    ctx.fillStyle = `rgba(255, 220, 160, ${estado.flashTela})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  ctx.restore();
+}
+
+function desenharChefe(ctx) {
+  const cx = W / 2;
+  const cy = estado.topY + R + 12;
+  ctx.save();
+  const pulso = 1 + Math.sin(estado.tempo * 4.5) * 0.04;
+  const flash = estado.bossHitFlash > 0;
+
+  // Aura do chefe
+  const g = ctx.createRadialGradient(cx, cy, 8, cx, cy, 66);
+  g.addColorStop(0, flash ? 'rgba(255,255,255,0.9)' : 'rgba(255, 80, 130, 0.55)');
+  g.addColorStop(1, 'rgba(255, 40, 90, 0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(cx, cy, 66, 0, Math.PI * 2); ctx.fill();
+
+  // Corpo cristalino (3 células de largura)
+  ctx.translate(cx, cy);
+  ctx.scale(pulso, pulso);
+  const corpoG = ctx.createLinearGradient(-54, -20, 54, 24);
+  corpoG.addColorStop(0, flash ? '#ffffff' : '#ff4d6d');
+  corpoG.addColorStop(0.5, flash ? '#ffe066' : '#a61cff');
+  corpoG.addColorStop(1, flash ? '#ffffff' : '#3a0ca3');
+  ctx.fillStyle = corpoG;
+  ctx.strokeStyle = '#ffdf7a';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(-56, -14); ctx.lineTo(-32, -21); ctx.lineTo(0, -24); ctx.lineTo(32, -21); ctx.lineTo(56, -14);
+  ctx.lineTo(48, 15); ctx.lineTo(0, 23); ctx.lineTo(-48, 15);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Olho/gema arcana central
+  ctx.fillStyle = '#fff59d';
+  ctx.beginPath(); ctx.arc(0, 0, 9.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#4a0072';
+  ctx.beginPath(); ctx.ellipse(0, 0, 3.2, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Barra de vida do Chefe (com folga limpa abaixo da barra superior)
+  ctx.restore();
+  const bw = 132, bh = 7, bx = cx - bw / 2, by = estado.topY + 4;
+  ctx.fillStyle = 'rgba(0,0,0,0.72)';
+  roundRect(ctx, bx - 2, by - 2, bw + 4, bh + 4, 5); ctx.fill();
+  const pct = Math.max(0, estado.bossHp / estado.bossMaxHp);
+  const hpG = ctx.createLinearGradient(bx, by, bx + bw, by);
+  hpG.addColorStop(0, '#ff3355'); hpG.addColorStop(1, '#ffcb3d');
+  ctx.fillStyle = hpG;
+  roundRect(ctx, bx, by, bw * pct, bh, 4); ctx.fill();
+
+  // Contador do próximo ataque do chefe
+  const faltam = estado.fase.bossCiclo - estado.bossCont;
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 10px system-ui';
+  ctx.textAlign = 'center';
+  ctx.fillText(`👑 ${estado.bossHp}/${estado.bossMaxHp} · Poder em ${faltam}`, cx, cy + 32);
+}
+
+function desenharHudSuperior(ctx) {
+  // Faixa superior translúcida
+  const gTop = ctx.createLinearGradient(0, 0, 0, 56);
+  gTop.addColorStop(0, 'rgba(18, 4, 42, 0.96)');
+  gTop.addColorStop(1, 'rgba(26, 7, 58, 0.72)');
+  ctx.fillStyle = gTop;
+  ctx.fillRect(0, 0, W, 56);
+  ctx.strokeStyle = 'rgba(190, 120, 255, 0.28)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, 56); ctx.lineTo(W, 56); ctx.stroke();
+
+  if (!estado.fase) return;
+
+  // Nome da fase / onda
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 14px system-ui';
+  ctx.textAlign = 'left';
+  const titulo = estado.modo === 'infinito'
+    ? `INFINITO · ONDA ${estado.ondaInfinita}`
+    : estado.modo === 'diario'
+      ? estado.fase.nome
+      : `F${estado.fase.id} · ${estado.fase.nome}`;
+  ctx.fillText(titulo, 14, 22);
+
+  // Objetivo dinâmico
+  ctx.fillStyle = '#8af4ff';
+  ctx.font = '700 11.5px system-ui';
+  let objTxt = '';
+  if (estado.modo === 'infinito') {
+    objTxt = `Recorde: ${Math.max(dadosInfinito.recorde, estado.pontos).toLocaleString('pt-BR')}`;
+  } else if (estado.fase.tipo === 'rescue') {
+    objTxt = `★ Resgate: ${estado.estrelasSalvas} / ${estado.estrelasTotal}`;
+  } else if (estado.fase.tipo === 'boss') {
+    objTxt = `👑 Chefe: ${estado.bossHp} / ${estado.bossMaxHp} HP`;
+  } else if (estado.fase.tipo === 'survival') {
+    const prox = estado.fase.descentEvery - estado.descidaCont;
+    objTxt = estado.estrelasTotal > 0
+      ? `★ ${estado.estrelasSalvas}/${estado.estrelasTotal} · Teto desce em ${prox}`
+      : `Teto desce em ${prox} tiros`;
+  } else {
+    objTxt = `Restam ${contarPoppaveisRestantes()} bolhas`;
+  }
+  ctx.fillText(objTxt, 14, 41);
+
+  // Barra de Mana no canto superior direito
+  const mx = 278, my = 15, mw = 122, mh = 12;
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  roundRect(ctx, mx, my, mw, mh, 6); ctx.fill();
+  const mg = ctx.createLinearGradient(mx, my, mx + mw, my);
+  mg.addColorStop(0, '#2ce6ff'); mg.addColorStop(0.55, '#b84dff'); mg.addColorStop(1, '#ff52c8');
+  ctx.fillStyle = mg;
+  roundRect(ctx, mx, my, mw * (estado.mana / 100), mh, 6); ctx.fill();
+  ctx.fillStyle = '#e5d4ff';
+  ctx.font = '700 10.5px system-ui';
+  ctx.textAlign = 'center';
+  ctx.fillText(estado.fase.tipo === 'puzzle' ? 'PUZZLE' : `MANA ${Math.floor(estado.mana)}%`, mx + mw / 2, 42);
+
+  // Botão Pausa no canto superior direito
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+  ctx.lineWidth = 1.2;
+  roundRect(ctx, W - 46, 11, 34, 34, 9);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(W - 34, 20, 4, 16);
+  ctx.fillRect(W - 26, 20, 4, 16);
+}
+
+function desenharHudInferior(ctx) {
+  // Base curva roxa luminosa (diretamente inspirada na imagem de referência!)
+  const gBase = ctx.createLinearGradient(0, 628, 0, H);
+  gBase.addColorStop(0, '#6a12a8');
+  gBase.addColorStop(0.35, '#410870');
+  gBase.addColorStop(1, '#1a0433');
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(0, 650);
+  ctx.quadraticCurveTo(95, 658, 174, 702);
+  ctx.quadraticCurveTo(230, 738, 286, 702);
+  ctx.quadraticCurveTo(365, 658, W, 650);
+  ctx.lineTo(W, H);
+  ctx.lineTo(0, H);
+  ctx.closePath();
+  ctx.fillStyle = gBase;
+  ctx.fill();
+
+  // Contorno superior neon lilás
+  ctx.strokeStyle = '#d06cff';
+  ctx.lineWidth = 2.5;
+  ctx.shadowColor = '#c84dff';
+  ctx.shadowBlur = 10;
+  ctx.beginPath();
+  ctx.moveTo(0, 650);
+  ctx.quadraticCurveTo(95, 658, 174, 702);
+  ctx.quadraticCurveTo(230, 738, 286, 702);
+  ctx.quadraticCurveTo(365, 658, W, 650);
+  ctx.stroke();
+  ctx.restore();
+
+  // Frasco Arcano Central (lançador de poção/canhão!)
+  ctx.save();
+  ctx.translate(LAUNCH_X, LAUNCH_Y);
+  const rotNozzle = estado.angulo + Math.PI / 2;
+  ctx.rotate(rotNozzle * 0.62); // Inclina suavemente na direção do tiro!
+
+  // Corpo do frasco
+  const fg = ctx.createRadialGradient(-10, -8, 6, 0, 4, 42);
+  fg.addColorStop(0, '#5ef2ff');
+  fg.addColorStop(0.55, '#2b6dff');
+  fg.addColorStop(1, '#1a1a7a');
+  ctx.fillStyle = fg;
+  ctx.shadowColor = '#3be8ff';
+  ctx.shadowBlur = 14;
+  ctx.beginPath();
+  ctx.moveTo(-13, -36);
+  ctx.lineTo(13, -36);
+  ctx.quadraticCurveTo(16, -22, 30, -8);
+  ctx.arc(0, 8, 34, -0.45, Math.PI + 0.45, false);
+  ctx.quadraticCurveTo(-16, -22, -13, -36);
+  ctx.closePath();
+  ctx.fill();
+  ctx.lineWidth = 2.2;
+  ctx.strokeStyle = '#9ef5ff';
+  ctx.stroke();
+
+  // Bocal magenta brilhante do frasco
+  ctx.fillStyle = '#e86bff';
+  ctx.strokeStyle = '#ffd1ff';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.ellipse(0, -37, 17, 5.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Anel interno + orbe carregada dentro do frasco
+  ctx.save();
+  ctx.fillStyle = 'rgba(18, 8, 52, 0.72)';
+  ctx.strokeStyle = 'rgba(158, 245, 255, 0.55)';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(LAUNCH_X, LAUNCH_Y + 8, R + 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  if (estado.atual && !estado.tiro) {
+    desenharCelula(ctx, estado.atual, LAUNCH_X, LAUNCH_Y + 8, estado.tempo);
+  }
+  ctx.restore();
+
+  // Botão de Troca (próxima bolha com setas circulares brancas — igual à imagem!)
+  ctx.save();
+  ctx.translate(SWAP_X, SWAP_Y);
+  ctx.strokeStyle = 'rgba(255,255,255,0.88)';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  // Arco superior + seta
+  ctx.beginPath(); ctx.arc(0, 0, 26, -2.5, -0.45); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(23, -11); ctx.lineTo(27, -18); ctx.lineTo(17, -16); ctx.stroke();
+  // Arco inferior + seta
+  ctx.beginPath(); ctx.arc(0, 0, 26, 0.65, 2.7); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-23, 11); ctx.lineTo(-27, 18); ctx.lineTo(-17, 16); ctx.stroke();
+  ctx.restore();
+
+  if (estado.proxima) {
+    desenharCelula(ctx, estado.proxima, SWAP_X, SWAP_Y, estado.tempo, 0.84);
+  }
+
+  // Botão dourado de Fases/Menu à esquerda (como o botão amarelo da imagem!)
+  ctx.save();
+  const bgMenu = ctx.createRadialGradient(MENU_BTN_X - 6, MENU_BTN_Y - 6, 3, MENU_BTN_X, MENU_BTN_Y, 24);
+  bgMenu.addColorStop(0, '#fff29c');
+  bgMenu.addColorStop(0.6, '#ffaa14');
+  bgMenu.addColorStop(1, '#b85000');
+  ctx.fillStyle = bgMenu;
+  ctx.strokeStyle = '#ffdf78';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.arc(MENU_BTN_X, MENU_BTN_Y, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  // 3 linhas de menu
+  ctx.fillStyle = '#4a1800';
+  for (let i = -1; i <= 1; i++) {
+    ctx.fillRect(MENU_BTN_X - 10, MENU_BTN_Y + i * 6 - 1.5, 20, 3);
+  }
+  ctx.restore();
+
+  // Placar & Tiros à direita (pílula roxa escura como na imagem!)
+  ctx.save();
+  ctx.fillStyle = 'rgba(24, 4, 48, 0.85)';
+  ctx.strokeStyle = 'rgba(192, 118, 255, 0.45)';
+  ctx.lineWidth = 1.6;
+  roundRect(ctx, 294, 690, 152, 50, 25);
+  ctx.fill(); ctx.stroke();
+
+  // Pontos
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 18px system-ui';
+  ctx.textAlign = 'center';
+  ctx.fillText(estado.pontos.toLocaleString('pt-BR'), 370, 712);
+
+  // Tiros restantes (alerta vermelho quando <= 5)
+  const poucos = estado.modo !== 'infinito' && estado.tirosRestantes <= 5;
+  ctx.fillStyle = poucos ? '#ff6b7a' : '#8af4ff';
+  ctx.font = '800 11.5px system-ui';
+  ctx.fillText(estado.modo === 'infinito' ? `COMBO ×${Math.max(1, estado.combo)}` : `TIROS: ${estado.tirosRestantes}`, 370, 730);
+  ctx.restore();
+
+  // 4 Botões de Feitiços Arcanos na base
+  const emPuzzle = estado.fase && estado.fase.tipo === 'puzzle';
+  for (const b of FEITICO_BOTOES) {
+    const pronto = !emPuzzle && estado.mana >= b.custo;
+    const ativo = estado.feiticoAtivo === b.id;
+    ctx.save();
+    ctx.fillStyle = ativo
+      ? 'rgba(255, 210, 80, 0.35)'
+      : pronto ? 'rgba(95, 36, 170, 0.82)' : 'rgba(22, 6, 46, 0.72)';
+    ctx.strokeStyle = ativo ? '#ffe066' : pronto ? b.cor : 'rgba(160, 110, 220, 0.25)';
+    ctx.lineWidth = ativo ? 2.4 : 1.5;
+    roundRect(ctx, b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, 12);
+    ctx.fill(); ctx.stroke();
+
+    ctx.globalAlpha = pronto || ativo ? 1 : 0.42;
+    ctx.font = '18px system-ui';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(b.icone, b.x - b.w / 2 + 8, b.y);
+
+    ctx.fillStyle = '#fff';
+    ctx.font = '800 11.5px system-ui';
+    ctx.fillText(b.nome, b.x - b.w / 2 + 32, b.y - 6);
+
+    ctx.fillStyle = ativo ? '#ffe066' : '#c6b5e8';
+    ctx.font = '700 10px system-ui';
+    ctx.fillText(ativo ? 'ARMADO' : `${b.custo} mana`, b.x - b.w / 2 + 32, b.y + 8);
+    ctx.restore();
+  }
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+// ============================================================================
+// 14. CONTROLES (MOUSE, TOQUE E TECLADO + TELA CHEIA)
+// ============================================================================
+function pontoNoCanvas(ev) {
+  const rect = canvas.getBoundingClientRect();
+  const cx = ev.clientX !== undefined ? ev.clientX : ev.touches[0].clientX;
+  const cy = ev.clientY !== undefined ? ev.clientY : ev.touches[0].clientY;
+  return {
+    x: ((cx - rect.left) / rect.width) * W,
+    y: ((cy - rect.top) / rect.height) * H,
+  };
+}
+
+function clicarBotaoCanvas(p) {
+  // Pausa (canto superior direito)
+  if (p.x >= W - 52 && p.y <= 54) {
+    abrirPausa();
+    return true;
+  }
+  // Botão amarelo menu/fases
+  if (Math.hypot(p.x - MENU_BTN_X, p.y - MENU_BTN_Y) <= 28) {
+    abrirPausa();
+    return true;
+  }
+  // Botão troca
+  if (Math.hypot(p.x - SWAP_X, p.y - SWAP_Y) <= 32) {
+    trocarOrbes();
+    return true;
+  }
+  // Botões de feitiços
+  for (const b of FEITICO_BOTOES) {
+    if (Math.abs(p.x - b.x) <= b.w / 2 && Math.abs(p.y - b.y) <= b.h / 2) {
+      alternarFeitico(b.id);
+      return true;
+    }
+  }
+  return false;
+}
+
+function atualizarMiraPorPonto(p) {
+  // Se arrastou lá para baixo perto dos feitiços, cancela sem disparar
+  if (p.y > LAUNCH_Y + 28) {
+    estado.cancelando = true;
+    return;
+  }
+  estado.cancelando = false;
+  const dx = p.x - LAUNCH_X;
+  const dy = p.y - LAUNCH_Y;
+  const ang = Math.atan2(dy, dx);
+  if (ang < -0.14 && ang > -Math.PI + 0.14) {
+    estado.angulo = ang;
+  } else if (dx >= 0) {
+    estado.angulo = -0.14;
+  } else {
+    estado.angulo = -Math.PI + 0.14;
+  }
+}
+
+let pointerIdAtivo = null;
+canvas.addEventListener('pointerdown', (ev) => {
+  if (estado.tela !== 'jogando') return;
+  garantirAudio();
+  if (ev.button === 2) { trocarOrbes(); return; }
+  const p = pontoNoCanvas(ev);
+  if (clicarBotaoCanvas(p)) return;
+  pointerIdAtivo = ev.pointerId;
+  canvas.setPointerCapture(ev.pointerId);
+  estado.mirando = true;
+  atualizarMiraPorPonto(p);
+});
+
+canvas.addEventListener('pointermove', (ev) => {
+  if (estado.tela !== 'jogando') return;
+  if (ev.pointerType === 'mouse' || ev.pointerId === pointerIdAtivo) {
+    const p = pontoNoCanvas(ev);
+    if (estado.mirando || (ev.pointerType === 'mouse' && p.y < 660 && p.y > 56)) {
+      atualizarMiraPorPonto(p);
+    }
+  }
+});
+
+canvas.addEventListener('pointerup', (ev) => {
+  if (ev.pointerId !== pointerIdAtivo) return;
+  pointerIdAtivo = null;
+  if (estado.mirando && !estado.cancelando && estado.tela === 'jogando') {
+    disparar();
+  }
+  estado.mirando = false;
+  estado.cancelando = false;
+});
+
+canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
+
+// Tela cheia no toque (conforme seção "App instalável" do README)
+let pediuTelaCheia = false;
+function tentarTelaCheia() {
+  if (pediuTelaCheia) return;
+  const isTouch = matchMedia('(pointer: coarse)').matches;
+  const instalado = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
+  if (!isTouch || instalado) return;
+  const el = document.documentElement;
+  if (el.requestFullscreen && !document.fullscreenElement) {
+    pediuTelaCheia = true;
+    el.requestFullscreen().catch(() => { pediuTelaCheia = false; });
+  }
+}
+document.addEventListener('touchend', tentarTelaCheia, { passive: true });
+
+window.addEventListener('keydown', (ev) => {
+  if (estado.tela !== 'jogando') {
+    if (ev.key === 'Escape' && estado.tela === 'pausa') fecharPausa();
+    return;
+  }
+  if (ev.key === 'ArrowLeft' || ev.key === 'a' || ev.key === 'A') { estado.teclas.esq = true; ev.preventDefault(); }
+  else if (ev.key === 'ArrowRight' || ev.key === 'd' || ev.key === 'D') { estado.teclas.dir = true; ev.preventDefault(); }
+  else if (ev.key === 'Shift') estado.teclas.shift = true;
+  else if (ev.key === ' ' || ev.key === 'ArrowUp' || ev.key === 'Enter') { ev.preventDefault(); garantirAudio(); disparar(); }
+  else if (ev.key === 's' || ev.key === 'S' || ev.key === 'c' || ev.key === 'C' || ev.key === 'Tab') { ev.preventDefault(); trocarOrbes(); }
+  else if (ev.key === '1') alternarFeitico('lightning');
+  else if (ev.key === '2') alternarFeitico('rainbow');
+  else if (ev.key === '3') alternarFeitico('bomb');
+  else if (ev.key === '4') alternarFeitico('fireball');
+  else if (ev.key === 'p' || ev.key === 'P' || ev.key === 'Escape') abrirPausa();
+  else if (ev.key === 'r' || ev.key === 'R') reiniciarAtual();
+});
+
+window.addEventListener('keyup', (ev) => {
+  if (ev.key === 'ArrowLeft' || ev.key === 'a' || ev.key === 'A') estado.teclas.esq = false;
+  else if (ev.key === 'ArrowRight' || ev.key === 'd' || ev.key === 'D') estado.teclas.dir = false;
+  else if (ev.key === 'Shift') estado.teclas.shift = false;
+});
+
+function ajustarResolucaoCanvas() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', ajustarResolucaoCanvas);
+document.addEventListener('fullscreenchange', ajustarResolucaoCanvas);
+ajustarResolucaoCanvas();
+
+// ============================================================================
+// 15. INTERFACE DE MENUS, REINOS E OVERLAYS
+// ============================================================================
+let reinoSelecionado = 0;
+
+function esconderOverlays() {
+  document.querySelectorAll('.overlay').forEach(el => el.classList.remove('ativo'));
+}
+function mostrarOverlay(id) {
+  esconderOverlays();
+  document.getElementById(id).classList.add('ativo');
+}
+
+function contarTotalEstrelas() {
+  return Object.values(progresso.estrelas).reduce((acc, v) => acc + (v || 0), 0);
+}
+
+function atualizarMenu() {
+  const tot = contarTotalEstrelas();
+  document.getElementById('st-estrelas').textContent = `${tot} / ${FASES.length * 3}`;
+  document.getElementById('st-infinito').textContent = dadosInfinito.recorde.toLocaleString('pt-BR');
+  document.getElementById('st-diario').textContent = `${dadosDiario.sequencia || 0}d`;
+
+  const proxId = Math.min(FASES.length, progresso.desbloqueada || 1);
+  const f = FASES[proxId - 1];
+  document.getElementById('lbl-continuar').textContent = proxId === 1 && tot === 0 ? 'Começar Campanha' : 'Continuar Campanha';
+  document.getElementById('sub-continuar').textContent = `${f.nome} · ${REINOS[f.reino].nome}`;
+  document.getElementById('bdg-continuar').textContent = `FASE ${proxId}`;
+
+  const diario = gerarFaseDiaria();
+  const feitoHoje = dadosDiario.datas.includes(diario.data);
+  document.getElementById('sub-diario').textContent = `${diario.mod.nome} — ${diario.mod.desc}`;
+  document.getElementById('bdg-diario').textContent = feitoHoje ? 'FEITO ✓' : 'HOJE';
+
+  atualizarBotoesConfig();
+}
+
+function atualizarBotoesConfig() {
+  const somTxt = config.som ? '🔊 Som: Ligado' : '🔇 Som: Mudo';
+  const symTxt = config.simbolos ? '◈ Símbolos: On' : '◈ Símbolos: Off';
+  document.getElementById('btn-som-menu').textContent = somTxt;
+  document.getElementById('btn-som-pausa').textContent = config.som ? '🔊 Som' : '🔇 Mudo';
+  document.getElementById('btn-simbolos-menu').textContent = symTxt;
+  document.getElementById('btn-simbolos-pausa').textContent = `Símbolos de Cor: ${config.simbolos ? 'Ligado' : 'Desligado'}`;
+}
+
+function renderizarSeletorFases() {
+  document.getElementById('fases-estrelas-tot').textContent = `★ ${contarTotalEstrelas()} / ${FASES.length * 3}`;
+  const btnLivre = document.getElementById('btn-modo-livre');
+  if (btnLivre) btnLivre.textContent = config.livre ? '🔓 Livre: On' : '🔓 Livre: Off';
+  const tabs = document.getElementById('reino-tabs');
+  tabs.innerHTML = '';
+  const nomesCurtos = ['Poções', 'Gelo', 'Forja', 'Mata', 'Astral'];
+  REINOS.forEach((r, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'reino-tab' + (idx === reinoSelecionado ? ' ativo' : '');
+    btn.textContent = nomesCurtos[idx];
+    btn.onclick = () => { reinoSelecionado = idx; renderizarSeletorFases(); };
+    tabs.appendChild(btn);
+  });
+
+  const rObj = REINOS[reinoSelecionado];
+  document.getElementById('reino-desc').textContent = `${rObj.nome}: ${rObj.desc}`;
+
+  const lista = document.getElementById('fases-lista');
+  lista.innerHTML = '';
+  const tagMap = {
+    clear: ['Clássico', ''],
+    rescue: ['Resgate', 'resgate'],
+    puzzle: ['Desafio', 'desafio'],
+    survival: ['Sobrevivência', 'sobrev'],
+    boss: ['Chefe', 'chefe'],
+  };
+
+  const fasesReino = FASES.filter(f => f.reino === reinoSelecionado);
+  for (const f of fasesReino) {
+    const bloqueada = !config.livre && f.id > (progresso.desbloqueada || 1);
+    const est = progresso.estrelas[f.id] || 0;
+    const [tagTxt, tagCls] = tagMap[f.tipo] || ['Fase', ''];
+    const btn = document.createElement('button');
+    btn.className = 'fase-card' + (f.tipo === 'boss' ? ' chefe' : '');
+    btn.disabled = bloqueada;
+    btn.innerHTML = `
+      <div class="fase-num">${bloqueada ? '🔒' : f.tipo === 'boss' ? '👑' : f.id}</div>
+      <div class="fase-info">
+        <div class="fase-titulo">${f.nome} <span class="fase-tag ${tagCls}">${tagTxt}</span></div>
+        <div class="fase-meta">${f.tiros} tiros · ${f.dica}</div>
+      </div>
+      <div class="fase-estrelas">${bloqueada ? '' : '★'.repeat(est) + '☆'.repeat(3 - est)}</div>
+    `;
+    if (!bloqueada) {
+      btn.onclick = () => { garantirAudio(); iniciarFase(f, 'campanha'); };
+    }
+    lista.appendChild(btn);
+  }
+}
+
+function atualizarPainelLateral() {
+  const el = document.getElementById('lateral-objetivo');
+  if (!el || !estado.fase) return;
+  el.innerHTML = `<b>${estado.fase.nome}</b><br>${estado.fase.dica || ''}`;
+}
+
+function abrirPausa() {
+  if (estado.tela !== 'jogando') return;
+  estado.tela = 'pausa';
+  document.getElementById('pausa-desc').textContent = estado.fase ? `${estado.fase.nome} · ${estado.pontos.toLocaleString('pt-BR')} pts` : '';
+  atualizarBotoesConfig();
+  mostrarOverlay('ov-pausa');
+}
+
+function fecharPausa() {
+  if (estado.tela !== 'pausa') return;
+  estado.tela = 'jogando';
+  esconderOverlays();
+}
+
+function reiniciarAtual() {
+  if (estado.modo === 'infinito') iniciarModoInfinito();
+  else if (estado.modo === 'diario') iniciarFase(gerarFaseDiaria(), 'diario');
+  else if (estado.fase) iniciarFase(estado.fase, 'campanha');
+}
+
+function voltarAosJogos() {
+  location.href = '../';
+}
+
+// Eventos dos botões
+document.getElementById('btn-jogos-menu').onclick = voltarAosJogos;
+document.getElementById('btn-jogos-pausa').onclick = voltarAosJogos;
+document.getElementById('btn-jogos-fim').onclick = voltarAosJogos;
+
+document.getElementById('btn-continuar').onclick = () => {
+  garantirAudio();
+  const proxId = Math.min(FASES.length, progresso.desbloqueada || 1);
+  iniciarFase(FASES[proxId - 1], 'campanha');
+};
+document.getElementById('btn-fases').onclick = () => {
+  const proxId = Math.min(FASES.length, progresso.desbloqueada || 1);
+  reinoSelecionado = FASES[proxId - 1].reino;
+  renderizarSeletorFases();
+  mostrarOverlay('ov-fases');
+};
+document.getElementById('btn-diario').onclick = () => {
+  garantirAudio();
+  iniciarFase(gerarFaseDiaria(), 'diario');
+};
+document.getElementById('btn-infinito').onclick = () => {
+  garantirAudio();
+  iniciarModoInfinito();
+};
+document.getElementById('btn-guia').onclick = () => mostrarOverlay('ov-guia');
+document.getElementById('btn-fechar-guia').onclick = () => { atualizarMenu(); mostrarOverlay('ov-menu'); };
+document.getElementById('btn-voltar-menu').onclick = () => { atualizarMenu(); mostrarOverlay('ov-menu'); };
+document.getElementById('btn-modo-livre').onclick = () => {
+  config.livre = !config.livre;
+  salvarJSON(LS_CFG, config);
+  renderizarSeletorFases();
+};
+
+const alternarSom = () => {
+  config.som = !config.som;
+  salvarJSON(LS_CFG, config);
+  atualizarBotoesConfig();
+  if (config.som) SFX.troca();
+};
+const alternarSimbolos = () => {
+  config.simbolos = !config.simbolos;
+  salvarJSON(LS_CFG, config);
+  atualizarBotoesConfig();
+};
+document.getElementById('btn-som-menu').onclick = alternarSom;
+document.getElementById('btn-som-pausa').onclick = alternarSom;
+document.getElementById('btn-simbolos-menu').onclick = alternarSimbolos;
+document.getElementById('btn-simbolos-pausa').onclick = alternarSimbolos;
+
+document.getElementById('btn-retomar').onclick = fecharPausa;
+document.getElementById('btn-reiniciar').onclick = () => { garantirAudio(); reiniciarAtual(); };
+document.getElementById('btn-sair-menu').onclick = () => { estado.tela = 'menu'; atualizarMenu(); mostrarOverlay('ov-menu'); };
+
+document.getElementById('btn-menu-fim').onclick = () => { estado.tela = 'menu'; atualizarMenu(); mostrarOverlay('ov-menu'); };
+document.getElementById('btn-fases-fim').onclick = () => { estado.tela = 'menu'; renderizarSeletorFases(); mostrarOverlay('ov-fases'); };
+document.getElementById('btn-tentar-novo').onclick = () => { garantirAudio(); reiniciarAtual(); };
+document.getElementById('btn-proxima').onclick = () => {
+  garantirAudio();
+  if (estado.fase && estado.fase.id < FASES.length) {
+    iniciarFase(FASES[estado.fase.id], 'campanha');
+  }
+};
+
+// ============================================================================
+// 16. LOOP PRINCIPAL
+// ============================================================================
+atualizarMenu();
+let ultimo = performance.now();
+function loop(agora) {
+  const dt = Math.min(0.05, (agora - ultimo) / 1000);
+  ultimo = agora;
+  atualizar(dt);
+  desenhar();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
