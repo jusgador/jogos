@@ -16,6 +16,7 @@ Página inicial e jogos, publicados no GitHub Pages: https://jusgador.github.io/
 | Xadrez do Clube | `xadrez/` |
 | Baduk (Go) | `go/` |
 | Bolhas Arcanas | `bolhas/` |
+| Sudoku | `sudoku/` |
 
 Cada jogo é desenvolvido direto na sua pasta, num único `index.html`. Os jogos começaram em repositórios próprios, e o histórico de cada um veio junto (`git log --follow asas/index.html`).
 
@@ -71,6 +72,7 @@ Roteiro para uma sessão aberta em `D:\dev\jogos` para criar um jogo novo, do co
   | `xadrez-` | Xadrez do Clube |
   | `go-` | Baduk (Go) |
   | `bolhas-` | Bolhas Arcanas |
+  | `sudoku-` | Sudoku |
 
 ### 2. O arquivo do jogo
 

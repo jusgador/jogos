@@ -1,0 +1,3782 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-tema="papel">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icone-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#f2ece0">
+<title>Sudoku</title>
+<!--
+  Sudoku — 9×9 (5 níveis lógicos + Desafio Diário) e Mini 6×6 (3 níveis),
+  solucionador lógico com dicas explicativas em 2 etapas, 5 temas visuais,
+  configurações completas de visualização e jogabilidade, e áudio procedural.
+  Arquivo único sem dependências externas. Dados em localStorage com prefixo "sudoku-".
+-->
+<style>
+  :root {
+    --seguro-topo: env(safe-area-inset-top, 0px);
+    --seguro-dir: env(safe-area-inset-right, 0px);
+    --seguro-baixo: env(safe-area-inset-bottom, 0px);
+    --seguro-esq: env(safe-area-inset-left, 0px);
+    --tam-tab: 460px;
+    --tam-num-escala: 1;
+    --raio: 12px;
+    --fonte-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --fonte-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --fonte-tab: Georgia, "Times New Roman", serif;
+    --transicao: 0.16s ease;
+
+    /* Tema padrão: Papel & Tinta */
+    --bg: #f2ece0;
+    --bg-grad: radial-gradient(circle at 20% 10%, #faf6ec, #ebe3d2 78%);
+    --surface: #fbf8f1;
+    --surface2: #efe8da;
+    --surface-hover: #e5dcc9;
+    --border: #d7cdba;
+    --border-strong: #b8aa90;
+    --text: #1f1c17;
+    --muted: #6c6457;
+    --accent: #1d56a3;
+    --accent-fg: #ffffff;
+    --accent-soft: rgba(29, 86, 163, 0.13);
+    --ok: #257a4b;
+    --ok-soft: rgba(37, 122, 75, 0.15);
+    --warn: #b86a14;
+    --warn-soft: rgba(184, 106, 20, 0.15);
+
+    /* Tabuleiro */
+    --board-bg: #fffdf8;
+    --cell-bg: #fffdf8;
+    --cell-alt: #f7f3e9;
+    --grid-thin: #d1c8b6;
+    --grid-thick: #3a342b;
+    --num-fixed: #1a1814;
+    --num-user: #1a54a6;
+    --note-color: #6c655a;
+    --note-hi: #1a54a6;
+    --sel-bg: #cde1fc;
+    --sel-ring: #1a54a6;
+    --peer-bg: #ede8dc;
+    --same-bg: #d9e7fa;
+    --hint-bg: rgba(37, 122, 75, 0.22);
+    --hint-ring: #257a4b;
+    --err-bg: #fde1de;
+    --err-text: #b82222;
+    --err-mark: #c82828;
+    --shadow: 0 12px 32px rgba(45, 36, 22, 0.12);
+    --modal-backdrop: rgba(25, 20, 14, 0.56);
+    --btn-shadow: 0 2px 6px rgba(45, 36, 22, 0.08);
+  }
+
+  /* Tema 2: Noite do Clube (escuro quente) */
+  html[data-tema="clube"] {
+    --fonte-tab: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --bg: #15120e;
+    --bg-grad: radial-gradient(circle at 50% 10%, #241d15, #120f0b 78%);
+    --surface: #211c16;
+    --surface2: #2b241c;
+    --surface-hover: #362d23;
+    --border: #3d3427;
+    --border-strong: #62523d;
+    --text: #f3ecdc;
+    --muted: #a99c85;
+    --accent: #e3b55b;
+    --accent-fg: #1a1308;
+    --accent-soft: rgba(227, 181, 91, 0.18);
+    --ok: #79c47c;
+    --ok-soft: rgba(121, 196, 124, 0.18);
+    --warn: #f0a84a;
+    --warn-soft: rgba(240, 168, 74, 0.18);
+
+    --board-bg: #1c1712;
+    --cell-bg: #1c1712;
+    --cell-alt: #231d16;
+    --grid-thin: #3c3328;
+    --grid-thick: #c79f55;
+    --num-fixed: #f5eee0;
+    --num-user: #7dc4f8;
+    --note-color: #a69982;
+    --note-hi: #f2cf7e;
+    --sel-bg: rgba(227, 181, 91, 0.30);
+    --sel-ring: #e3b55b;
+    --peer-bg: rgba(227, 181, 91, 0.10);
+    --same-bg: rgba(125, 196, 248, 0.23);
+    --hint-bg: rgba(121, 196, 124, 0.24);
+    --hint-ring: #79c47c;
+    --err-bg: rgba(224, 82, 74, 0.28);
+    --err-text: #ff8e87;
+    --err-mark: #ff6961;
+    --shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+    --modal-backdrop: rgba(8, 6, 4, 0.72);
+    --btn-shadow: 0 2px 8px rgba(0, 0, 0, 0.32);
+  }
+
+  /* Tema 3: Ardósia & Menta (escuro moderno / OLED) */
+  html[data-tema="ardosia"] {
+    --fonte-tab: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --bg: #070b14;
+    --bg-grad: radial-gradient(circle at 50% 0%, #101930, #060911 75%);
+    --surface: #0e1424;
+    --surface2: #151e34;
+    --surface-hover: #1d2945;
+    --border: #233152;
+    --border-strong: #394e7d;
+    --text: #e7eeff;
+    --muted: #8b99ba;
+    --accent: #7cf2a6;
+    --accent-fg: #06130c;
+    --accent-soft: rgba(124, 242, 166, 0.16);
+    --ok: #7cf2a6;
+    --ok-soft: rgba(124, 242, 166, 0.18);
+    --warn: #f7c95c;
+    --warn-soft: rgba(247, 201, 92, 0.16);
+
+    --board-bg: #0b101d;
+    --cell-bg: #0b101d;
+    --cell-alt: #101729;
+    --grid-thin: #212e4a;
+    --grid-thick: #526e9e;
+    --num-fixed: #eef3ff;
+    --num-user: #5ce1e6;
+    --note-color: #7d8fb3;
+    --note-hi: #7cf2a6;
+    --sel-bg: rgba(124, 242, 166, 0.22);
+    --sel-ring: #7cf2a6;
+    --peer-bg: rgba(98, 134, 210, 0.14);
+    --same-bg: rgba(92, 225, 230, 0.22);
+    --hint-bg: rgba(124, 242, 166, 0.24);
+    --hint-ring: #7cf2a6;
+    --err-bg: rgba(255, 92, 114, 0.26);
+    --err-text: #ff8596;
+    --err-mark: #ff5c72;
+    --shadow: 0 18px 42px rgba(0, 0, 0, 0.62);
+    --modal-backdrop: rgba(3, 5, 10, 0.78);
+    --btn-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  }
+
+  /* Tema 4: Botânico (matcha & sálvia claro) */
+  html[data-tema="botanico"] {
+    --fonte-tab: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --bg: #e7efe5;
+    --bg-grad: radial-gradient(circle at 15% 15%, #f2f7f0, #dde8da 80%);
+    --surface: #f7faf6;
+    --surface2: #e2ece0;
+    --surface-hover: #d5e3d2;
+    --border: #c4d5c0;
+    --border-strong: #94b190;
+    --text: #1b2e22;
+    --muted: #587061;
+    --accent: #2c6e49;
+    --accent-fg: #ffffff;
+    --accent-soft: rgba(44, 110, 73, 0.14);
+    --ok: #2c6e49;
+    --ok-soft: rgba(44, 110, 73, 0.16);
+    --warn: #b36a27;
+    --warn-soft: rgba(179, 106, 39, 0.15);
+
+    --board-bg: #fcfefb;
+    --cell-bg: #fcfefb;
+    --cell-alt: #f0f6ee;
+    --grid-thin: #c3d4bf;
+    --grid-thick: #2c523c;
+    --num-fixed: #192d20;
+    --num-user: #1c6b73;
+    --note-color: #607869;
+    --note-hi: #2c6e49;
+    --sel-bg: #c6e6d3;
+    --sel-ring: #2c6e49;
+    --peer-bg: #e8f1e6;
+    --same-bg: #cce5e6;
+    --hint-bg: rgba(44, 110, 73, 0.22);
+    --hint-ring: #2c6e49;
+    --err-bg: #fae0d9;
+    --err-text: #b63d28;
+    --err-mark: #c84630;
+    --shadow: 0 12px 32px rgba(27, 56, 36, 0.11);
+    --modal-backdrop: rgba(18, 32, 22, 0.56);
+    --btn-shadow: 0 2px 6px rgba(27, 56, 36, 0.08);
+  }
+
+  /* Tema 5: Alto Contraste (acessibilidade) */
+  html[data-tema="contraste"] {
+    --fonte-tab: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --bg: #000000;
+    --bg-grad: #000000;
+    --surface: #0b0b0b;
+    --surface2: #181818;
+    --surface-hover: #282828;
+    --border: #6a6a6a;
+    --border-strong: #ffffff;
+    --text: #ffffff;
+    --muted: #d4d4d4;
+    --accent: #ffd400;
+    --accent-fg: #000000;
+    --accent-soft: rgba(255, 212, 0, 0.24);
+    --ok: #00f59b;
+    --ok-soft: rgba(0, 245, 155, 0.24);
+    --warn: #ffd400;
+    --warn-soft: rgba(255, 212, 0, 0.24);
+
+    --board-bg: #000000;
+    --cell-bg: #000000;
+    --cell-alt: #101010;
+    --grid-thin: #6f6f6f;
+    --grid-thick: #ffffff;
+    --num-fixed: #ffffff;
+    --num-user: #00e5ff;
+    --note-color: #d8d8d8;
+    --note-hi: #ffd400;
+    --sel-bg: #3e3300;
+    --sel-ring: #ffd400;
+    --peer-bg: #1c1c1c;
+    --same-bg: #003e4d;
+    --hint-bg: #00442c;
+    --hint-ring: #00f59b;
+    --err-bg: #580028;
+    --err-text: #ff66b2;
+    --err-mark: #ff4da6;
+    --shadow: 0 0 0 2px #ffffff;
+    --modal-backdrop: rgba(0, 0, 0, 0.86);
+    --btn-shadow: none;
+  }
+
+  html.fonte-grande { --tam-num-escala: 1.15; }
+  html.reduzir-anim *, html.reduzir-anim *::before, html.reduzir-anim *::after {
+    transition-duration: 0.001ms !important;
+    animation-duration: 0.001ms !important;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: var(--bg); background-image: var(--bg-grad);
+    color: var(--text);
+    font: 500 15px/1.42 var(--fonte-ui);
+    overflow: hidden;
+  }
+  [hidden] { display: none !important; }
+  button, input, textarea, select {
+    font: inherit; color: inherit;
+  }
+  button {
+    cursor: pointer; background: none; border: 0; padding: 0; margin: 0;
+    touch-action: manipulation;
+  }
+  button:focus-visible, input:focus-visible, textarea:focus-visible {
+    outline: 2.5px solid var(--accent); outline-offset: 2px;
+  }
+
+  /* Telas */
+  .tela {
+    position: fixed; inset: 0;
+    display: none; flex-direction: column;
+    padding:
+      calc(8px + var(--seguro-topo))
+      calc(10px + var(--seguro-dir))
+      calc(8px + var(--seguro-baixo))
+      calc(10px + var(--seguro-esq));
+    overflow: hidden;
+    user-select: none; -webkit-user-select: none;
+  }
+  .tela.ativa { display: flex; }
+  .rolavel { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+
+  /* Botões compartilhados */
+  .bt {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 8px 14px; border-radius: 10px;
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); font-weight: 600; font-size: 14px;
+    box-shadow: var(--btn-shadow);
+    transition: background var(--transicao), border-color var(--transicao), transform 0.1s;
+  }
+  .bt:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--border-strong); }
+  .bt:active:not(:disabled) { transform: scale(0.97); }
+  .bt:disabled { opacity: 0.42; cursor: default; }
+  .bt.prim {
+    background: var(--accent); color: var(--accent-fg);
+    border-color: var(--accent); font-weight: 700;
+  }
+  .bt.prim:hover:not(:disabled) { filter: brightness(1.06); border-color: var(--accent); }
+  .bt.ok {
+    background: var(--ok); color: #ffffff; border-color: var(--ok); font-weight: 700;
+  }
+  html[data-tema="ardosia"] .bt.ok, html[data-tema="contraste"] .bt.ok { color: #05140c; }
+  .bt.ativo {
+    background: var(--accent-soft); color: var(--accent); border-color: var(--accent);
+  }
+  .bt.sm { padding: 6px 10px; font-size: 13px; border-radius: 8px; }
+  .bt.icone {
+    width: 38px; height: 38px; padding: 0; border-radius: 10px;
+    font-size: 17px; flex: none;
+  }
+  .bt.sutil {
+    background: transparent; border-color: var(--border); box-shadow: none;
+  }
+  .bt.sutil:hover:not(:disabled) { background: var(--surface2); }
+
+  /* ==================== MENU INICIAL ==================== */
+  #telaInicio .conteudo {
+    width: min(860px, 100%); margin: 0 auto;
+    padding: 6px 2px 28px;
+    display: flex; flex-direction: column; gap: 16px;
+  }
+  .cabecalho {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  .marca {
+    display: flex; align-items: center; gap: 12px; flex: 1; min-width: 190px;
+  }
+  .emblema {
+    width: 48px; height: 48px; border-radius: 13px; flex: none;
+    background: var(--accent); color: var(--accent-fg);
+    display: grid; place-items: center;
+    box-shadow: var(--btn-shadow);
+  }
+  .marca h1 {
+    margin: 0; font: 800 28px/1.05 var(--fonte-tab); letter-spacing: 0.01em;
+  }
+  .marca p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+  .acoes-topo { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+  .painel {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 16px;
+    box-shadow: var(--btn-shadow);
+  }
+  .faixa-destaque {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px;
+  }
+  .card-acao {
+    display: flex; align-items: center; gap: 14px; text-align: left; width: 100%;
+    background: var(--surface); border: 1.5px solid var(--border);
+    border-radius: 16px; padding: 14px 16px;
+    box-shadow: var(--btn-shadow);
+    transition: transform var(--transicao), border-color var(--transicao), background var(--transicao);
+  }
+  .card-acao:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .card-acao.continuar {
+    border-color: var(--accent);
+    background: linear-gradient(135deg, var(--accent-soft), var(--surface) 62%);
+  }
+  .card-acao.diario {
+    border-color: var(--ok);
+    background: linear-gradient(135deg, var(--ok-soft), var(--surface) 62%);
+  }
+  .card-acao .ic-box {
+    width: 44px; height: 44px; border-radius: 12px; flex: none;
+    display: grid; place-items: center; font-size: 20px; font-weight: 800;
+    background: var(--surface2); border: 1px solid var(--border);
+  }
+  .card-acao.continuar .ic-box { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
+  .card-acao.diario .ic-box { background: var(--ok); color: #fff; border-color: transparent; }
+  html[data-tema="ardosia"] .card-acao.diario .ic-box,
+  html[data-tema="contraste"] .card-acao.diario .ic-box { color: #05140c; }
+  .card-acao .txt { flex: 1; min-width: 0; }
+  .card-acao h2 { margin: 0 0 2px; font-size: 16px; }
+  .card-acao p { margin: 0; color: var(--muted); font-size: 13px; }
+  .card-acao .pill {
+    font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 99px;
+    background: var(--surface2); color: var(--text); border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  /* Abas de modo 9x9 vs Mini 6x6 */
+  .secao-topo {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap; margin-bottom: 12px;
+  }
+  .abas-modo {
+    display: inline-grid; grid-template-columns: 1fr 1fr; gap: 4px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 11px; padding: 3px;
+  }
+  .aba-modo {
+    padding: 7px 14px; border-radius: 8px; font-weight: 700; font-size: 13.5px;
+    color: var(--muted); transition: background var(--transicao), color var(--transicao);
+  }
+  .aba-modo.sel {
+    background: var(--accent); color: var(--accent-fg);
+  }
+
+  .grade-niveis {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px;
+  }
+  .card-nivel {
+    display: flex; flex-direction: column; gap: 5px; text-align: left;
+    background: var(--surface2); border: 1.5px solid var(--border);
+    border-radius: 13px; padding: 13px 13px 12px;
+    transition: transform var(--transicao), border-color var(--transicao), background var(--transicao);
+  }
+  .card-nivel:hover {
+    transform: translateY(-2px); border-color: var(--accent); background: var(--surface-hover);
+  }
+  .card-nivel .topo-n {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }
+  .card-nivel strong { font-size: 15.5px; }
+  .card-nivel .bolinhas { display: inline-flex; gap: 3px; }
+  .card-nivel .bolinhas i {
+    width: 6px; height: 6px; border-radius: 50%; background: var(--border-strong); display: block;
+  }
+  .card-nivel .bolinhas i.on { background: var(--accent); }
+  .card-nivel .desc { font-size: 12px; color: var(--muted); line-height: 1.35; flex: 1; }
+  .card-nivel .meta {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--border);
+    font-size: 11.5px; color: var(--muted); font-family: var(--fonte-mono);
+  }
+
+  /* Seletor rápido de tema no menu */
+  .faixa-temas {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .faixa-temas .rotulo {
+    font-size: 12px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--muted); margin-right: 4px;
+  }
+  .chip-tema {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 6px 11px; border-radius: 99px;
+    background: var(--surface2); border: 1.5px solid var(--border);
+    font-size: 12.5px; font-weight: 600;
+    transition: border-color var(--transicao), transform 0.1s;
+  }
+  .chip-tema:hover { border-color: var(--border-strong); }
+  .chip-tema.sel { border-color: var(--accent); background: var(--accent-soft); }
+  .amostra-cor {
+    width: 14px; height: 14px; border-radius: 50%; display: inline-block;
+    border: 1.5px solid rgba(128,128,128,0.45); flex: none;
+  }
+
+  /* ==================== TELA DE JOGO ==================== */
+  #telaJogo {
+    gap: 8px;
+  }
+  .barra-jogo {
+    display: flex; align-items: center; gap: 8px;
+    width: min(920px, 100%); margin: 0 auto;
+    min-height: 40px; flex: none;
+  }
+  .info-jogo {
+    display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0;
+    flex-wrap: wrap;
+  }
+  .tag-modo {
+    font-weight: 700; font-size: 14px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .medidores {
+    display: inline-flex; align-items: center; gap: 8px; margin-left: auto;
+  }
+  .medidor {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 9px; padding: 5px 9px;
+    font: 700 13.5px/1 var(--fonte-mono); color: var(--text);
+  }
+  .medidor.erro-alerta { border-color: var(--err-mark); color: var(--err-text); background: var(--err-bg); }
+  .medidor .lbl { font-family: var(--fonte-ui); font-weight: 600; font-size: 12px; color: var(--muted); }
+
+  /* Área principal do jogo */
+  #areaJogo {
+    flex: 1; min-height: 0;
+    width: min(920px, 100%); margin: 0 auto;
+    display: flex; align-items: center; justify-content: center;
+    gap: 20px;
+  }
+
+  /* Coluna do Tabuleiro */
+  #colTabuleiro {
+    display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none;
+  }
+  .tab-env {
+    position: relative; display: grid;
+    grid-template-columns: auto auto;
+    grid-template-rows: auto auto;
+    align-items: center; justify-items: center;
+  }
+  .coords-top {
+    grid-column: 2; grid-row: 1;
+    width: var(--tam-tab);
+    display: grid; text-align: center;
+    font: 700 11px/1.4 var(--fonte-mono); color: var(--muted);
+    padding-bottom: 3px;
+  }
+  .coords-left {
+    grid-column: 1; grid-row: 2;
+    height: var(--tam-tab);
+    display: grid; align-items: center; justify-items: center;
+    font: 700 11px/1 var(--fonte-mono); color: var(--muted);
+    padding-right: 5px; width: 18px;
+  }
+  .sem-coord .coords-top, .sem-coord .coords-left { display: none; }
+
+  #tabuleiro {
+    grid-column: 2; grid-row: 2;
+    position: relative;
+    width: var(--tam-tab); height: var(--tam-tab);
+    display: grid;
+    background: var(--board-bg);
+    border: 2.5px solid var(--grid-thick);
+    border-radius: 6px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+    touch-action: manipulation;
+  }
+  html[data-tema="contraste"] #tabuleiro { border-width: 3px; }
+
+  .cel {
+    position: relative;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--cell-bg);
+    border-right: 1px solid var(--grid-thin);
+    border-bottom: 1px solid var(--grid-thin);
+    cursor: pointer;
+    transition: background-color 0.1s ease;
+    padding: 0; margin: 0;
+    min-width: 0; min-height: 0;
+    overflow: hidden;
+  }
+  .cel.alt-bloco { background: var(--cell-alt); }
+  .cel.b-dir { border-right: 2.5px solid var(--grid-thick); }
+  .cel.b-baixo { border-bottom: 2.5px solid var(--grid-thick); }
+  .cel.ult-col { border-right: 0; }
+  .cel.ult-lin { border-bottom: 0; }
+
+  /* Estados visuais da célula (em ordem crescente de prioridade) */
+  .cel.regiao { background: var(--peer-bg); }
+  .cel.igual { background: var(--same-bg); }
+  .cel.dica-alvo {
+    background: var(--hint-bg);
+    box-shadow: inset 0 0 0 2.5px var(--hint-ring);
+  }
+  .cel.dica-apoio {
+    background: var(--ok-soft);
+  }
+  .cel.erro { background: var(--err-bg); }
+  .cel.sel {
+    background: var(--sel-bg);
+    box-shadow: inset 0 0 0 2.5px var(--sel-ring);
+    z-index: 2;
+  }
+  html[data-tema="contraste"] .cel.sel { box-shadow: inset 0 0 0 3px var(--sel-ring); }
+  .cel.erro.sel {
+    box-shadow: inset 0 0 0 2.5px var(--err-mark);
+  }
+
+  /* Indicador geométrico de erro (acessibilidade para daltonismo) */
+  .cel.erro::after {
+    content: '';
+    position: absolute; top: 0; right: 0;
+    width: 0; height: 0;
+    border-style: solid;
+    border-width: 0 9px 9px 0;
+    border-color: transparent var(--err-mark) transparent transparent;
+    pointer-events: none;
+  }
+
+  .cel .val {
+    font-family: var(--fonte-tab);
+    font-size: calc(var(--tam-tab) / var(--cols-n, 9) * 0.56 * var(--tam-num-escala));
+    line-height: 1;
+    pointer-events: none;
+    transition: transform 0.14s ease;
+  }
+  .cel.fixa .val { color: var(--num-fixed); font-weight: 700; }
+  .cel.jog .val { color: var(--num-user); font-weight: 600; }
+  .cel.erro .val { color: var(--err-text); font-weight: 800; }
+
+  /* Animações sutis */
+  @keyframes popNum {
+    0% { transform: scale(0.74); opacity: 0.4; }
+    65% { transform: scale(1.1); opacity: 1; }
+    100% { transform: scale(1); }
+  }
+  .cel.pop .val { animation: popNum 0.19s ease-out; }
+
+  @keyframes pulsoUnidade {
+    0% { box-shadow: inset 0 0 0 0 var(--ok); }
+    45% { box-shadow: inset 0 0 0 4px var(--ok); background: var(--ok-soft); }
+    100% { box-shadow: inset 0 0 0 0 transparent; }
+  }
+  .cel.pulso { animation: pulsoUnidade 0.48s ease-out; }
+
+  /* Notas / Candidatos */
+  .notas {
+    position: absolute; inset: 2px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(var(--notas-linhas, 3), 1fr);
+    place-items: center;
+    pointer-events: none;
+  }
+  .notas.compacto {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+    align-content: center; gap: 1px 3px; padding: 2px;
+  }
+  .notas span {
+    font-family: var(--fonte-ui);
+    font-size: calc(var(--tam-tab) / var(--cols-n, 9) * 0.225 * var(--tam-num-escala));
+    line-height: 1;
+    font-weight: 600;
+    color: var(--note-color);
+    border-radius: 3px;
+    padding: 0 1px;
+  }
+  .notas span.vazio { visibility: hidden; }
+  .notas span.hi {
+    color: var(--note-hi);
+    font-weight: 800;
+    background: var(--accent-soft);
+  }
+  .notas span.elim {
+    color: var(--err-text);
+    text-decoration: line-through;
+    background: var(--err-bg);
+    font-weight: 800;
+  }
+
+  /* Ocultar tabuleiro na pausa */
+  #tabuleiro.oculto .val, #tabuleiro.oculto .notas { visibility: hidden; }
+
+  /* Banner de dica explicativa */
+  #bannerDica {
+    width: var(--tam-tab);
+    background: var(--surface); border: 1.5px solid var(--ok);
+    border-radius: 12px; padding: 9px 12px;
+    display: flex; align-items: center; gap: 10px;
+    box-shadow: var(--btn-shadow);
+    font-size: 13px;
+  }
+  #bannerDica .dica-txt { flex: 1; min-width: 0; }
+  #bannerDica strong { display: block; color: var(--ok); font-size: 13px; margin-bottom: 1px; }
+  #bannerDica span { color: var(--text); font-size: 12.5px; line-height: 1.35; }
+  #bannerDica .dica-bts { display: flex; gap: 6px; flex: none; }
+
+  /* ==================== PAINEL DE CONTROLES ==================== */
+  #colControles {
+    width: 286px; flex: none;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .acoes-grid {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+  }
+  .bt-acao {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 3px; padding: 8px 4px; border-radius: 11px;
+    background: var(--surface); border: 1.5px solid var(--border);
+    color: var(--text); position: relative;
+    box-shadow: var(--btn-shadow);
+    transition: background var(--transicao), border-color var(--transicao), transform 0.1s;
+  }
+  .bt-acao:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--border-strong); }
+  .bt-acao:active:not(:disabled) { transform: scale(0.96); }
+  .bt-acao:disabled { opacity: 0.38; cursor: default; }
+  .bt-acao.ligado {
+    background: var(--accent-soft); border-color: var(--accent); color: var(--accent);
+  }
+  .bt-acao .ic { font-size: 18px; line-height: 1; }
+  .bt-acao .lbl { font-size: 11px; font-weight: 700; line-height: 1.1; }
+  .bt-acao .badge {
+    position: absolute; top: 3px; right: 4px;
+    font: 800 9.5px/1 var(--fonte-mono);
+    padding: 2px 4px; border-radius: 99px;
+    background: var(--accent); color: var(--accent-fg);
+  }
+
+  /* Barra de modo de entrada */
+  .barra-entrada {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 6px 10px; font-size: 12px; color: var(--muted);
+  }
+  .barra-entrada strong { color: var(--text); }
+  .barra-entrada .bt { padding: 4px 8px; font-size: 12px; }
+
+  /* Teclado Numérico */
+  #teclado {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+  }
+  #teclado.em-linha {
+    grid-template-columns: repeat(var(--cols-n, 9), 1fr); gap: 5px;
+  }
+  .tecla {
+    position: relative;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 58px; border-radius: 12px;
+    background: var(--surface); border: 1.5px solid var(--border);
+    box-shadow: var(--btn-shadow);
+    transition: background var(--transicao), border-color var(--transicao), transform 0.08s, opacity 0.15s;
+  }
+  .tecla:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--accent); }
+  .tecla:active:not(:disabled) { transform: scale(0.95); }
+  .tecla .n {
+    font: 700 24px/1 var(--fonte-tab); color: var(--num-user);
+  }
+  .tecla.modo-nota .n { color: var(--note-color); }
+  .tecla .rest {
+    margin-top: 3px;
+    font: 700 10.5px/1 var(--fonte-mono); color: var(--muted);
+  }
+  .sem-contagem .tecla .rest { display: none; }
+  .tecla.travada {
+    background: var(--accent); border-color: var(--accent);
+  }
+  .tecla.travada .n, .tecla.travada .rest { color: var(--accent-fg); }
+  .tecla.completa { opacity: 0.34; }
+  .tecla.completa.oculta { visibility: hidden; pointer-events: none; }
+
+  .acoes-extras {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+  }
+  .acoes-extras .bt { font-size: 12.5px; padding: 7px 8px; }
+
+  .atalhos-dica {
+    font-size: 11.5px; color: var(--muted); line-height: 1.45;
+    padding: 8px 10px; border-radius: 10px;
+    background: var(--surface); border: 1px dashed var(--border);
+  }
+  .atalhos-dica kbd {
+    display: inline-block; padding: 1px 5px; border-radius: 4px;
+    background: var(--surface2); border: 1px solid var(--border);
+    font: 700 11px/1.2 var(--fonte-mono); color: var(--text);
+  }
+
+  /* ==================== MODAIS ==================== */
+  .modal-ov {
+    position: fixed; inset: 0; z-index: 40;
+    display: flex; align-items: center; justify-content: center;
+    padding:
+      max(14px, var(--seguro-topo))
+      max(14px, var(--seguro-dir))
+      max(14px, var(--seguro-baixo))
+      max(14px, var(--seguro-esq));
+    background: var(--modal-backdrop);
+    backdrop-filter: blur(4px);
+  }
+  .modal-card {
+    width: min(540px, 100%); max-height: 92dvh;
+    background: var(--surface); border: 1.5px solid var(--border);
+    border-radius: 18px; padding: 18px 20px;
+    box-shadow: var(--shadow);
+    display: flex; flex-direction: column; gap: 14px;
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+  }
+  .modal-card.estreito { width: min(400px, 100%); }
+  .modal-topo {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .modal-topo h2 { margin: 0; font-size: 19px; }
+
+  /* Configurações */
+  .cfg-secao {
+    display: flex; flex-direction: column; gap: 8px;
+    padding-top: 10px; border-top: 1px solid var(--border);
+  }
+  .cfg-secao:first-of-type { padding-top: 0; border-top: 0; }
+  .cfg-titulo {
+    font-size: 11.5px; font-weight: 800; text-transform: uppercase;
+    letter-spacing: 0.08em; color: var(--accent); margin: 0;
+  }
+  .grade-temas-cfg {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 8px;
+  }
+  .card-tema {
+    display: flex; flex-direction: column; gap: 6px; text-align: left;
+    padding: 9px 10px; border-radius: 11px;
+    background: var(--surface2); border: 1.5px solid var(--border);
+  }
+  .card-tema.sel { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .card-tema strong { font-size: 13px; }
+  .card-tema span { font-size: 11px; color: var(--muted); }
+  .swatch-bar {
+    display: flex; height: 14px; border-radius: 6px; overflow: hidden;
+    border: 1px solid rgba(128,128,128,0.35);
+  }
+  .swatch-bar i { flex: 1; display: block; }
+
+  .cfg-linha {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 6px 0;
+  }
+  .cfg-linha .info { flex: 1; min-width: 0; }
+  .cfg-linha .info strong { display: block; font-size: 14px; font-weight: 600; }
+  .cfg-linha .info small { display: block; font-size: 12px; color: var(--muted); }
+
+  /* Switch toggle */
+  .sw {
+    position: relative; width: 44px; height: 25px; flex: none;
+    border-radius: 99px; background: var(--surface2); border: 1.5px solid var(--border-strong);
+    transition: background var(--transicao), border-color var(--transicao);
+  }
+  .sw::after {
+    content: ''; position: absolute; top: 2px; left: 2px;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--muted); transition: transform var(--transicao), background var(--transicao);
+  }
+  .sw[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
+  .sw[aria-checked="true"]::after { transform: translateX(19px); background: var(--accent-fg); }
+
+  .seg {
+    display: inline-flex; background: var(--surface2);
+    border: 1px solid var(--border); border-radius: 9px; padding: 2px; gap: 2px; flex: none;
+  }
+  .seg button {
+    padding: 5px 9px; border-radius: 7px; font-size: 12px; font-weight: 700; color: var(--muted);
+  }
+  .seg button.sel { background: var(--accent); color: var(--accent-fg); }
+
+  .slider-vol {
+    width: 110px; accent-color: var(--accent);
+  }
+
+  /* Estatísticas */
+  .stats-resumo {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+  }
+  .stat-box {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px; text-align: center;
+  }
+  .stat-box strong { display: block; font: 800 20px/1.1 var(--fonte-mono); color: var(--accent); }
+  .stat-box span { font-size: 11.5px; color: var(--muted); }
+  .tab-stats {
+    width: 100%; border-collapse: collapse; font-size: 13px;
+  }
+  .tab-stats th, .tab-stats td {
+    padding: 7px 6px; text-align: right; border-bottom: 1px solid var(--border);
+  }
+  .tab-stats th:first-child, .tab-stats td:first-child { text-align: left; font-weight: 700; }
+  .tab-stats th { font-size: 11.5px; color: var(--muted); text-transform: uppercase; }
+  .tab-stats td { font-family: var(--fonte-mono); }
+  .tab-stats td:first-child { font-family: var(--fonte-ui); }
+
+  /* Calendário Diário */
+  .cal-grid {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px;
+  }
+  .cal-dow {
+    text-align: center; font-size: 11px; font-weight: 700; color: var(--muted); padding: 3px 0;
+  }
+  .cal-dia {
+    aspect-ratio: 1; border-radius: 10px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: var(--surface2); border: 1.5px solid var(--border);
+    font: 700 13px/1 var(--fonte-mono); position: relative;
+  }
+  .cal-dia:hover:not(:disabled) { border-color: var(--accent); }
+  .cal-dia:disabled { opacity: 0.3; cursor: default; }
+  .cal-dia.hoje { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .cal-dia.feito { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+  .cal-dia.feito::after { content: '✓'; font-size: 10px; margin-top: 2px; }
+
+  /* Importar / Exportar */
+  .campo-cod {
+    width: 100%; min-height: 78px; resize: vertical;
+    padding: 10px 12px; border-radius: 10px;
+    background: var(--surface2); border: 1.5px solid var(--border);
+    font: 600 13px/1.45 var(--fonte-mono); color: var(--text);
+    user-select: text; -webkit-user-select: text;
+  }
+
+  /* Toast */
+  #toast {
+    position: fixed; left: 50%; bottom: max(18px, var(--seguro-baixo));
+    transform: translate(-50%, 16px);
+    background: var(--text); color: var(--bg);
+    padding: 9px 15px; border-radius: 99px;
+    font-size: 13.5px; font-weight: 700;
+    opacity: 0; pointer-events: none; z-index: 60;
+    transition: opacity 0.2s, transform 0.2s;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    max-width: calc(100vw - 32px); text-align: center;
+  }
+  #toast.ver { opacity: 1; transform: translate(-50%, 0); }
+
+  /* Overlay de geração rápida */
+  #gerandoOv {
+    position: fixed; inset: 0; z-index: 50;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    background: var(--modal-backdrop); backdrop-filter: blur(3px);
+  }
+  .spinner {
+    width: 34px; height: 34px; border-radius: 50%;
+    border: 3.5px solid var(--border); border-top-color: var(--accent);
+    animation: girar 0.7s linear infinite;
+  }
+  @keyframes girar { to { transform: rotate(360deg); } }
+
+  /* Confete de vitória em canvas */
+  #confete {
+    position: fixed; inset: 0; pointer-events: none; z-index: 55;
+  }
+
+  /* ==================== RESPONSIVO (CELULAR / RETRATO) ==================== */
+  @media (max-width: 820px), (orientation: portrait) {
+    #areaJogo {
+      flex-direction: column; justify-content: flex-start; gap: 8px;
+    }
+    #colControles {
+      width: var(--tam-tab); max-width: 100%; gap: 7px;
+    }
+    .acoes-grid { gap: 5px; }
+    .bt-acao { padding: 6px 2px; border-radius: 9px; }
+    .bt-acao .ic { font-size: 16px; }
+    .bt-acao .lbl { font-size: 10.5px; }
+    .barra-entrada { padding: 4px 8px; font-size: 11.5px; }
+    #teclado { grid-template-columns: repeat(var(--cols-n, 9), 1fr) !important; gap: 4px; }
+    .tecla { min-height: 46px; border-radius: 9px; }
+    .tecla .n { font-size: 20px; }
+    .tecla .rest { font-size: 9.5px; margin-top: 2px; }
+    .acoes-extras { display: none; }
+    .atalhos-dica { display: none; }
+    #bannerDica { padding: 7px 9px; font-size: 12px; }
+  }
+
+  @media (max-width: 480px) {
+    .marca h1 { font-size: 24px; }
+    .barra-jogo { gap: 5px; }
+    .medidor { padding: 4px 7px; font-size: 12.5px; }
+    .medidor .lbl { display: none; }
+    .bt.icone { width: 34px; height: 34px; font-size: 15px; }
+    .grade-niveis { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="confete" hidden></canvas>
+
+<!-- ==================== TELA INICIAL ==================== -->
+<section id="telaInicio" class="tela ativa rolavel" aria-label="Menu do Sudoku">
+  <div class="conteudo">
+    <header class="cabecalho">
+      <div class="marca">
+        <div class="emblema" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+            <rect x="2" y="2" width="24" height="24" rx="4" stroke="currentColor" stroke-width="2.2"/>
+            <path d="M10 2v24M18 2v24M2 10h24M2 18h24" stroke="currentColor" stroke-width="1.6"/>
+            <text x="6" y="8.5" text-anchor="middle" font-size="6.5" font-weight="800" fill="currentColor" font-family="Georgia,serif">9</text>
+            <text x="14" y="16.5" text-anchor="middle" font-size="6.5" font-weight="800" fill="currentColor" font-family="Georgia,serif">5</text>
+            <text x="22" y="24.2" text-anchor="middle" font-size="6.5" font-weight="800" fill="currentColor" font-family="Georgia,serif">1</text>
+          </svg>
+        </div>
+        <div>
+          <h1>Sudoku</h1>
+          <p>Lógica pura · 9×9 e Mini 6×6 · solução única</p>
+        </div>
+      </div>
+      <div class="acoes-topo">
+        <button class="bt sm" id="btJogosMenu" title="Voltar à lista de jogos">← Jogos</button>
+        <button class="bt sm" id="btStatsMenu">📊 Estatísticas</button>
+        <button class="bt sm" id="btConfigMenu">⚙ Configurações</button>
+      </div>
+    </header>
+
+    <div class="faixa-destaque">
+      <button class="card-acao continuar" id="cardContinuar" hidden>
+        <div class="ic-box">▶</div>
+        <div class="txt">
+          <h2>Continuar partida</h2>
+          <p id="contResumo">—</p>
+        </div>
+        <span class="pill" id="contPct">0%</span>
+      </button>
+
+      <button class="card-acao diario" id="cardDiario">
+        <div class="ic-box" id="diarioDiaNum">7</div>
+        <div class="txt">
+          <h2>Desafio Diário</h2>
+          <p id="diarioResumo">Carregando desafio de hoje...</p>
+        </div>
+        <span class="pill" id="diarioStatus">Jogar</span>
+      </button>
+    </div>
+
+    <div class="painel">
+      <div class="secao-topo">
+        <div class="abas-modo" role="tablist" aria-label="Tamanho do tabuleiro">
+          <button class="aba-modo sel" id="aba9" role="tab" aria-selected="true">Clássico 9×9</button>
+          <button class="aba-modo" id="aba6" role="tab" aria-selected="false">Mini 6×6</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="bt sm sutil" id="btCalDiario">📅 Calendário</button>
+          <button class="bt sm sutil" id="btImportarMenu">📋 Importar código</button>
+        </div>
+      </div>
+
+      <div class="grade-niveis" id="gradeNiveis"></div>
+    </div>
+
+    <div class="painel">
+      <div class="faixa-temas" id="faixaTemasMenu">
+        <span class="rotulo">Tema visual</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== TELA DE JOGO ==================== -->
+<section id="telaJogo" class="tela" aria-label="Partida de Sudoku">
+  <header class="barra-jogo">
+    <button class="bt sm" id="btVoltarMenu" title="Voltar ao menu">← Menu</button>
+    <div class="info-jogo">
+      <span class="tag-modo" id="tagModo">9×9 · Fácil</span>
+      <div class="medidores">
+        <span class="medidor" id="medErros" title="Erros cometidos"><span class="lbl">Erros</span> <span id="valErros">0</span></span>
+        <span class="medidor" id="medTempo" title="Tempo decorrido"><span id="valTempo">00:00</span></span>
+      </div>
+    </div>
+    <button class="bt icone" id="btPausa" title="Pausar (P)" aria-label="Pausar">⏸</button>
+    <button class="bt icone" id="btConfigJogo" title="Configurações e temas" aria-label="Configurações">⚙</button>
+  </header>
+
+  <main id="areaJogo">
+    <div id="colTabuleiro">
+      <div class="tab-env" id="tabEnv">
+        <div class="coords-top" id="coordsTop" aria-hidden="true"></div>
+        <div class="coords-left" id="coordsLeft" aria-hidden="true"></div>
+        <div id="tabuleiro" role="grid" aria-label="Tabuleiro de Sudoku"></div>
+      </div>
+
+      <div id="bannerDica" hidden role="status" aria-live="polite">
+        <div class="dica-txt">
+          <strong id="dicaTitulo">Dica</strong>
+          <span id="dicaDesc"></span>
+        </div>
+        <div class="dica-bts">
+          <button class="bt ok sm" id="btAplicarDica">Aplicar</button>
+          <button class="bt sm" id="btFecharDica" aria-label="Fechar dica">✕</button>
+        </div>
+      </div>
+    </div>
+
+    <aside id="colControles" aria-label="Controles do jogo">
+      <div class="acoes-grid">
+        <button class="bt-acao" id="btDesfazer" title="Desfazer (Ctrl+Z)">
+          <span class="ic">↶</span><span class="lbl">Desfazer</span>
+        </button>
+        <button class="bt-acao" id="btRefazer" title="Refazer (Ctrl+Y)">
+          <span class="ic">↷</span><span class="lbl">Refazer</span>
+        </button>
+        <button class="bt-acao" id="btApagar" title="Apagar (Delete)">
+          <span class="ic">⌫</span><span class="lbl">Apagar</span>
+        </button>
+        <button class="bt-acao" id="btNotas" title="Alternar notas (N ou Espaço)" aria-pressed="false">
+          <span class="ic">✎</span><span class="lbl">Notas</span><span class="badge" id="badgeNotas">OFF</span>
+        </button>
+        <button class="bt-acao" id="btDica" title="Dica lógica (H)">
+          <span class="ic">💡</span><span class="lbl">Dica</span>
+        </button>
+      </div>
+
+      <div class="barra-entrada">
+        <span id="txtModoEntrada">Modo: <strong>Célula primeiro</strong></span>
+        <div style="display:flex;gap:5px">
+          <button class="bt sm" id="btAlternarEntrada" title="Alternar Célula primeiro / Dígito primeiro">⇄ Trocar</button>
+          <button class="bt sm" id="btMaisAcoes" title="Mais opções da partida">⋯</button>
+        </div>
+      </div>
+
+      <div id="teclado" role="group" aria-label="Teclado numérico"></div>
+
+      <div class="acoes-extras">
+        <button class="bt sm" id="btAutoCands">✨ Candidatos</button>
+        <button class="bt sm" id="btChecarTab">✓ Verificar</button>
+        <button class="bt sm" id="btCompartilharJogo">📋 Código</button>
+        <button class="bt sm" id="btReiniciarJogo">↺ Reiniciar</button>
+      </div>
+
+      <div class="atalhos-dica">
+        <kbd>↑↓←→</kbd> mover · <kbd>1–9</kbd> digitar · <kbd>Shift+1–9</kbd> nota rápida ·
+        <kbd>N</kbd>/<kbd>Espaço</kbd> notas · <kbd>H</kbd> dica · <kbd>P</kbd> pausa
+      </div>
+    </aside>
+  </main>
+</section>
+
+<!-- ==================== MODAL: PAUSA ==================== -->
+<div class="modal-ov" id="modalPausa" hidden role="dialog" aria-modal="true" aria-labelledby="titPausa">
+  <div class="modal-card estreito" style="text-align:center">
+    <h2 id="titPausa" style="margin:0">Jogo pausado</h2>
+    <p id="pausaSub" style="margin:0;color:var(--muted);font-size:13.5px">—</p>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px">
+      <button class="bt prim" id="btRetomar">▶ Continuar</button>
+      <button class="bt" id="btConfigPausa">⚙ Configurações e Temas</button>
+      <button class="bt" id="btReiniciarPausa">↺ Reiniciar este tabuleiro</button>
+      <button class="bt" id="btMenuPausa">🏠 Voltar ao menu</button>
+      <button class="bt sutil" id="btJogosPausa">← Voltar para Jogos</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: MAIS AÇÕES (MOBILE/GERAL) ==================== -->
+<div class="modal-ov" id="modalMais" hidden role="dialog" aria-modal="true" aria-labelledby="titMais">
+  <div class="modal-card estreito">
+    <div class="modal-topo">
+      <h2 id="titMais">Opções da partida</h2>
+      <button class="bt icone" data-fechar="modalMais" aria-label="Fechar">✕</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <button class="bt" id="btAutoCandsM">✨ Preencher todos os candidatos</button>
+      <button class="bt" id="btLimparNotasM">🧹 Limpar todas as notas</button>
+      <button class="bt" id="btChecarTabM">✓ Verificar erros agora</button>
+      <button class="bt" id="btCompartilharM">📋 Exportar / compartilhar código</button>
+      <button class="bt" id="btReiniciarM">↺ Reiniciar este tabuleiro</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: CONFIGURAÇÕES ==================== -->
+<div class="modal-ov" id="modalConfig" hidden role="dialog" aria-modal="true" aria-labelledby="titConfig">
+  <div class="modal-card">
+    <div class="modal-topo">
+      <h2 id="titConfig">Configurações</h2>
+      <button class="bt icone" data-fechar="modalConfig" aria-label="Fechar">✕</button>
+    </div>
+
+    <div class="cfg-secao">
+      <h3 class="cfg-titulo">Tema visual</h3>
+      <div class="grade-temas-cfg" id="gradeTemasCfg"></div>
+    </div>
+
+    <div class="cfg-secao">
+      <h3 class="cfg-titulo">Visualização</h3>
+      <div class="cfg-linha">
+        <div class="info"><strong>Destacar linha, coluna e bloco</strong><small>Realça a região da casa selecionada</small></div>
+        <button class="sw" role="switch" data-cfg="destacarRegiao" aria-checked="true"></button>
+      </div>
+      <div class="cfg-linha">
+        <div class="info"><strong>Destacar números iguais</strong><small>Realça ocorrências do dígito (inclusive nas notas)</small></div>
+        <button class="sw" role="switch" data-cfg="destacarIguais" aria-checked="true"></button>
+      </div>
+      <div class="cfg-linha">
+        <div class="info"><strong>Coordenadas do tabuleiro</strong><small>Mostra letras (A–I) e números (1–9) nas bordas</small></div>
+        <button class="sw" role="switch" data-cfg="coordenadas" aria-checked="false"></button>
+      </div>
+      <div class="cfg-linha">
+        <div class="info"><strong>Contador de dígitos restantes</strong><small>Mostra quantas vezes cada dígito ainda falta</small></div>
+        <button class="sw" role="switch" data-cfg="contarRestantes" aria-checked="true"></button>
+      </div>
+      <div class="cfg-linha">
+        <div class="info"><strong>Ocultar dígitos completos</strong><small>Esconde no teclado números já colocados em todas as casas</small></div>
+        <button class="sw" role="switch" data-cfg="ocultarCompletos" aria-checked="false"></button>
+      </div>
+      <div class="cfg-linha">
+        <div class="info"><strong>Estilo das notas</strong><small>Posições fixas em grade ou agrupadas no centro</small></div>
+        <div class="seg" data-seg="estiloNotas">
+          <button data-val="grade">Grade</button>
+          <button data-val="compacto">Compacto</button>
+        </div>
+      </div>
+      <div class="cfg-linha">
+        <div class="info"><strong>Tamanho dos números</strong><small>Aumenta a legibilidade no tabuleiro</small></div>
+        <div class="seg" data-seg="tamFonte">
+          <button data-val="normal">Padrão</button>
+          <button data-val="grande">Grande</button>
+        </div>
+      </div>
+      <div class="cfg-linha">
+        <div class="info"><strong>Mostrar cronômetro</strong><small>Exibe o relógio durante a partida</small></div>
+        <button class="sw" role="switch" data-cfg="mostrarTempo" aria-checked="true"></button>
+      </div>
+      <div class="cfg-linha">
+        <div class="info"><strong>Reduzir animações</strong><small>Desativa pulsos e partículas de vitória</small></div>
+        <button class="sw" role="switch" data-cfg="reduzirAnim" aria-checked="false"></button>
+      </div>
+    </div>
+
+    <div class="cfg-secao">
+      <h3 class="cfg-titulo">Auxílios e jogabilidade</h3>
+      <div class="cfg-linha">
+        <div class="info"><strong>Verificação de erros</strong><small>Conflitos de regra, comparação imediata ou papel e caneta</small></div>
+        <div class="seg" data-seg="modoErro">
+          <button data-val="conflitos">Conflitos</button>
+          <button data-val="imediato">Imediato</button>
+          <button data-val="nenhum">Off</button>
+        </div>
+      </div>
+      <div class="cfg-linha">
+        <div class="info"><strong>Limite de 3 erros</strong><small>Encerra a partida ao atingir 3 dígitos errados (modo imediato)</small></div>
+        <button class="sw" role="switch" data-cfg="limiteErros" aria-checked="false"></button>
+      </div>
+      <div class="cfg-linha">
+        <div class="info"><strong>Limpar notas automaticamente</strong><small>Remove o candidato da linha, coluna e bloco ao preencher</small></div>
+        <button class="sw" role="switch" data-cfg="limparNotasAuto" aria-checked="true"></button>
+      </div>
+      <div class="cfg-linha">
+        <div class="info"><strong>Modo de entrada</strong><small>Escolher casa e depois número, ou travar um dígito primeiro</small></div>
+        <div class="seg" data-seg="modoEntrada">
+          <button data-val="celula">Célula</button>
+          <button data-val="digito">Dígito</button>
+        </div>
+      </div>
+      <div class="cfg-linha">
+        <div class="info"><strong>Teclado em grade 3×3 (PC)</strong><small>No celular o teclado se adapta automaticamente</small></div>
+        <button class="sw" role="switch" data-cfg="tecladoGrade" aria-checked="true"></button>
+      </div>
+    </div>
+
+    <div class="cfg-secao">
+      <h3 class="cfg-titulo">Áudio e toque</h3>
+      <div class="cfg-linha">
+        <div class="info"><strong>Efeitos sonoros</strong><small>Sons leves sintetizados para toques, notas e vitórias</small></div>
+        <button class="sw" role="switch" data-cfg="som" aria-checked="true"></button>
+      </div>
+      <div class="cfg-linha">
+        <div class="info"><strong>Volume</strong></div>
+        <input type="range" class="slider-vol" id="cfgVolume" min="0" max="100" step="5" value="50" aria-label="Volume dos efeitos sonoros">
+      </div>
+      <div class="cfg-linha">
+        <div class="info"><strong>Vibração no celular</strong><small>Resposta tátil curta ao digitar e em alertas</small></div>
+        <button class="sw" role="switch" data-cfg="vibracao" aria-checked="true"></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: ESTATÍSTICAS ==================== -->
+<div class="modal-ov" id="modalStats" hidden role="dialog" aria-modal="true" aria-labelledby="titStats">
+  <div class="modal-card">
+    <div class="modal-topo">
+      <h2 id="titStats">Estatísticas</h2>
+      <button class="bt icone" data-fechar="modalStats" aria-label="Fechar">✕</button>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <div class="abas-modo">
+        <button class="aba-modo sel" id="statsAba9">Clássico 9×9</button>
+        <button class="aba-modo" id="statsAba6">Mini 6×6</button>
+      </div>
+      <button class="bt sm sutil" id="btZerarStats">Zerar dados</button>
+    </div>
+    <div class="stats-resumo" id="statsResumo"></div>
+    <table class="tab-stats">
+      <thead>
+        <tr>
+          <th>Nível</th>
+          <th>Vitórias</th>
+          <th>Melhor</th>
+          <th>Média</th>
+          <th>Perfeitas</th>
+        </tr>
+      </thead>
+      <tbody id="statsTabela"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ==================== MODAL: DESAFIO DIÁRIO ==================== -->
+<div class="modal-ov" id="modalDiario" hidden role="dialog" aria-modal="true" aria-labelledby="titDiario">
+  <div class="modal-card">
+    <div class="modal-topo">
+      <h2 id="titDiario">Desafio Diário</h2>
+      <button class="bt icone" data-fechar="modalDiario" aria-label="Fechar">✕</button>
+    </div>
+    <p id="diarioModalSub" style="margin:0;color:var(--muted);font-size:13.5px">—</p>
+    <div class="cal-grid" id="calGrid"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px">
+      <button class="bt prim" id="btJogarHoje">Jogar desafio de hoje</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: IMPORTAR / EXPORTAR ==================== -->
+<div class="modal-ov" id="modalCodigo" hidden role="dialog" aria-modal="true" aria-labelledby="titCodigo">
+  <div class="modal-card">
+    <div class="modal-topo">
+      <h2 id="titCodigo">Código do tabuleiro</h2>
+      <button class="bt icone" data-fechar="modalCodigo" aria-label="Fechar">✕</button>
+    </div>
+    <div id="secExportar" hidden style="display:flex;flex-direction:column;gap:8px">
+      <p style="margin:0;font-size:13px;color:var(--muted)">
+        Código inicial deste tabuleiro (0 ou ponto = casa vazia). Compartilhe para jogar exatamente o mesmo desafio:
+      </p>
+      <textarea class="campo-cod" id="txtExport" readonly rows="3"></textarea>
+      <div style="display:flex;justify-content:flex-end;gap:8px">
+        <button class="bt prim sm" id="btCopiarCod">Copiar código</button>
+      </div>
+    </div>
+    <div id="secImportar" style="display:flex;flex-direction:column;gap:8px">
+      <p style="margin:0;font-size:13px;color:var(--muted)">
+        Cole um Sudoku de <strong>81 dígitos</strong> (9×9) ou <strong>36 dígitos</strong> (Mini 6×6). Use <code>0</code> ou <code>.</code> para casas vazias; espaços e quebras de linha são ignorados.
+      </p>
+      <textarea class="campo-cod" id="txtImport" rows="3" placeholder="Ex.: 530070000600195000098000060..."></textarea>
+      <div id="msgImport" style="font-size:12.5px;color:var(--err-text)" hidden></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px">
+        <button class="bt prim sm" id="btConfirmarImport">Validar e jogar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: FIM DE PARTIDA ==================== -->
+<div class="modal-ov" id="modalFim" hidden role="dialog" aria-modal="true" aria-labelledby="titFim">
+  <div class="modal-card estreito" style="text-align:center">
+    <div id="fimIcone" style="font-size:40px;line-height:1">🏆</div>
+    <h2 id="titFim" style="margin:0">Tabuleiro completo!</h2>
+    <p id="fimSub" style="margin:0;color:var(--muted);font-size:13.5px">—</p>
+    <div class="stats-resumo" id="fimMetricas"></div>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px" id="fimBotoes"></div>
+  </div>
+</div>
+
+<!-- ==================== OVERLAY DE GERAÇÃO ==================== -->
+<div id="gerandoOv" hidden>
+  <div class="spinner"></div>
+  <div id="gerandoTxt" style="font-weight:700;color:#fff">Gerando tabuleiro...</div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+
+/* ============================================================================
+   1. CONSTANTES, TEMAS E METADADOS
+   ============================================================================ */
+const STORAGE_PREFIX = 'sudoku-';
+const KEY_CONFIG = STORAGE_PREFIX + 'config';
+const KEY_SAVE   = STORAGE_PREFIX + 'save';
+const KEY_STATS  = STORAGE_PREFIX + 'stats';
+const KEY_DIARIO = STORAGE_PREFIX + 'diario';
+
+const TEMAS = [
+  {
+    id: 'papel', nome: 'Papel & Tinta', desc: 'Jornal clássico e quente',
+    themeColor: '#f2ece0',
+    cores: ['#f2ece0', '#fffdf8', '#1a1814', '#1a54a6', '#cde1fc']
+  },
+  {
+    id: 'clube', nome: 'Noite do Clube', desc: 'Escuro quente com ouro',
+    themeColor: '#15120e',
+    cores: ['#15120e', '#1c1712', '#f5eee0', '#7dc4f8', '#e3b55b']
+  },
+  {
+    id: 'ardosia', nome: 'Ardósia & Menta', desc: 'Escuro moderno / OLED',
+    themeColor: '#070b14',
+    cores: ['#070b14', '#0b101d', '#eef3ff', '#5ce1e6', '#7cf2a6']
+  },
+  {
+    id: 'botanico', nome: 'Botânico', desc: 'Sálvia claro e sereno',
+    themeColor: '#e7efe5',
+    cores: ['#e7efe5', '#fcfefb', '#192d20', '#1c6b73', '#2c6e49']
+  },
+  {
+    id: 'contraste', nome: 'Alto Contraste', desc: 'Legibilidade máxima',
+    themeColor: '#000000',
+    cores: ['#000000', '#101010', '#ffffff', '#00e5ff', '#ffd400']
+  }
+];
+
+const DIFICULDADES = {
+  // 9x9
+  iniciante: {
+    id: 'iniciante', nome: 'Iniciante', size: 9, nivel: 1, maxNivel: 5,
+    desc: 'Únicos evidentes · ideal para começar',
+    minPistas: 42, maxPistas: 46, alvoMinLogica: 1, alvoMaxLogica: 1, minScore: 0
+  },
+  facil: {
+    id: 'facil', nome: 'Fácil', size: 9, nivel: 2, maxNivel: 5,
+    desc: 'Únicos ocultos em linhas, colunas e blocos',
+    minPistas: 36, maxPistas: 40, alvoMinLogica: 1, alvoMaxLogica: 2, minScore: 18
+  },
+  medio: {
+    id: 'medio', nome: 'Médio', size: 9, nivel: 3, maxNivel: 5,
+    desc: 'Pares apontadores, interseções e pares nus',
+    minPistas: 30, maxPistas: 35, alvoMinLogica: 2, alvoMaxLogica: 3, minScore: 42
+  },
+  dificil: {
+    id: 'dificil', nome: 'Difícil', size: 9, nivel: 4, maxNivel: 5,
+    desc: 'Pares ocultos, trios e deduções em cadeia',
+    minPistas: 25, maxPistas: 30, alvoMinLogica: 3, alvoMaxLogica: 4, minScore: 76
+  },
+  mestre: {
+    id: 'mestre', nome: 'Mestre', size: 9, nivel: 5, maxNivel: 5,
+    desc: 'Poucas pistas, X-Wing, XY-Wing e lógica profunda',
+    minPistas: 22, maxPistas: 26, alvoMinLogica: 4, alvoMaxLogica: 5, minScore: 110
+  },
+  // Mini 6x6
+  'mini-facil': {
+    id: 'mini-facil', nome: 'Mini Fácil', size: 6, nivel: 1, maxNivel: 3,
+    desc: 'Partida rápida · blocos 2×3 com bastante pista',
+    minPistas: 18, maxPistas: 22, alvoMinLogica: 1, alvoMaxLogica: 2, minScore: 0
+  },
+  'mini-medio': {
+    id: 'mini-medio', nome: 'Mini Médio', size: 6, nivel: 2, maxNivel: 3,
+    desc: 'Equilibrado · exige anotações e interseções',
+    minPistas: 13, maxPistas: 16, alvoMinLogica: 2, alvoMaxLogica: 3, minScore: 18
+  },
+  'mini-dificil': {
+    id: 'mini-dificil', nome: 'Mini Difícil', size: 6, nivel: 3, maxNivel: 3,
+    desc: 'Mínimo de pistas no 6×6 com solução única',
+    minPistas: 9, maxPistas: 12, alvoMinLogica: 3, alvoMaxLogica: 5, minScore: 34
+  }
+};
+
+const LISTA_9 = ['iniciante', 'facil', 'medio', 'dificil', 'mestre'];
+const LISTA_6 = ['mini-facil', 'mini-medio', 'mini-dificil'];
+const DIARIO_POR_SEMANA = ['mestre', 'facil', 'facil', 'medio', 'medio', 'dificil', 'dificil']; // Dom..Sáb
+const LETRAS_LINHA = 'ABCDEFGHI';
+
+const CONFIG_PADRAO = {
+  tema: 'papel',
+  destacarRegiao: true,
+  destacarIguais: true,
+  coordenadas: false,
+  contarRestantes: true,
+  ocultarCompletos: false,
+  estiloNotas: 'grade',
+  tamFonte: 'normal',
+  mostrarTempo: true,
+  reduzirAnim: matchMedia('(prefers-reduced-motion: reduce)').matches,
+  modoErro: 'conflitos',
+  limiteErros: false,
+  limparNotasAuto: true,
+  modoEntrada: 'celula',
+  tecladoGrade: true,
+  som: true,
+  volume: 50,
+  vibracao: true
+};
+
+/* ============================================================================
+   2. UTILITÁRIOS (PRNG SEMEADO, BITMASK, FORMATAÇÃO)
+   ============================================================================ */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function() {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hashString(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function popcount(x) {
+  let c = 0;
+  while (x) { x &= x - 1; c++; }
+  return c;
+}
+
+function singleBitDigit(mask) {
+  let d = 0;
+  let m = mask;
+  while (m > 1) { m >>= 1; d++; }
+  return d;
+}
+
+function maskToDigits(mask, size) {
+  const out = [];
+  for (let d = 1; d <= size; d++) if (mask & (1 << d)) out.push(d);
+  return out;
+}
+
+function shuffle(arr, rng) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+  }
+  return arr;
+}
+
+function formatTime(seg) {
+  const s = Math.max(0, Math.floor(seg));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  const mm = String(m).padStart(2, '0');
+  const rr = String(r).padStart(2, '0');
+  return h > 0 ? `${h}:${mm}:${rr}` : `${mm}:${rr}`;
+}
+
+function hojeStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function formatDataBR(iso) {
+  const [y, m, d] = iso.split('-');
+  return `${d}/${m}/${y}`;
+}
+
+function diffDoDiario(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dow = new Date(y, m - 1, d).getDay();
+  return DIARIO_POR_SEMANA[dow];
+}
+
+function nomeCelula(idx, topo) {
+  return `${LETRAS_LINHA[topo.cellRow[idx]]}${topo.cellCol[idx] + 1}`;
+}
+
+/* ============================================================================
+   3. MOTOR DE SUDOKU (GENÉRICO PARA 9×9 E MINI 6×6)
+   ============================================================================ */
+const TOPO_CACHE = {};
+function getTopology(size) {
+  if (TOPO_CACHE[size]) return TOPO_CACHE[size];
+  const boxRows = size === 9 ? 3 : 2;
+  const boxCols = 3;
+  const cells = size * size;
+  const fullMask = ((1 << size) - 1) << 1;
+
+  const cellRow = new Uint8Array(cells);
+  const cellCol = new Uint8Array(cells);
+  const cellBox = new Uint8Array(cells);
+  const rows = Array.from({ length: size }, () => []);
+  const cols = Array.from({ length: size }, () => []);
+  const boxes = Array.from({ length: size }, () => []);
+
+  const boxesPerRow = size / boxCols;
+  for (let i = 0; i < cells; i++) {
+    const r = Math.floor(i / size);
+    const c = i % size;
+    const b = Math.floor(r / boxRows) * boxesPerRow + Math.floor(c / boxCols);
+    cellRow[i] = r; cellCol[i] = c; cellBox[i] = b;
+    rows[r].push(i);
+    cols[c].push(i);
+    boxes[b].push(i);
+  }
+
+  const peers = Array.from({ length: cells }, (_, i) => {
+    const s = new Set();
+    for (const u of rows[cellRow[i]]) if (u !== i) s.add(u);
+    for (const u of cols[cellCol[i]]) if (u !== i) s.add(u);
+    for (const u of boxes[cellBox[i]]) if (u !== i) s.add(u);
+    return Uint8Array.from(s);
+  });
+
+  const peerMatrix = Array.from({ length: cells }, (_, i) => {
+    const arr = new Uint8Array(cells);
+    for (const p of peers[i]) arr[p] = 1;
+    return arr;
+  });
+
+  const units = [];
+  for (let r = 0; r < size; r++) units.push({ type: 'row', idx: r, name: `linha ${LETRAS_LINHA[r]}`, cells: rows[r] });
+  for (let c = 0; c < size; c++) units.push({ type: 'col', idx: c, name: `coluna ${c + 1}`, cells: cols[c] });
+  for (let b = 0; b < size; b++) units.push({ type: 'box', idx: b, name: `bloco ${b + 1}`, cells: boxes[b] });
+
+  const topo = { size, boxRows, boxCols, boxesPerRow, cells, fullMask, cellRow, cellCol, cellBox, rows, cols, boxes, peers, peerMatrix, units };
+  TOPO_CACHE[size] = topo;
+  return topo;
+}
+
+function initBitmasks(board, topo) {
+  const rowM = new Uint16Array(topo.size);
+  const colM = new Uint16Array(topo.size);
+  const boxM = new Uint16Array(topo.size);
+  for (let i = 0; i < topo.cells; i++) {
+    const v = board[i];
+    if (v === 0) continue;
+    if (v < 1 || v > topo.size) return null;
+    const bit = 1 << v;
+    const r = topo.cellRow[i], c = topo.cellCol[i], b = topo.cellBox[i];
+    if ((rowM[r] & bit) || (colM[c] & bit) || (boxM[b] & bit)) return null;
+    rowM[r] |= bit; colM[c] |= bit; boxM[b] |= bit;
+  }
+  return { rowM, colM, boxM };
+}
+
+function countSolutions(board, topo, limit = 2) {
+  const masks = initBitmasks(board, topo);
+  if (!masks) return 0;
+  const { rowM, colM, boxM } = masks;
+  const grid = Uint8Array.from(board);
+  const empties = [];
+  for (let i = 0; i < topo.cells; i++) if (grid[i] === 0) empties.push(i);
+  let found = 0;
+
+  function dfs(rem) {
+    if (rem === 0) { found++; return; }
+    let bestPos = -1, bestMask = 0, bestCount = 99;
+    for (let k = 0; k < rem; k++) {
+      const idx = empties[k];
+      const used = rowM[topo.cellRow[idx]] | colM[topo.cellCol[idx]] | boxM[topo.cellBox[idx]];
+      const avail = topo.fullMask & ~used;
+      if (avail === 0) return;
+      const pc = popcount(avail);
+      if (pc < bestCount) {
+        bestCount = pc; bestPos = k; bestMask = avail;
+        if (pc === 1) break;
+      }
+    }
+    const idx = empties[bestPos];
+    empties[bestPos] = empties[rem - 1];
+    empties[rem - 1] = idx;
+
+    const r = topo.cellRow[idx], c = topo.cellCol[idx], b = topo.cellBox[idx];
+    let m = bestMask;
+    while (m && found < limit) {
+      const bit = m & -m;
+      m ^= bit;
+      rowM[r] |= bit; colM[c] |= bit; boxM[b] |= bit;
+      dfs(rem - 1);
+      rowM[r] ^= bit; colM[c] ^= bit; boxM[b] ^= bit;
+    }
+
+    empties[rem - 1] = empties[bestPos];
+    empties[bestPos] = idx;
+  }
+
+  dfs(empties.length);
+  return found;
+}
+
+function solveBoard(board, topo, rng = null) {
+  const masks = initBitmasks(board, topo);
+  if (!masks) return null;
+  const { rowM, colM, boxM } = masks;
+  const grid = Uint8Array.from(board);
+  const empties = [];
+  for (let i = 0; i < topo.cells; i++) if (grid[i] === 0) empties.push(i);
+  const digitOrder = Array.from({ length: topo.size }, (_, i) => i + 1);
+
+  function dfs(rem) {
+    if (rem === 0) return true;
+    let bestPos = -1, bestMask = 0, bestCount = 99;
+    for (let k = 0; k < rem; k++) {
+      const idx = empties[k];
+      const used = rowM[topo.cellRow[idx]] | colM[topo.cellCol[idx]] | boxM[topo.cellBox[idx]];
+      const avail = topo.fullMask & ~used;
+      if (avail === 0) return false;
+      const pc = popcount(avail);
+      if (pc < bestCount) {
+        bestCount = pc; bestPos = k; bestMask = avail;
+        if (pc === 1) break;
+      }
+    }
+    const idx = empties[bestPos];
+    empties[bestPos] = empties[rem - 1];
+    empties[rem - 1] = idx;
+
+    const r = topo.cellRow[idx], c = topo.cellCol[idx], b = topo.cellBox[idx];
+    const order = rng ? shuffle(digitOrder.slice(), rng) : digitOrder;
+    for (let t = 0; t < order.length; t++) {
+      const d = order[t];
+      const bit = 1 << d;
+      if (!(bestMask & bit)) continue;
+      grid[idx] = d;
+      rowM[r] |= bit; colM[c] |= bit; boxM[b] |= bit;
+      if (dfs(rem - 1)) return true;
+      grid[idx] = 0;
+      rowM[r] ^= bit; colM[c] ^= bit; boxM[b] ^= bit;
+    }
+
+    empties[rem - 1] = empties[bestPos];
+    empties[bestPos] = idx;
+    return false;
+  }
+
+  return dfs(empties.length) ? grid : null;
+}
+
+function computeCandidates(board, topo) {
+  const cands = new Uint16Array(topo.cells);
+  const rowM = new Uint16Array(topo.size);
+  const colM = new Uint16Array(topo.size);
+  const boxM = new Uint16Array(topo.size);
+  for (let i = 0; i < topo.cells; i++) {
+    const v = board[i];
+    if (v > 0) {
+      const bit = 1 << v;
+      rowM[topo.cellRow[i]] |= bit;
+      colM[topo.cellCol[i]] |= bit;
+      boxM[topo.cellBox[i]] |= bit;
+    }
+  }
+  for (let i = 0; i < topo.cells; i++) {
+    if (board[i] === 0) {
+      const used = rowM[topo.cellRow[i]] | colM[topo.cellCol[i]] | boxM[topo.cellBox[i]];
+      cands[i] = topo.fullMask & ~used;
+    }
+  }
+  return cands;
+}
+
+/* Solver lógico humano: encontra o próximo passo dedutivo explicável */
+function findLogicalStep(board, cands, topo) {
+  const { size, cells, units, boxes, rows, cols, cellRow, cellCol, cellBox, peerMatrix } = topo;
+
+  // 1. Naked Single (Nível 1)
+  for (let i = 0; i < cells; i++) {
+    if (board[i] === 0 && popcount(cands[i]) === 1) {
+      const d = singleBitDigit(cands[i]);
+      return {
+        level: 1, weight: 1, kind: 'place', cell: i, digit: d,
+        focusCells: [i], supportCells: Array.from(topo.peers[i]).filter(p => board[p] > 0),
+        title: 'Único candidato (Naked Single)',
+        explanation: `Na casa ${nomeCelula(i, topo)}, todos os outros números já aparecem na mesma linha, coluna ou bloco. Só o ${d} pode entrar aqui.`
+      };
+    }
+  }
+
+  // 2. Hidden Single (Nível 2 — em bloco conta mais leve que em linha/coluna)
+  // Ordena checando blocos primeiro (mais naturais para humanos)
+  const orderedUnits = [
+    ...units.filter(u => u.type === 'box'),
+    ...units.filter(u => u.type !== 'box')
+  ];
+  for (const unit of orderedUnits) {
+    for (let d = 1; d <= size; d++) {
+      const bit = 1 << d;
+      let where = -1, cnt = 0;
+      for (const idx of unit.cells) {
+        if (board[idx] === 0 && (cands[idx] & bit)) {
+          where = idx; cnt++;
+          if (cnt > 1) break;
+        }
+      }
+      if (cnt === 1) {
+        return {
+          level: unit.type === 'box' ? 2 : 2,
+          weight: unit.type === 'box' ? 2 : 3,
+          kind: 'place', cell: where, digit: d,
+          focusCells: [where], supportCells: unit.cells.filter(u => u !== where),
+          title: `Único oculto na ${unit.name}`,
+          explanation: `No conjunto (${unit.name}), o dígito ${d} só pode ser colocado na casa ${nomeCelula(where, topo)}.`
+        };
+      }
+    }
+  }
+
+  // 3. Pointing Pair / Triple (Nível 3): candidato num bloco restrito a uma única linha ou coluna
+  for (let b = 0; b < size; b++) {
+    for (let d = 1; d <= size; d++) {
+      const bit = 1 << d;
+      const hits = [];
+      for (const idx of boxes[b]) if (board[idx] === 0 && (cands[idx] & bit)) hits.push(idx);
+      if (hits.length < 2) continue;
+
+      const sameRow = hits.every(i => cellRow[i] === cellRow[hits[0]]);
+      if (sameRow) {
+        const r = cellRow[hits[0]];
+        const elims = [];
+        for (const idx of rows[r]) {
+          if (cellBox[idx] !== b && board[idx] === 0 && (cands[idx] & bit)) elims.push({ cell: idx, digit: d });
+        }
+        if (elims.length) {
+          return {
+            level: 3, weight: 8, kind: 'elim', eliminations: elims,
+            focusCells: elims.map(e => e.cell), supportCells: hits,
+            title: 'Par/Trio apontador (Pointing)',
+            explanation: `No bloco ${b + 1}, o ${d} só aparece na linha ${LETRAS_LINHA[r]} (${hits.map(i => nomeCelula(i, topo)).join(', ')}). Portanto, o ${d} pode ser removido das demais casas da linha ${LETRAS_LINHA[r]}.`
+          };
+        }
+      }
+
+      const sameCol = hits.every(i => cellCol[i] === cellCol[hits[0]]);
+      if (sameCol) {
+        const c = cellCol[hits[0]];
+        const elims = [];
+        for (const idx of cols[c]) {
+          if (cellBox[idx] !== b && board[idx] === 0 && (cands[idx] & bit)) elims.push({ cell: idx, digit: d });
+        }
+        if (elims.length) {
+          return {
+            level: 3, weight: 8, kind: 'elim', eliminations: elims,
+            focusCells: elims.map(e => e.cell), supportCells: hits,
+            title: 'Par/Trio apontador (Pointing)',
+            explanation: `No bloco ${b + 1}, o ${d} só aparece na coluna ${c + 1} (${hits.map(i => nomeCelula(i, topo)).join(', ')}). Logo, o ${d} pode ser eliminado do restante da coluna ${c + 1}.`
+          };
+        }
+      }
+    }
+  }
+
+  // 4. Box-Line Reduction / Claiming (Nível 3)
+  for (const unit of units) {
+    if (unit.type === 'box') continue;
+    for (let d = 1; d <= size; d++) {
+      const bit = 1 << d;
+      const hits = [];
+      for (const idx of unit.cells) if (board[idx] === 0 && (cands[idx] & bit)) hits.push(idx);
+      if (hits.length < 2) continue;
+      const b = cellBox[hits[0]];
+      if (hits.every(i => cellBox[i] === b)) {
+        const elims = [];
+        for (const idx of boxes[b]) {
+          if (!hits.includes(idx) && board[idx] === 0 && (cands[idx] & bit)) elims.push({ cell: idx, digit: d });
+        }
+        if (elims.length) {
+          return {
+            level: 3, weight: 9, kind: 'elim', eliminations: elims,
+            focusCells: elims.map(e => e.cell), supportCells: hits,
+            title: 'Redução bloco-linha (Claiming)',
+            explanation: `Na ${unit.name}, o ${d} só ocorre dentro do bloco ${b + 1}. Assim, o ${d} pode ser removido das outras casas desse bloco.`
+          };
+        }
+      }
+    }
+  }
+
+  // 5. Naked Pair (Nível 3)
+  for (const unit of units) {
+    const pairs = unit.cells.filter(i => board[i] === 0 && popcount(cands[i]) === 2);
+    for (let a = 0; a < pairs.length; a++) {
+      for (let b = a + 1; b < pairs.length; b++) {
+        const i1 = pairs[a], i2 = pairs[b];
+        if (cands[i1] !== cands[i2]) continue;
+        const mask = cands[i1];
+        const elims = [];
+        for (const idx of unit.cells) {
+          if (idx === i1 || idx === i2 || board[idx] !== 0) continue;
+          const overlap = cands[idx] & mask;
+          if (overlap) {
+            for (const d of maskToDigits(overlap, size)) elims.push({ cell: idx, digit: d });
+          }
+        }
+        if (elims.length) {
+          const ds = maskToDigits(mask, size).join(' e ');
+          return {
+            level: 3, weight: 10, kind: 'elim', eliminations: elims,
+            focusCells: [...new Set(elims.map(e => e.cell))], supportCells: [i1, i2],
+            title: `Par nu (${ds})`,
+            explanation: `Na ${unit.name}, as casas ${nomeCelula(i1, topo)} e ${nomeCelula(i2, topo)} só aceitam ${ds}. Esses dígitos podem ser removidos das outras casas da ${unit.name}.`
+          };
+        }
+      }
+    }
+  }
+
+  // 6. Hidden Pair (Nível 4)
+  for (const unit of units) {
+    const posByDigit = {};
+    for (let d = 1; d <= size; d++) {
+      const bit = 1 << d;
+      const pos = unit.cells.filter(i => board[i] === 0 && (cands[i] & bit));
+      if (pos.length === 2) posByDigit[d] = pos;
+    }
+    const ds = Object.keys(posByDigit).map(Number);
+    for (let a = 0; a < ds.length; a++) {
+      for (let b = a + 1; b < ds.length; b++) {
+        const d1 = ds[a], d2 = ds[b];
+        const p1 = posByDigit[d1], p2 = posByDigit[d2];
+        if (p1[0] === p2[0] && p1[1] === p2[1]) {
+          const keep = (1 << d1) | (1 << d2);
+          const elims = [];
+          for (const idx of p1) {
+            const extra = cands[idx] & ~keep;
+            for (const d of maskToDigits(extra, size)) elims.push({ cell: idx, digit: d });
+          }
+          if (elims.length) {
+            return {
+              level: 4, weight: 16, kind: 'elim', eliminations: elims,
+              focusCells: p1.slice(), supportCells: unit.cells.filter(u => !p1.includes(u)),
+              title: `Par oculto (${d1} e ${d2})`,
+              explanation: `Na ${unit.name}, os dígitos ${d1} e ${d2} só podem ficar em ${nomeCelula(p1[0], topo)} e ${nomeCelula(p1[1], topo)}. Os demais candidatos dessas duas casas podem ser removidos.`
+            };
+          }
+        }
+      }
+    }
+  }
+
+  // 7. Naked Triple (Nível 4)
+  for (const unit of units) {
+    const pool = unit.cells.filter(i => board[i] === 0 && popcount(cands[i]) >= 2 && popcount(cands[i]) <= 3);
+    if (pool.length < 3) continue;
+    for (let a = 0; a < pool.length; a++) {
+      for (let b = a + 1; b < pool.length; b++) {
+        const m2 = cands[pool[a]] | cands[pool[b]];
+        if (popcount(m2) > 3) continue;
+        for (let c = b + 1; c < pool.length; c++) {
+          const m3 = m2 | cands[pool[c]];
+          if (popcount(m3) !== 3) continue;
+          const tri = [pool[a], pool[b], pool[c]];
+          const elims = [];
+          for (const idx of unit.cells) {
+            if (tri.includes(idx) || board[idx] !== 0) continue;
+            const ov = cands[idx] & m3;
+            if (ov) for (const d of maskToDigits(ov, size)) elims.push({ cell: idx, digit: d });
+          }
+          if (elims.length) {
+            const nums = maskToDigits(m3, size).join(', ');
+            return {
+              level: 4, weight: 18, kind: 'elim', eliminations: elims,
+              focusCells: [...new Set(elims.map(e => e.cell))], supportCells: tri,
+              title: `Trio nu (${nums})`,
+              explanation: `Na ${unit.name}, as casas ${tri.map(i => nomeCelula(i, topo)).join(', ')} contêm apenas candidatos dentre {${nums}}. Eles podem ser removidos das demais casas.`
+            };
+          }
+        }
+      }
+    }
+  }
+
+  // 8. X-Wing (Nível 5)
+  for (let d = 1; d <= size; d++) {
+    const bit = 1 << d;
+    // Linhas base
+    const rowPairs = [];
+    for (let r = 0; r < size; r++) {
+      const cs = [];
+      for (const idx of rows[r]) if (board[idx] === 0 && (cands[idx] & bit)) cs.push(cellCol[idx]);
+      if (cs.length === 2) rowPairs.push({ r, c1: cs[0], c2: cs[1] });
+    }
+    for (let a = 0; a < rowPairs.length; a++) {
+      for (let b = a + 1; b < rowPairs.length; b++) {
+        if (rowPairs[a].c1 === rowPairs[b].c1 && rowPairs[a].c2 === rowPairs[b].c2) {
+          const { r: r1, c1, c2 } = rowPairs[a], r2 = rowPairs[b].r;
+          const elims = [];
+          for (const c of [c1, c2]) {
+            for (const idx of cols[c]) {
+              const rr = cellRow[idx];
+              if (rr !== r1 && rr !== r2 && board[idx] === 0 && (cands[idx] & bit)) elims.push({ cell: idx, digit: d });
+            }
+          }
+          if (elims.length) {
+            const corners = [r1 * size + c1, r1 * size + c2, r2 * size + c1, r2 * size + c2];
+            return {
+              level: 5, weight: 28, kind: 'elim', eliminations: elims,
+              focusCells: elims.map(e => e.cell), supportCells: corners,
+              title: `X-Wing no dígito ${d}`,
+              explanation: `Nas linhas ${LETRAS_LINHA[r1]} e ${LETRAS_LINHA[r2]}, o ${d} só aparece nas colunas ${c1 + 1} e ${c2 + 1}. Logo, pode ser eliminado do resto dessas duas colunas.`
+            };
+          }
+        }
+      }
+    }
+    // Colunas base
+    const colPairs = [];
+    for (let c = 0; c < size; c++) {
+      const rs = [];
+      for (const idx of cols[c]) if (board[idx] === 0 && (cands[idx] & bit)) rs.push(cellRow[idx]);
+      if (rs.length === 2) colPairs.push({ c, r1: rs[0], r2: rs[1] });
+    }
+    for (let a = 0; a < colPairs.length; a++) {
+      for (let b = a + 1; b < colPairs.length; b++) {
+        if (colPairs[a].r1 === colPairs[b].r1 && colPairs[a].r2 === colPairs[b].r2) {
+          const { c: c1, r1, r2 } = colPairs[a], c2 = colPairs[b].c;
+          const elims = [];
+          for (const r of [r1, r2]) {
+            for (const idx of rows[r]) {
+              const cc = cellCol[idx];
+              if (cc !== c1 && cc !== c2 && board[idx] === 0 && (cands[idx] & bit)) elims.push({ cell: idx, digit: d });
+            }
+          }
+          if (elims.length) {
+            const corners = [r1 * size + c1, r1 * size + c2, r2 * size + c1, r2 * size + c2];
+            return {
+              level: 5, weight: 28, kind: 'elim', eliminations: elims,
+              focusCells: elims.map(e => e.cell), supportCells: corners,
+              title: `X-Wing no dígito ${d}`,
+              explanation: `Nas colunas ${c1 + 1} e ${c2 + 1}, o ${d} só aparece nas linhas ${LETRAS_LINHA[r1]} e ${LETRAS_LINHA[r2]}. Assim, pode ser removido do resto dessas duas linhas.`
+            };
+          }
+        }
+      }
+    }
+  }
+
+  // 9. XY-Wing (Nível 5)
+  const bivalues = [];
+  for (let i = 0; i < cells; i++) if (board[i] === 0 && popcount(cands[i]) === 2) bivalues.push(i);
+  for (const pivot of bivalues) {
+    const [X, Y] = maskToDigits(cands[pivot], size);
+    const wingsX = [], wingsY = [];
+    for (const w of bivalues) {
+      if (w === pivot || !peerMatrix[pivot][w]) continue;
+      const m = cands[w];
+      if ((m & (1 << X)) && !(m & (1 << Y))) wingsX.push(w);
+      else if ((m & (1 << Y)) && !(m & (1 << X))) wingsY.push(w);
+    }
+    for (const wx of wingsX) {
+      const zMask = cands[wx] ^ (1 << X);
+      for (const wy of wingsY) {
+        if ((cands[wy] ^ (1 << Y)) !== zMask) continue;
+        const Z = singleBitDigit(zMask);
+        const bitZ = 1 << Z;
+        const elims = [];
+        for (let idx = 0; idx < cells; idx++) {
+          if (idx === pivot || idx === wx || idx === wy || board[idx] !== 0) continue;
+          if (peerMatrix[idx][wx] && peerMatrix[idx][wy] && (cands[idx] & bitZ)) {
+            elims.push({ cell: idx, digit: Z });
+          }
+        }
+        if (elims.length) {
+          return {
+            level: 5, weight: 32, kind: 'elim', eliminations: elims,
+            focusCells: elims.map(e => e.cell), supportCells: [pivot, wx, wy],
+            title: `XY-Wing (elimina ${Z})`,
+            explanation: `O pivô ${nomeCelula(pivot, topo)} ({${X},${Y}}) conecta as asas ${nomeCelula(wx, topo)} e ${nomeCelula(wy, topo)}, garantindo que uma delas será ${Z}. Qualquer casa que veja ambas as asas não pode conter ${Z}.`
+          };
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
+function gradePuzzle(puzzle, topo) {
+  const board = Uint8Array.from(puzzle);
+  const cands = computeCandidates(board, topo);
+  let emptyCount = 0;
+  for (let i = 0; i < topo.cells; i++) if (board[i] === 0) emptyCount++;
+
+  let maxLevel = 1;
+  let score = 0;
+  let guard = 0;
+
+  while (emptyCount > 0 && guard++ < 500) {
+    const step = findLogicalStep(board, cands, topo);
+    if (!step) {
+      return { solvedByLogic: false, maxLevel: 5, score: score + emptyCount * 6 + 60 };
+    }
+    if (step.level > maxLevel) maxLevel = step.level;
+    score += step.weight;
+
+    if (step.kind === 'place') {
+      const bit = 1 << step.digit;
+      board[step.cell] = step.digit;
+      cands[step.cell] = 0;
+      emptyCount--;
+      for (const p of topo.peers[step.cell]) cands[p] &= ~bit;
+    } else {
+      for (const e of step.eliminations) cands[e.cell] &= ~(1 << e.digit);
+    }
+  }
+
+  return { solvedByLogic: emptyCount === 0, maxLevel, score };
+}
+
+/* Gerador assíncrono (não trava a UI) com simetria rotacional e unicidade */
+async function generatePuzzleAsync(diffId, seedStr = null) {
+  const spec = DIFICULDADES[diffId];
+  const topo = getTopology(spec.size);
+  const rng = seedStr ? mulberry32(hashString(seedStr)) : Math.random;
+
+  const isDeterministic = Boolean(seedStr);
+  const maxAttempts = isDeterministic ? 22 : (spec.nivel >= 4 ? 36 : 16);
+  const maxTimeMs = isDeterministic ? 900 : 280;
+  const startTime = performance.now();
+  let lastYield = startTime;
+
+  let best = null;
+  let bestDist = Infinity;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    if (!isDeterministic && attempt > 0 && (performance.now() - startTime) > maxTimeMs) break;
+    if ((performance.now() - lastYield) > 14) {
+      await new Promise(r => setTimeout(r, 0));
+      lastYield = performance.now();
+    }
+
+    const empty = new Uint8Array(topo.cells);
+    const solution = solveBoard(empty, topo, rng);
+    if (!solution) continue;
+
+    const puzzle = Uint8Array.from(solution);
+    let clues = topo.cells;
+
+    // Pares com simetria rotacional de 180°
+    const pairs = [];
+    const half = Math.floor(topo.cells / 2);
+    for (let i = 0; i < half; i++) pairs.push([i, topo.cells - 1 - i]);
+    if (topo.cells % 2 === 1) pairs.push([half]);
+    shuffle(pairs, rng);
+
+    const targetClues = spec.minPistas + Math.floor(rng() * (spec.maxPistas - spec.minPistas + 1));
+
+    for (const group of pairs) {
+      if (clues - group.length < targetClues) continue;
+      const saved = group.map(idx => puzzle[idx]);
+      for (const idx of group) puzzle[idx] = 0;
+      if (countSolutions(puzzle, topo, 2) === 1) {
+        clues -= group.length;
+      } else {
+        for (let k = 0; k < group.length; k++) puzzle[group[k]] = saved[k];
+      }
+      if (clues <= targetClues) break;
+    }
+
+    // Se ainda sobraram pistas demais para níveis difíceis, tenta remoções individuais
+    if (clues > spec.maxPistas) {
+      const rem = [];
+      for (let i = 0; i < topo.cells; i++) if (puzzle[i] > 0) rem.push(i);
+      shuffle(rem, rng);
+      for (const idx of rem) {
+        if (clues <= targetClues) break;
+        const old = puzzle[idx];
+        puzzle[idx] = 0;
+        if (countSolutions(puzzle, topo, 2) === 1) clues--;
+        else puzzle[idx] = old;
+      }
+    }
+
+    const g = gradePuzzle(puzzle, topo);
+    const inLevelRange = g.maxLevel >= spec.alvoMinLogica && g.maxLevel <= spec.alvoMaxLogica;
+    const inClueRange = clues >= spec.minPistas - 2 && clues <= spec.maxPistas + 2;
+    const okScore = g.score >= spec.minScore;
+
+    if (inLevelRange && inClueRange && okScore) {
+      return { puzzle: Array.from(puzzle), solution: Array.from(solution), grade: g, clues };
+    }
+
+    // Pontua proximidade para garantir ótimo fallback
+    let dist = 0;
+    if (g.maxLevel < spec.alvoMinLogica) dist += (spec.alvoMinLogica - g.maxLevel) * 40;
+    if (g.maxLevel > spec.alvoMaxLogica) dist += (g.maxLevel - spec.alvoMaxLogica) * 35;
+    if (g.score < spec.minScore) dist += (spec.minScore - g.score) * 0.6;
+    if (clues > spec.maxPistas) dist += (clues - spec.maxPistas) * 4;
+    if (clues < spec.minPistas) dist += (spec.minPistas - clues) * 4;
+
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = { puzzle: Array.from(puzzle), solution: Array.from(solution), grade: g, clues };
+    }
+  }
+
+  return best;
+}
+
+/* ============================================================================
+   4. SINTETIZADOR DE ÁUDIO PROCEDURAL (WEB AUDIO API)
+   ============================================================================ */
+let audioCtx = null;
+function ensureAudio() {
+  if (!config.som || config.volume <= 0) return null;
+  try {
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      audioCtx = new Ctx();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return audioCtx;
+  } catch (e) { return null; }
+}
+
+function tocarTom(freq, dur, tipo = 'sine', ganhoRel = 0.25, atraso = 0) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime + atraso;
+  const vol = (config.volume / 100) * ganhoRel;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = tipo;
+  osc.frequency.setValueAtTime(freq, now);
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), now + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+  osc.connect(gain); gain.connect(ctx.destination);
+  osc.start(now); osc.stop(now + dur + 0.02);
+}
+
+const SOM = {
+  colocar() { tocarTom(520, 0.075, 'triangle', 0.24); tocarTom(780, 0.06, 'sine', 0.12, 0.02); },
+  nota()    { tocarTom(660, 0.045, 'sine', 0.12); },
+  apagar()  { tocarTom(280, 0.06, 'sine', 0.14); },
+  erro()    { tocarTom(190, 0.14, 'sawtooth', 0.18); tocarTom(155, 0.16, 'triangle', 0.18, 0.06); },
+  unidade() { tocarTom(523.25, 0.11, 'sine', 0.20, 0); tocarTom(659.25, 0.12, 'sine', 0.20, 0.06); tocarTom(783.99, 0.18, 'sine', 0.22, 0.12); },
+  dica()    { tocarTom(587.33, 0.09, 'triangle', 0.18, 0); tocarTom(880, 0.14, 'sine', 0.18, 0.07); },
+  vitoria() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tocarTom(f, 0.26, 'triangle', 0.24, i * 0.09));
+  }
+};
+
+function vibrar(padrao) {
+  if (!config.vibracao) return;
+  try { if (navigator.vibrate) navigator.vibrate(padrao); } catch (e) {}
+}
+
+/* ============================================================================
+   5. PERSISTÊNCIA (LOCALSTORAGE COM PREFIXO "sudoku-")
+   ============================================================================ */
+function lerJSON(chave, fallback) {
+  try {
+    const raw = localStorage.getItem(chave);
+    if (!raw) return fallback;
+    return JSON.parse(raw);
+  } catch (e) { return fallback; }
+}
+
+function gravarJSON(chave, val) {
+  try { localStorage.setItem(chave, JSON.stringify(val)); } catch (e) {}
+}
+
+function removerChave(chave) {
+  try { localStorage.removeItem(chave); } catch (e) {}
+}
+
+let config = Object.assign({}, CONFIG_PADRAO, lerJSON(KEY_CONFIG, {}));
+
+function statsVazias() {
+  const obj = { porNivel: {}, seqAtual: 0, melhorSeq: 0 };
+  for (const id of [...LISTA_9, ...LISTA_6]) {
+    obj.porNivel[id] = { jogados: 0, vencidos: 0, melhorTempo: null, somaTempo: 0, perfeitas: 0 };
+  }
+  return obj;
+}
+
+let stats = (() => {
+  const s = lerJSON(KEY_STATS, null);
+  const base = statsVazias();
+  if (s && s.porNivel) {
+    base.seqAtual = s.seqAtual || 0;
+    base.melhorSeq = s.melhorSeq || 0;
+    for (const id of Object.keys(base.porNivel)) {
+      if (s.porNivel[id]) Object.assign(base.porNivel[id], s.porNivel[id]);
+    }
+  }
+  return base;
+})();
+
+let diarioDados = lerJSON(KEY_DIARIO, { dias: {} });
+if (!diarioDados || typeof diarioDados.dias !== 'object') diarioDados = { dias: {} };
+
+/* ============================================================================
+   6. ESTADO DA PARTIDA E DA INTERFACE
+   ============================================================================ */
+let abaMenu = 9;
+let abaStats = 9;
+let saindo = false;
+let timerId = null;
+let toastTimer = null;
+
+let jogo = null;
+/*
+  jogo = {
+    size: 9 | 6,
+    diffId: 'medio',
+    diarioData: null | 'YYYY-MM-DD',
+    personalizado: boolean,
+    puzzle: number[],       // fixos iniciais
+    solution: number[],     // solução única
+    board: number[],        // estado atual
+    notes: number[],        // bitmasks por célula
+    erros: number,
+    dicasUsadas: number,
+    tempoSeg: number,
+    sel: number,            // célula selecionada (-1 se nenhuma)
+    modoNotas: boolean,
+    digitoTravado: number,  // 1..size quando modoEntrada === 'digito'
+    undo: [],
+    redo: [],
+    pausado: boolean,
+    encerrado: boolean,
+    dicaAtual: null | step
+  }
+*/
+
+/* ============================================================================
+   7. REFERÊNCIAS DOM
+   ============================================================================ */
+const $ = id => document.getElementById(id);
+
+const telaInicio = $('telaInicio');
+const telaJogo   = $('telaJogo');
+const tabuleiroEl = $('tabuleiro');
+const tabEnvEl    = $('tabEnv');
+const coordsTopEl = $('coordsTop');
+const coordsLeftEl = $('coordsLeft');
+const tecladoEl   = $('teclado');
+const bannerDicaEl = $('bannerDica');
+
+let celulasDOM = [];
+let teclasDOM  = [];
+
+/* ============================================================================
+   8. APLICAÇÃO DE TEMA E CONFIGURAÇÕES
+   ============================================================================ */
+function aplicarConfig() {
+  const temaObj = TEMAS.find(t => t.id === config.tema) || TEMAS[0];
+  document.documentElement.setAttribute('data-tema', temaObj.id);
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) metaTheme.setAttribute('content', temaObj.themeColor);
+
+  document.documentElement.classList.toggle('fonte-grande', config.tamFonte === 'grande');
+  document.documentElement.classList.toggle('reduzir-anim', Boolean(config.reduzirAnim));
+  tabEnvEl.classList.toggle('sem-coord', !config.coordenadas);
+  tecladoEl.classList.toggle('sem-contagem', !config.contarRestantes);
+  tecladoEl.classList.toggle('em-linha', !config.tecladoGrade);
+  $('medTempo').hidden = !config.mostrarTempo;
+
+  // Atualiza switches e segmentos no modal de configurações
+  document.querySelectorAll('.sw[data-cfg]').forEach(sw => {
+    sw.setAttribute('aria-checked', String(Boolean(config[sw.dataset.cfg])));
+  });
+  document.querySelectorAll('.seg[data-seg]').forEach(seg => {
+    const val = config[seg.dataset.seg];
+    seg.querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.val === val));
+  });
+  $('cfgVolume').value = config.volume;
+
+  // Atualiza marcação de tema ativo no menu e modal
+  document.querySelectorAll('[data-tema-bt]').forEach(b => {
+    b.classList.toggle('sel', b.dataset.temaBt === temaObj.id);
+  });
+
+  if (jogo) {
+    if (config.modoEntrada === 'digito' && (!jogo.digitoTravado || jogo.digitoTravado > jogo.size)) {
+      jogo.digitoTravado = 1;
+    }
+    atualizarModoEntradaUI();
+    renderizarTudo();
+    salvarPartida();
+  }
+  gravarJSON(KEY_CONFIG, config);
+}
+
+function construirSeletoresTema() {
+  const faixa = $('faixaTemasMenu');
+  faixa.innerHTML = '<span class="rotulo">Tema visual</span>';
+  const grade = $('gradeTemasCfg');
+  grade.innerHTML = '';
+
+  for (const t of TEMAS) {
+    const chip = document.createElement('button');
+    chip.className = 'chip-tema';
+    chip.dataset.temaBt = t.id;
+    chip.innerHTML = `<span class="amostra-cor" style="background:linear-gradient(135deg,${t.cores[0]} 50%,${t.cores[4]} 50%)"></span>${t.nome}`;
+    chip.addEventListener('click', () => { config.tema = t.id; aplicarConfig(); });
+    faixa.appendChild(chip);
+
+    const card = document.createElement('button');
+    card.className = 'card-tema';
+    card.dataset.temaBt = t.id;
+    card.innerHTML = `
+      <div class="swatch-bar">${t.cores.map(c => `<i style="background:${c}"></i>`).join('')}</div>
+      <strong>${t.nome}</strong>
+      <span>${t.desc}</span>
+    `;
+    card.addEventListener('click', () => { config.tema = t.id; aplicarConfig(); });
+    grade.appendChild(card);
+  }
+}
+
+/* ============================================================================
+   9. MENU INICIAL, ESTATÍSTICAS E DESAFIO DIÁRIO
+   ============================================================================ */
+function calcularSequenciaDiaria() {
+  let seq = 0;
+  const d = new Date();
+  const hoje = hojeStr();
+  if (!diarioDados.dias[hoje]) d.setDate(d.getDate() - 1);
+  while (true) {
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    if (diarioDados.dias[iso]) { seq++; d.setDate(d.getDate() - 1); }
+    else break;
+  }
+  return seq;
+}
+
+function atualizarMenu() {
+  // Cartão Continuar
+  const salvo = lerJSON(KEY_SAVE, null);
+  const cardCont = $('cardContinuar');
+  if (salvo && !salvo.encerrado && Array.isArray(salvo.board)) {
+    const totalVazias = salvo.puzzle.filter(v => v === 0).length;
+    const preenchidas = salvo.board.filter((v, i) => salvo.puzzle[i] === 0 && v > 0).length;
+    const pct = totalVazias ? Math.round((preenchidas / totalVazias) * 100) : 100;
+    const nomeNiv = salvo.diarioData
+      ? `Diário (${formatDataBR(salvo.diarioData)})`
+      : (salvo.personalizado ? `${salvo.size}×${salvo.size} · Personalizado` : `${salvo.size}×${salvo.size} · ${DIFICULDADES[salvo.diffId]?.nome || ''}`);
+    $('contResumo').textContent = `${nomeNiv} · ${formatTime(salvo.tempoSeg || 0)}`;
+    $('contPct').textContent = `${pct}%`;
+    cardCont.hidden = false;
+  } else {
+    cardCont.hidden = true;
+  }
+
+  // Cartão Desafio Diário
+  const hoje = hojeStr();
+  const diffHoje = DIFICULDADES[diffDoDiario(hoje)];
+  const feitoHoje = diarioDados.dias[hoje];
+  const seq = calcularSequenciaDiaria();
+  $('diarioDiaNum').textContent = Number(hoje.split('-')[2]);
+  $('diarioResumo').textContent = feitoHoje
+    ? `Concluído em ${formatTime(feitoHoje.tempo)} · Sequência: ${seq} ${seq === 1 ? 'dia' : 'dias'}`
+    : `${formatDataBR(hoje)} · Nível ${diffHoje.nome}${seq > 0 ? ` · 🔥 ${seq}d` : ''}`;
+  $('diarioStatus').textContent = feitoHoje ? '✓ Feito' : 'Jogar';
+
+  // Abas 9x9 vs 6x6
+  $('aba9').classList.toggle('sel', abaMenu === 9);
+  $('aba9').setAttribute('aria-selected', String(abaMenu === 9));
+  $('aba6').classList.toggle('sel', abaMenu === 6);
+  $('aba6').setAttribute('aria-selected', String(abaMenu === 6));
+
+  // Grade de níveis
+  const lista = abaMenu === 9 ? LISTA_9 : LISTA_6;
+  const grade = $('gradeNiveis');
+  grade.innerHTML = '';
+  for (const id of lista) {
+    const spec = DIFICULDADES[id];
+    const st = stats.porNivel[id] || { vencidos: 0, melhorTempo: null };
+    const dots = Array.from({ length: spec.maxNivel }, (_, k) =>
+      `<i class="${k < spec.nivel ? 'on' : ''}"></i>`
+    ).join('');
+    const bt = document.createElement('button');
+    bt.className = 'card-nivel';
+    bt.innerHTML = `
+      <div class="topo-n">
+        <strong>${spec.nome}</strong>
+        <span class="bolinhas" aria-hidden="true">${dots}</span>
+      </div>
+      <span class="desc">${spec.desc}</span>
+      <div class="meta">
+        <span>${st.vencidos} vit.</span>
+        <span>${st.melhorTempo != null ? '⏱ ' + formatTime(st.melhorTempo) : '—'}</span>
+      </div>
+    `;
+    bt.addEventListener('click', () => iniciarNovaPartida(id));
+    grade.appendChild(bt);
+  }
+}
+
+function renderizarEstatisticas() {
+  $('statsAba9').classList.toggle('sel', abaStats === 9);
+  $('statsAba6').classList.toggle('sel', abaStats === 6);
+  const lista = abaStats === 9 ? LISTA_9 : LISTA_6;
+
+  let totJog = 0, totVenc = 0;
+  const tbody = $('statsTabela');
+  tbody.innerHTML = '';
+  for (const id of lista) {
+    const s = stats.porNivel[id] || { jogados: 0, vencidos: 0, melhorTempo: null, somaTempo: 0, perfeitas: 0 };
+    totJog += s.jogados; totVenc += s.vencidos;
+    const media = s.vencidos > 0 ? formatTime(Math.round(s.somaTempo / s.vencidos)) : '—';
+    const melhor = s.melhorTempo != null ? formatTime(s.melhorTempo) : '—';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${DIFICULDADES[id].nome}</td>
+      <td>${s.vencidos}/${s.jogados}</td>
+      <td>${melhor}</td>
+      <td>${media}</td>
+      <td>${s.perfeitas}</td>
+    `;
+    tbody.appendChild(tr);
+  }
+
+  const taxa = totJog > 0 ? Math.round((totVenc / totJog) * 100) + '%' : '—';
+  $('statsResumo').innerHTML = `
+    <div class="stat-box"><strong>${totVenc}</strong><span>Vitórias</span></div>
+    <div class="stat-box"><strong>${taxa}</strong><span>Aproveitamento</span></div>
+    <div class="stat-box"><strong>${stats.melhorSeq}</strong><span>Melhor sequência</span></div>
+  `;
+}
+
+function abrirCalendarioDiario() {
+  const agora = new Date();
+  const ano = agora.getFullYear(), mes = agora.getMonth();
+  const hojeDia = agora.getDate();
+  const meses = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+  const seq = calcularSequenciaDiaria();
+  const feitosMes = Object.keys(diarioDados.dias).filter(k => k.startsWith(`${ano}-${String(mes + 1).padStart(2, '0')}`)).length;
+
+  $('diarioModalSub').textContent = `${meses[mes]} de ${ano} · ${feitosMes} concluídos no mês · Sequência atual: ${seq} ${seq === 1 ? 'dia' : 'dias'}`;
+
+  const grid = $('calGrid');
+  grid.innerHTML = '';
+  for (const d of ['D','S','T','Q','Q','S','S']) {
+    const el = document.createElement('div');
+    el.className = 'cal-dow'; el.textContent = d;
+    grid.appendChild(el);
+  }
+
+  const primeiroDow = new Date(ano, mes, 1).getDay();
+  const diasNoMes = new Date(ano, mes + 1, 0).getDate();
+  for (let i = 0; i < primeiroDow; i++) grid.appendChild(document.createElement('div'));
+
+  for (let dia = 1; dia <= diasNoMes; dia++) {
+    const iso = `${ano}-${String(mes + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+    const bt = document.createElement('button');
+    bt.className = 'cal-dia';
+    bt.textContent = dia;
+    if (dia === hojeDia) bt.classList.add('hoje');
+    if (diarioDados.dias[iso]) {
+      bt.classList.add('feito');
+      bt.title = `Concluído em ${formatTime(diarioDados.dias[iso].tempo)}`;
+    }
+    if (dia > hojeDia) {
+      bt.disabled = true;
+    } else {
+      bt.addEventListener('click', () => {
+        fecharModais();
+        iniciarDesafioDiario(iso);
+      });
+    }
+    grid.appendChild(bt);
+  }
+  abrirModal('modalDiario');
+}
+
+/* ============================================================================
+   10. CRIAÇÃO, CARREGAMENTO E LOOP DE PARTIDA
+   ============================================================================ */
+async function iniciarNovaPartida(diffId) {
+  const spec = DIFICULDADES[diffId];
+  $('gerandoTxt').textContent = `Gerando ${spec.size}×${spec.size} · ${spec.nome}...`;
+  $('gerandoOv').hidden = false;
+  await new Promise(r => requestAnimationFrame(r));
+
+  const res = await generatePuzzleAsync(diffId, null);
+  $('gerandoOv').hidden = true;
+
+  if (!res) {
+    mostrarToast('Não foi possível gerar o tabuleiro. Tente novamente.');
+    return;
+  }
+
+  registrarInicioEstatistica(diffId);
+  montarJogo({
+    size: spec.size,
+    diffId,
+    diarioData: null,
+    personalizado: false,
+    puzzle: res.puzzle,
+    solution: res.solution
+  });
+}
+
+async function iniciarDesafioDiario(isoData = hojeStr()) {
+  const diffId = diffDoDiario(isoData);
+  const spec = DIFICULDADES[diffId];
+  $('gerandoTxt').textContent = `Preparando Desafio de ${formatDataBR(isoData)} (${spec.nome})...`;
+  $('gerandoOv').hidden = false;
+  await new Promise(r => requestAnimationFrame(r));
+
+  const res = await generatePuzzleAsync(diffId, `sudoku-diario-${isoData}`);
+  $('gerandoOv').hidden = true;
+
+  if (!res) {
+    mostrarToast('Erro ao gerar o desafio diário.');
+    return;
+  }
+
+  registrarInicioEstatistica(diffId);
+  montarJogo({
+    size: 9,
+    diffId,
+    diarioData: isoData,
+    personalizado: false,
+    puzzle: res.puzzle,
+    solution: res.solution
+  });
+}
+
+function registrarInicioEstatistica(diffId) {
+  if (!stats.porNivel[diffId]) return;
+  stats.porNivel[diffId].jogados++;
+  gravarJSON(KEY_STATS, stats);
+}
+
+function montarJogo(dados, restaurando = false) {
+  const size = dados.size;
+  const cells = size * size;
+  jogo = {
+    size,
+    diffId: dados.diffId || (size === 9 ? 'medio' : 'mini-medio'),
+    diarioData: dados.diarioData || null,
+    personalizado: Boolean(dados.personalizado),
+    puzzle: dados.puzzle.slice(),
+    solution: dados.solution.slice(),
+    board: restaurando && dados.board ? dados.board.slice() : dados.puzzle.slice(),
+    notes: restaurando && dados.notes ? dados.notes.slice() : new Array(cells).fill(0),
+    erros: restaurando ? (dados.erros || 0) : 0,
+    dicasUsadas: restaurando ? (dados.dicasUsadas || 0) : 0,
+    tempoSeg: restaurando ? (dados.tempoSeg || 0) : 0,
+    sel: restaurando && typeof dados.sel === 'number' ? dados.sel : -1,
+    modoNotas: false,
+    digitoTravado: 1,
+    undo: restaurando && Array.isArray(dados.undo) ? dados.undo : [],
+    redo: restaurando && Array.isArray(dados.redo) ? dados.redo : [],
+    pausado: false,
+    encerrado: false,
+    dicaAtual: null
+  };
+
+  construirDOMTabuleiro();
+  construirDOMTeclado();
+  mostrarTela('telaJogo');
+  recalcularTamanhoTabuleiro();
+  atualizarCabecalhoJogo();
+  atualizarModoEntradaUI();
+  esconderDica();
+  renderizarTudo();
+  iniciarCronometro();
+  salvarPartida();
+}
+
+function salvarPartida() {
+  if (!jogo) return;
+  if (jogo.encerrado) { removerChave(KEY_SAVE); return; }
+  gravarJSON(KEY_SAVE, {
+    size: jogo.size,
+    diffId: jogo.diffId,
+    diarioData: jogo.diarioData,
+    personalizado: jogo.personalizado,
+    puzzle: jogo.puzzle,
+    solution: jogo.solution,
+    board: jogo.board,
+    notes: jogo.notes,
+    erros: jogo.erros,
+    dicasUsadas: jogo.dicasUsadas,
+    tempoSeg: jogo.tempoSeg,
+    sel: jogo.sel,
+    undo: jogo.undo.slice(-80),
+    redo: jogo.redo.slice(-80),
+    encerrado: false
+  });
+}
+
+function iniciarCronometro() {
+  pararCronometro();
+  timerId = setInterval(() => {
+    if (!jogo || jogo.pausado || jogo.encerrado || !telaJogo.classList.contains('ativa')) return;
+    jogo.tempoSeg++;
+    $('valTempo').textContent = formatTime(jogo.tempoSeg);
+    if (jogo.tempoSeg % 5 === 0) salvarPartida();
+  }, 1000);
+}
+
+function pararCronometro() {
+  if (timerId) { clearInterval(timerId); timerId = null; }
+}
+
+/* ============================================================================
+   11. CONSTRUÇÃO E RENDERIZAÇÃO DO TABULEIRO E TECLADO
+   ============================================================================ */
+function construirDOMTabuleiro() {
+  const topo = getTopology(jogo.size);
+  const { size, boxRows, boxCols, cellRow, cellCol, cellBox } = topo;
+
+  tabuleiroEl.style.setProperty('--cols-n', size);
+  tabuleiroEl.style.setProperty('--notas-linhas', size === 9 ? 3 : 2);
+  tabuleiroEl.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+  tabuleiroEl.style.gridTemplateRows = `repeat(${size}, 1fr)`;
+  tabuleiroEl.innerHTML = '';
+  celulasDOM = [];
+
+  // Coordenadas
+  coordsTopEl.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+  coordsTopEl.innerHTML = Array.from({ length: size }, (_, c) => `<span>${c + 1}</span>`).join('');
+  coordsLeftEl.style.gridTemplateRows = `repeat(${size}, 1fr)`;
+  coordsLeftEl.innerHTML = Array.from({ length: size }, (_, r) => `<span>${LETRAS_LINHA[r]}</span>`).join('');
+
+  for (let i = 0; i < topo.cells; i++) {
+    const r = cellRow[i], c = cellCol[i], b = cellBox[i];
+    const br = Math.floor(r / boxRows), bc = Math.floor(c / boxCols);
+    const cel = document.createElement('button');
+    cel.type = 'button';
+    cel.className = 'cel';
+    cel.setAttribute('role', 'gridcell');
+    cel.setAttribute('aria-label', `Casa ${nomeCelula(i, topo)}`);
+    if ((br + bc) % 2 === 1) cel.classList.add('alt-bloco');
+    if ((c + 1) % boxCols === 0 && c < size - 1) cel.classList.add('b-dir');
+    if ((r + 1) % boxRows === 0 && r < size - 1) cel.classList.add('b-baixo');
+    if (c === size - 1) cel.classList.add('ult-col');
+    if (r === size - 1) cel.classList.add('ult-lin');
+
+    const valEl = document.createElement('span');
+    valEl.className = 'val';
+    const notasEl = document.createElement('div');
+    notasEl.className = 'notas';
+    cel.appendChild(valEl);
+    cel.appendChild(notasEl);
+
+    cel.addEventListener('click', () => aoClicarCelula(i));
+    tabuleiroEl.appendChild(cel);
+    celulasDOM.push({ cel, valEl, notasEl });
+  }
+}
+
+function construirDOMTeclado() {
+  const size = jogo.size;
+  tecladoEl.style.setProperty('--cols-n', size);
+  tecladoEl.innerHTML = '';
+  teclasDOM = [];
+
+  for (let d = 1; d <= size; d++) {
+    const bt = document.createElement('button');
+    bt.type = 'button';
+    bt.className = 'tecla';
+    bt.setAttribute('aria-label', `Número ${d}`);
+    bt.innerHTML = `<span class="n">${d}</span><span class="rest">${size}</span>`;
+    bt.addEventListener('click', () => aoClicarDigito(d));
+    tecladoEl.appendChild(bt);
+    teclasDOM[d] = bt;
+  }
+}
+
+function recalcularTamanhoTabuleiro() {
+  if (!jogo || !telaJogo.classList.contains('ativa')) return;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const retrato = w <= 820 || h > w;
+  const coordExtra = config.coordenadas ? 22 : 0;
+  let tam;
+
+  if (retrato) {
+    const dispW = w - 24 - coordExtra;
+    const dispH = h - 228 - coordExtra;
+    tam = Math.max(240, Math.min(dispW, dispH, 520));
+  } else {
+    const dispW = Math.min(w, 940) - 332 - coordExtra;
+    const dispH = h - 96 - coordExtra;
+    tam = Math.max(300, Math.min(dispW, dispH, 560));
+  }
+  document.documentElement.style.setProperty('--tam-tab', Math.floor(tam) + 'px');
+}
+
+function atualizarCabecalhoJogo() {
+  if (!jogo) return;
+  const spec = DIFICULDADES[jogo.diffId];
+  let rotulo;
+  if (jogo.diarioData) rotulo = `Diário ${formatDataBR(jogo.diarioData)} · ${spec.nome}`;
+  else if (jogo.personalizado) rotulo = `${jogo.size}×${jogo.size} · Personalizado`;
+  else rotulo = `${jogo.size}×${jogo.size} · ${spec.nome}`;
+  $('tagModo').textContent = rotulo;
+
+  $('valTempo').textContent = formatTime(jogo.tempoSeg);
+  const medErros = $('medErros');
+  if (config.modoErro === 'nenhum') {
+    medErros.hidden = true;
+  } else {
+    medErros.hidden = false;
+    $('valErros').textContent = (config.limiteErros && config.modoErro === 'imediato') ? `${jogo.erros}/3` : String(jogo.erros);
+    medErros.classList.toggle('erro-alerta', jogo.erros > 0 && config.limiteErros && config.modoErro === 'imediato');
+  }
+}
+
+function atualizarModoEntradaUI() {
+  if (!jogo) return;
+  const isDig = config.modoEntrada === 'digito';
+  $('txtModoEntrada').innerHTML = isDig
+    ? `Modo: <strong>Dígito primeiro (${jogo.digitoTravado})</strong>`
+    : `Modo: <strong>Célula primeiro</strong>`;
+  $('btNotas').classList.toggle('ligado', jogo.modoNotas);
+  $('btNotas').setAttribute('aria-pressed', String(jogo.modoNotas));
+  $('badgeNotas').textContent = jogo.modoNotas ? 'ON' : 'OFF';
+}
+
+function detectarErros() {
+  const topo = getTopology(jogo.size);
+  const err = new Uint8Array(topo.cells);
+  if (config.modoErro === 'nenhum') return err;
+
+  if (config.modoErro === 'imediato') {
+    for (let i = 0; i < topo.cells; i++) {
+      if (jogo.board[i] > 0 && jogo.puzzle[i] === 0 && jogo.board[i] !== jogo.solution[i]) {
+        err[i] = 1;
+      }
+    }
+    // Também marca conflitos diretos para clareza visual
+    for (let i = 0; i < topo.cells; i++) {
+      const v = jogo.board[i];
+      if (!v) continue;
+      for (const p of topo.peers[i]) if (jogo.board[p] === v) { err[i] = 1; break; }
+    }
+  } else {
+    // Apenas conflitos de regra (linha, coluna, bloco)
+    for (let i = 0; i < topo.cells; i++) {
+      const v = jogo.board[i];
+      if (!v) continue;
+      for (const p of topo.peers[i]) {
+        if (jogo.board[p] === v) { err[i] = 1; break; }
+      }
+    }
+  }
+  return err;
+}
+
+function renderizarTudo(celulaPop = -1) {
+  if (!jogo) return;
+  const topo = getTopology(jogo.size);
+  const errs = detectarErros();
+  const sel = jogo.sel;
+  const digitoDestaque = config.modoEntrada === 'digito'
+    ? jogo.digitoTravado
+    : (sel >= 0 && jogo.board[sel] > 0 ? jogo.board[sel] : 0);
+
+  const dica = jogo.dicaAtual;
+  const dicaAlvos = new Set(dica ? dica.focusCells : []);
+  const dicaApoio = new Set(dica ? dica.supportCells : []);
+  const dicaElimMap = new Map();
+  if (dica && dica.kind === 'elim') {
+    for (const e of dica.eliminations) {
+      dicaElimMap.set(e.cell, (dicaElimMap.get(e.cell) || 0) | (1 << e.digit));
+    }
+  }
+
+  for (let i = 0; i < topo.cells; i++) {
+    const { cel, valEl, notasEl } = celulasDOM[i];
+    const v = jogo.board[i];
+    const fixa = jogo.puzzle[i] > 0;
+
+    cel.classList.toggle('fixa', fixa);
+    cel.classList.toggle('jog', !fixa && v > 0);
+    cel.classList.toggle('sel', i === sel);
+    cel.classList.toggle('regiao', Boolean(config.destacarRegiao && sel >= 0 && i !== sel && topo.peerMatrix[sel][i]));
+    cel.classList.toggle('igual', Boolean(config.destacarIguais && digitoDestaque > 0 && v === digitoDestaque && i !== sel));
+    cel.classList.toggle('erro', errs[i] === 1);
+    cel.classList.toggle('dica-alvo', dicaAlvos.has(i));
+    cel.classList.toggle('dica-apoio', dicaApoio.has(i) && !dicaAlvos.has(i));
+
+    if (i === celulaPop && !config.reduzirAnim) {
+      cel.classList.remove('pop');
+      void cel.offsetWidth;
+      cel.classList.add('pop');
+    }
+
+    if (v > 0) {
+      valEl.textContent = v;
+      notasEl.hidden = true;
+    } else {
+      valEl.textContent = '';
+      const nm = jogo.notes[i];
+      if (nm) {
+        notasEl.hidden = false;
+        const compacto = config.estiloNotas === 'compacto';
+        notasEl.classList.toggle('compacto', compacto);
+        const elimMask = dicaElimMap.get(i) || 0;
+        let html = '';
+        for (let d = 1; d <= jogo.size; d++) {
+          const tem = Boolean(nm & (1 << d));
+          if (!tem && compacto) continue;
+          const classes = [];
+          if (!tem) classes.push('vazio');
+          else {
+            if (elimMask & (1 << d)) classes.push('elim');
+            else if (config.destacarIguais && digitoDestaque === d) classes.push('hi');
+          }
+          html += `<span class="${classes.join(' ')}">${tem ? d : ''}</span>`;
+        }
+        notasEl.innerHTML = html;
+      } else {
+        notasEl.hidden = true;
+        notasEl.innerHTML = '';
+      }
+    }
+  }
+
+  // Atualiza teclado numérico e contagem restante
+  const cont = new Uint8Array(jogo.size + 1);
+  for (let i = 0; i < topo.cells; i++) {
+    const v = jogo.board[i];
+    if (v > 0) {
+      // No modo imediato só conta como completo se estiver correto; nos demais conta ocorrências
+      if (config.modoErro !== 'imediato' || v === jogo.solution[i]) cont[v]++;
+    }
+  }
+  for (let d = 1; d <= jogo.size; d++) {
+    const bt = teclasDOM[d];
+    const faltam = Math.max(0, jogo.size - cont[d]);
+    bt.querySelector('.rest').textContent = faltam;
+    bt.classList.toggle('completa', faltam === 0);
+    bt.classList.toggle('oculta', faltam === 0 && config.ocultarCompletos);
+    bt.classList.toggle('modo-nota', jogo.modoNotas);
+    bt.classList.toggle('travada', config.modoEntrada === 'digito' && jogo.digitoTravado === d);
+  }
+
+  $('btDesfazer').disabled = jogo.undo.length === 0;
+  $('btRefazer').disabled = jogo.redo.length === 0;
+  atualizarCabecalhoJogo();
+  atualizarModoEntradaUI();
+}
+
+/* ============================================================================
+   12. INTERAÇÕES DE JOGO (ENTRADA, UNDO/REDO, DICAS, VITÓRIA)
+   ============================================================================ */
+function aoClicarCelula(idx) {
+  if (!jogo || jogo.pausado || jogo.encerrado) return;
+  jogo.sel = idx;
+  if (config.modoEntrada === 'digito' && jogo.puzzle[idx] === 0) {
+    aplicarDigitoNaCelula(idx, jogo.digitoTravado, jogo.modoNotas);
+  } else {
+    renderizarTudo();
+  }
+}
+
+function aoClicarDigito(d) {
+  if (!jogo || jogo.pausado || jogo.encerrado) return;
+  if (config.modoEntrada === 'digito') {
+    jogo.digitoTravado = d;
+    atualizarModoEntradaUI();
+    renderizarTudo();
+    return;
+  }
+  if (jogo.sel < 0) {
+    mostrarToast('Selecione uma casa no tabuleiro primeiro.');
+    return;
+  }
+  aplicarDigitoNaCelula(jogo.sel, d, jogo.modoNotas);
+}
+
+function aplicarDigitoNaCelula(idx, d, comoNota) {
+  if (!jogo || jogo.encerrado || jogo.puzzle[idx] > 0) return;
+  const topo = getTopology(jogo.size);
+
+  if (comoNota) {
+    if (jogo.board[idx] > 0) return;
+    const prevNote = jogo.notes[idx];
+    const newNote = prevNote ^ (1 << d);
+    registrarUndo([{ cell: idx, oldVal: 0, newVal: 0, oldNote: prevNote, newNote }]);
+    jogo.notes[idx] = newNote;
+    esconderDica();
+    SOM.nota();
+    vibrar(8);
+    renderizarTudo();
+    salvarPartida();
+    return;
+  }
+
+  // Inserir valor (ou remover se repetir o mesmo dígito)
+  const oldVal = jogo.board[idx];
+  const newVal = (oldVal === d) ? 0 : d;
+  const changes = [{ cell: idx, oldVal, newVal, oldNote: jogo.notes[idx], newNote: newVal > 0 ? 0 : jogo.notes[idx] }];
+
+  // Limpeza automática de notas nos peers
+  if (newVal > 0 && config.limparNotasAuto) {
+    const bit = 1 << newVal;
+    for (const p of topo.peers[idx]) {
+      if (jogo.board[p] === 0 && (jogo.notes[p] & bit)) {
+        changes.push({ cell: p, oldVal: 0, newVal: 0, oldNote: jogo.notes[p], newNote: jogo.notes[p] & ~bit });
+      }
+    }
+  }
+
+  registrarUndo(changes);
+  for (const ch of changes) {
+    jogo.board[ch.cell] = ch.newVal;
+    jogo.notes[ch.cell] = ch.newNote;
+  }
+  esconderDica();
+
+  // Verifica erro e feedback sonoro/visual
+  let deuErro = false;
+  if (newVal > 0) {
+    if (config.modoErro === 'imediato' && newVal !== jogo.solution[idx]) {
+      deuErro = true;
+      jogo.erros++;
+    } else if (config.modoErro === 'conflitos') {
+      for (const p of topo.peers[idx]) {
+        if (jogo.board[p] === newVal) { deuErro = true; jogo.erros++; break; }
+      }
+    }
+  }
+
+  if (deuErro) {
+    SOM.erro();
+    vibrar([24, 30, 24]);
+  } else if (newVal > 0) {
+    const completouUnidade = animarUnidadesCompletas(idx, newVal);
+    if (completouUnidade) SOM.unidade();
+    else SOM.colocar();
+    vibrar(12);
+  } else {
+    SOM.apagar();
+  }
+
+  renderizarTudo(newVal > 0 ? idx : -1);
+  salvarPartida();
+
+  // Checa limite de 3 erros
+  if (config.modoErro === 'imediato' && config.limiteErros && jogo.erros >= 3) {
+    encerrarPartida(false);
+    return;
+  }
+
+  // Checa vitória
+  if (verificarVitoria()) {
+    encerrarPartida(true);
+  }
+}
+
+function apagarCelulaSelecionada() {
+  if (!jogo || jogo.pausado || jogo.encerrado || jogo.sel < 0) return;
+  const idx = jogo.sel;
+  if (jogo.puzzle[idx] > 0) return;
+  if (jogo.board[idx] === 0 && jogo.notes[idx] === 0) return;
+
+  registrarUndo([{ cell: idx, oldVal: jogo.board[idx], newVal: 0, oldNote: jogo.notes[idx], newNote: 0 }]);
+  jogo.board[idx] = 0;
+  jogo.notes[idx] = 0;
+  esconderDica();
+  SOM.apagar();
+  renderizarTudo();
+  salvarPartida();
+}
+
+function registrarUndo(changes) {
+  jogo.undo.push(changes);
+  if (jogo.undo.length > 150) jogo.undo.shift();
+  jogo.redo.length = 0;
+}
+
+function desfazer() {
+  if (!jogo || jogo.pausado || jogo.encerrado || !jogo.undo.length) return;
+  const changes = jogo.undo.pop();
+  for (let i = changes.length - 1; i >= 0; i--) {
+    const ch = changes[i];
+    jogo.board[ch.cell] = ch.oldVal;
+    jogo.notes[ch.cell] = ch.oldNote;
+  }
+  jogo.redo.push(changes);
+  esconderDica();
+  SOM.apagar();
+  renderizarTudo();
+  salvarPartida();
+}
+
+function refazer() {
+  if (!jogo || jogo.pausado || jogo.encerrado || !jogo.redo.length) return;
+  const changes = jogo.redo.pop();
+  for (const ch of changes) {
+    jogo.board[ch.cell] = ch.newVal;
+    jogo.notes[ch.cell] = ch.newNote;
+  }
+  jogo.undo.push(changes);
+  esconderDica();
+  SOM.colocar();
+  renderizarTudo();
+  salvarPartida();
+}
+
+function animarUnidadesCompletas(idx, val) {
+  if (config.reduzirAnim) return false;
+  const topo = getTopology(jogo.size);
+  const unidades = [topo.rows[topo.cellRow[idx]], topo.cols[topo.cellCol[idx]], topo.boxes[topo.cellBox[idx]]];
+  const paraPulsar = new Set();
+
+  for (const u of unidades) {
+    let ok = true;
+    let seen = 0;
+    for (const c of u) {
+      const v = jogo.board[c];
+      if (!v || (seen & (1 << v))) { ok = false; break; }
+      seen |= (1 << v);
+    }
+    if (ok) for (const c of u) paraPulsar.add(c);
+  }
+
+  // Também checa se completou todas as ocorrências do dígito val
+  let countVal = 0;
+  const posVal = [];
+  for (let i = 0; i < topo.cells; i++) {
+    if (jogo.board[i] === val && jogo.board[i] === jogo.solution[i]) { countVal++; posVal.push(i); }
+  }
+  if (countVal === jogo.size) for (const c of posVal) paraPulsar.add(c);
+
+  if (!paraPulsar.size) return false;
+  for (const c of paraPulsar) {
+    const el = celulasDOM[c].cel;
+    el.classList.remove('pulso');
+    void el.offsetWidth;
+    el.classList.add('pulso');
+  }
+  return true;
+}
+
+function verificarVitoria() {
+  const topo = getTopology(jogo.size);
+  for (let i = 0; i < topo.cells; i++) {
+    if (jogo.board[i] === 0) return false;
+  }
+  // Valida pelas regras (também funciona para tabuleiros importados)
+  for (const u of topo.units) {
+    let mask = 0;
+    for (const i of u.cells) mask |= (1 << jogo.board[i]);
+    if (mask !== topo.fullMask) return false;
+  }
+  return true;
+}
+
+/* ==================== DICAS INTELIGENTES EM 2 ETAPAS ==================== */
+function pedirDica() {
+  if (!jogo || jogo.pausado || jogo.encerrado) return;
+  const topo = getTopology(jogo.size);
+
+  // Primeiro: há algum dígito errado no tabuleiro?
+  const erradas = [];
+  for (let i = 0; i < topo.cells; i++) {
+    if (jogo.board[i] > 0 && jogo.puzzle[i] === 0 && jogo.board[i] !== jogo.solution[i]) erradas.push(i);
+  }
+  if (erradas.length) {
+    jogo.dicaAtual = {
+      kind: 'fix-error',
+      focusCells: [erradas[0]],
+      supportCells: [],
+      cell: erradas[0],
+      title: 'Atenção a um dígito incorreto',
+      explanation: `A casa ${nomeCelula(erradas[0], topo)} contém um número que não pertence à solução única. Remova-o para continuar com segurança.`
+    };
+    jogo.sel = erradas[0];
+    mostrarBannerDica();
+    SOM.dica();
+    renderizarTudo();
+    return;
+  }
+
+  // Calcula candidatos reais (combinando candidatos válidos; se o jogador já tem notas consistentes, respeita eliminações válidas)
+  const cands = computeCandidates(jogo.board, topo);
+  const step = findLogicalStep(jogo.board, cands, topo);
+
+  if (step) {
+    jogo.dicaAtual = step;
+    if (step.focusCells.length) jogo.sel = step.focusCells[0];
+  } else {
+    // Fallback para posições muito avançadas (ex.: Mestre sem técnica intermediária direta): revela célula com menos candidatos
+    let bestCell = -1, bestCount = 99;
+    for (let i = 0; i < topo.cells; i++) {
+      if (jogo.board[i] === 0) {
+        const pc = popcount(cands[i]);
+        if (pc < bestCount) { bestCount = pc; bestCell = i; }
+      }
+    }
+    if (bestCell < 0) return;
+    const d = jogo.solution[bestCell];
+    jogo.dicaAtual = {
+      kind: 'place', cell: bestCell, digit: d,
+      focusCells: [bestCell], supportCells: [],
+      title: 'Dedução avançada (Cadeia lógica)',
+      explanation: `Este ponto exige encadeamento profundo. Pela solução única, a casa ${nomeCelula(bestCell, topo)} recebe o dígito ${d}.`
+    };
+    jogo.sel = bestCell;
+  }
+
+  mostrarBannerDica();
+  SOM.dica();
+  renderizarTudo();
+}
+
+function mostrarBannerDica() {
+  if (!jogo || !jogo.dicaAtual) return;
+  $('dicaTitulo').textContent = jogo.dicaAtual.title;
+  $('dicaDesc').textContent = jogo.dicaAtual.explanation;
+  $('btAplicarDica').textContent = jogo.dicaAtual.kind === 'fix-error'
+    ? 'Apagar'
+    : (jogo.dicaAtual.kind === 'elim' ? 'Aplicar nas notas' : 'Preencher');
+  bannerDicaEl.hidden = false;
+}
+
+function esconderDica() {
+  if (jogo) jogo.dicaAtual = null;
+  bannerDicaEl.hidden = true;
+}
+
+function aplicarDicaAtual() {
+  if (!jogo || !jogo.dicaAtual) return;
+  const d = jogo.dicaAtual;
+  jogo.dicasUsadas++;
+
+  if (d.kind === 'fix-error') {
+    const idx = d.cell;
+    registrarUndo([{ cell: idx, oldVal: jogo.board[idx], newVal: 0, oldNote: jogo.notes[idx], newNote: 0 }]);
+    jogo.board[idx] = 0;
+    esconderDica();
+    SOM.apagar();
+    renderizarTudo();
+    salvarPartida();
+    return;
+  }
+
+  if (d.kind === 'place') {
+    esconderDica();
+    aplicarDigitoNaCelula(d.cell, d.digit, false);
+    return;
+  }
+
+  if (d.kind === 'elim') {
+    const topo = getTopology(jogo.size);
+    const cands = computeCandidates(jogo.board, topo);
+    const changes = [];
+    const grouped = new Map();
+    for (const e of d.eliminations) grouped.set(e.cell, (grouped.get(e.cell) || 0) | (1 << e.digit));
+
+    for (const [cell, remMask] of grouped.entries()) {
+      const baseNote = jogo.notes[cell] || cands[cell];
+      const newNote = baseNote & ~remMask;
+      if (newNote !== jogo.notes[cell]) {
+        changes.push({ cell, oldVal: 0, newVal: 0, oldNote: jogo.notes[cell], newNote });
+        jogo.notes[cell] = newNote;
+      }
+    }
+    if (changes.length) registrarUndo(changes);
+    esconderDica();
+    SOM.nota();
+    mostrarToast('Candidatos atualizados com a eliminação.');
+    renderizarTudo();
+    salvarPartida();
+  }
+}
+
+/* ==================== AÇÕES EXTRAS DA PARTIDA ==================== */
+function preencherTodosCandidatos() {
+  if (!jogo || jogo.pausado || jogo.encerrado) return;
+  const topo = getTopology(jogo.size);
+  const cands = computeCandidates(jogo.board, topo);
+  const changes = [];
+  for (let i = 0; i < topo.cells; i++) {
+    if (jogo.board[i] === 0 && jogo.notes[i] !== cands[i]) {
+      changes.push({ cell: i, oldVal: 0, newVal: 0, oldNote: jogo.notes[i], newNote: cands[i] });
+      jogo.notes[i] = cands[i];
+    }
+  }
+  if (!changes.length) { mostrarToast('Os candidatos já estão preenchidos.'); return; }
+  registrarUndo(changes);
+  SOM.nota();
+  mostrarToast('Todos os candidatos válidos foram preenchidos.');
+  renderizarTudo();
+  salvarPartida();
+}
+
+function limparTodasNotas() {
+  if (!jogo || jogo.pausado || jogo.encerrado) return;
+  const changes = [];
+  for (let i = 0; i < jogo.notes.length; i++) {
+    if (jogo.notes[i] !== 0) {
+      changes.push({ cell: i, oldVal: 0, newVal: 0, oldNote: jogo.notes[i], newNote: 0 });
+      jogo.notes[i] = 0;
+    }
+  }
+  if (!changes.length) { mostrarToast('Não há notas para limpar.'); return; }
+  registrarUndo(changes);
+  SOM.apagar();
+  mostrarToast('Notas limpas.');
+  renderizarTudo();
+  salvarPartida();
+}
+
+function verificarTabuleiroSobDemanda() {
+  if (!jogo || jogo.encerrado) return;
+  let errados = 0, vazios = 0;
+  for (let i = 0; i < jogo.board.length; i++) {
+    if (jogo.board[i] === 0) vazios++;
+    else if (jogo.board[i] !== jogo.solution[i]) errados++;
+  }
+  if (errados === 0) {
+    SOM.unidade();
+    mostrarToast(`Tudo certo até agora! Faltam ${vazios} ${vazios === 1 ? 'casa' : 'casas'}.`);
+  } else {
+    SOM.erro();
+    mostrarToast(`Há ${errados} ${errados === 1 ? 'dígito incorreto' : 'dígitos incorretos'} no tabuleiro.`);
+  }
+}
+
+function reiniciarTabuleiroAtual() {
+  if (!jogo) return;
+  jogo.board = jogo.puzzle.slice();
+  jogo.notes = new Array(jogo.size * jogo.size).fill(0);
+  jogo.undo = [];
+  jogo.redo = [];
+  jogo.erros = 0;
+  jogo.dicasUsadas = 0;
+  jogo.tempoSeg = 0;
+  jogo.pausado = false;
+  jogo.encerrado = false;
+  esconderDica();
+  fecharModais();
+  tabuleiroEl.classList.remove('oculto');
+  renderizarTudo();
+  iniciarCronometro();
+  salvarPartida();
+  mostrarToast('Tabuleiro reiniciado.');
+}
+
+/* ==================== FIM DE PARTIDA E CONFETE ==================== */
+function encerrarPartida(vitoria) {
+  jogo.encerrado = true;
+  pararCronometro();
+  removerChave(KEY_SAVE);
+
+  if (vitoria) {
+    SOM.vitoria();
+    vibrar([30, 40, 60]);
+    if (!config.reduzirAnim) lancarConfete();
+
+    let novoRecorde = false;
+    const perfeita = jogo.erros === 0 && jogo.dicasUsadas === 0;
+
+    if (!jogo.personalizado && stats.porNivel[jogo.diffId]) {
+      const s = stats.porNivel[jogo.diffId];
+      s.vencidos++;
+      s.somaTempo += jogo.tempoSeg;
+      if (perfeita) s.perfeitas++;
+      if (s.melhorTempo === null || jogo.tempoSeg < s.melhorTempo) {
+        s.melhorTempo = jogo.tempoSeg;
+        novoRecorde = true;
+      }
+      stats.seqAtual++;
+      if (stats.seqAtual > stats.melhorSeq) stats.melhorSeq = stats.seqAtual;
+      gravarJSON(KEY_STATS, stats);
+    }
+
+    if (jogo.diarioData) {
+      const prev = diarioDados.dias[jogo.diarioData];
+      if (!prev || jogo.tempoSeg < prev.tempo) {
+        diarioDados.dias[jogo.diarioData] = { tempo: jogo.tempoSeg, erros: jogo.erros };
+        gravarJSON(KEY_DIARIO, diarioDados);
+      }
+    }
+
+    $('fimIcone').textContent = perfeita ? '🌟' : '🏆';
+    $('titFim').textContent = novoRecorde ? 'Novo recorde pessoal!' : 'Tabuleiro completo!';
+    $('fimSub').textContent = jogo.diarioData
+      ? `Desafio Diário de ${formatDataBR(jogo.diarioData)} concluído!`
+      : `${jogo.size}×${jogo.size} · ${jogo.personalizado ? 'Personalizado' : DIFICULDADES[jogo.diffId].nome}${perfeita ? ' · Partida perfeita!' : ''}`;
+    $('fimMetricas').innerHTML = `
+      <div class="stat-box"><strong>${formatTime(jogo.tempoSeg)}</strong><span>Tempo</span></div>
+      <div class="stat-box"><strong>${jogo.erros}</strong><span>Erros</span></div>
+      <div class="stat-box"><strong>${jogo.dicasUsadas}</strong><span>Dicas</span></div>
+    `;
+    const bts = $('fimBotoes');
+    bts.innerHTML = '';
+    if (!jogo.personalizado && !jogo.diarioData) {
+      const bNova = document.createElement('button');
+      bNova.className = 'bt prim';
+      bNova.textContent = `▶ Novo ${DIFICULDADES[jogo.diffId].nome}`;
+      bNova.addEventListener('click', () => { fecharModais(); iniciarNovaPartida(jogo.diffId); });
+      bts.appendChild(bNova);
+    }
+    const bMenu = document.createElement('button');
+    bMenu.className = jogo.diarioData || jogo.personalizado ? 'bt prim' : 'bt';
+    bMenu.textContent = '🏠 Voltar ao menu';
+    bMenu.addEventListener('click', () => { fecharModais(); irParaMenu(); });
+    bts.appendChild(bMenu);
+  } else {
+    stats.seqAtual = 0;
+    gravarJSON(KEY_STATS, stats);
+    SOM.erro();
+    $('fimIcone').textContent = '⚠';
+    $('titFim').textContent = 'Limite de 3 erros atingido';
+    $('fimSub').textContent = 'Você pode continuar esta partida sem limite de erros ou começar de novo.';
+    $('fimMetricas').innerHTML = `
+      <div class="stat-box"><strong>${formatTime(jogo.tempoSeg)}</strong><span>Tempo</span></div>
+      <div class="stat-box"><strong>${jogo.erros}/3</strong><span>Erros</span></div>
+      <div class="stat-box"><strong>${jogo.dicasUsadas}</strong><span>Dicas</span></div>
+    `;
+    const bts = $('fimBotoes');
+    bts.innerHTML = '';
+    const bCont = document.createElement('button');
+    bCont.className = 'bt prim';
+    bCont.textContent = '▶ Continuar sem limite de erros';
+    bCont.addEventListener('click', () => {
+      config.limiteErros = false;
+      aplicarConfig();
+      jogo.encerrado = false;
+      fecharModais();
+      iniciarCronometro();
+      salvarPartida();
+    });
+    const bRein = document.createElement('button');
+    bRein.className = 'bt';
+    bRein.textContent = '↺ Tentar novamente';
+    bRein.addEventListener('click', reiniciarTabuleiroAtual);
+    const bMenu = document.createElement('button');
+    bMenu.className = 'bt sutil';
+    bMenu.textContent = '🏠 Voltar ao menu';
+    bMenu.addEventListener('click', () => { fecharModais(); irParaMenu(); });
+    bts.append(bCont, bRein, bMenu);
+  }
+
+  abrirModal('modalFim');
+}
+
+function lancarConfete() {
+  const cv = $('confete');
+  cv.hidden = false;
+  cv.width = window.innerWidth;
+  cv.height = window.innerHeight;
+  const ctx = cv.getContext('2d');
+  const cores = ['#7cf2a6', '#e3b55b', '#5ce1e6', '#ff6b7a', '#f7c95c', '#6ea8fe'];
+  const parts = Array.from({ length: 75 }, () => ({
+    x: Math.random() * cv.width,
+    y: -20 - Math.random() * 140,
+    vx: (Math.random() - 0.5) * 3.5,
+    vy: 2.2 + Math.random() * 3.8,
+    sz: 5 + Math.random() * 6,
+    rot: Math.random() * Math.PI * 2,
+    vr: (Math.random() - 0.5) * 0.2,
+    cor: cores[Math.floor(Math.random() * cores.length)]
+  }));
+  let frames = 0;
+  function tick() {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    let vivos = 0;
+    for (const p of parts) {
+      p.x += p.vx; p.y += p.vy; p.vy += 0.05; p.rot += p.vr;
+      if (p.y < cv.height + 20) vivos++;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.cor;
+      ctx.fillRect(-p.sz / 2, -p.sz / 3, p.sz, p.sz * 0.66);
+      ctx.restore();
+    }
+    if (vivos > 0 && frames++ < 150) requestAnimationFrame(tick);
+    else cv.hidden = true;
+  }
+  requestAnimationFrame(tick);
+}
+
+/* ============================================================================
+   13. IMPORTAR / EXPORTAR CÓDIGO DE TABULEIRO
+   ============================================================================ */
+function abrirModalCodigo(comExport) {
+  $('secExportar').hidden = !comExport;
+  $('msgImport').hidden = true;
+  $('txtImport').value = '';
+  if (comExport && jogo) {
+    $('txtExport').value = jogo.puzzle.join('');
+  }
+  abrirModal('modalCodigo');
+}
+
+function importarCodigo() {
+  const raw = $('txtImport').value.replace(/[^0-9.]/g, '').replace(/\./g, '0');
+  const msg = $('msgImport');
+  if (raw.length !== 81 && raw.length !== 36) {
+    msg.textContent = `O código precisa ter exatamente 81 dígitos (9×9) ou 36 dígitos (6×6). Encontrados: ${raw.length}.`;
+    msg.hidden = false;
+    return;
+  }
+  const size = raw.length === 81 ? 9 : 6;
+  const arr = Array.from(raw, ch => Number(ch));
+  if (arr.some(v => v > size)) {
+    msg.textContent = `Para grade ${size}×${size}, use apenas dígitos de 0 a ${size}.`;
+    msg.hidden = false;
+    return;
+  }
+  const topo = getTopology(size);
+  const sols = countSolutions(arr, topo, 2);
+  if (sols === 0) {
+    msg.textContent = 'Este tabuleiro não possui solução válida (há conflito ou contradição).';
+    msg.hidden = false;
+    return;
+  }
+  if (sols > 1) {
+    msg.textContent = 'Este tabuleiro possui mais de uma solução. Informe mais pistas para solução única.';
+    msg.hidden = false;
+    return;
+  }
+  const solution = solveBoard(arr, topo, null);
+  fecharModais();
+  montarJogo({
+    size,
+    diffId: size === 9 ? 'medio' : 'mini-medio',
+    diarioData: null,
+    personalizado: true,
+    puzzle: arr,
+    solution: Array.from(solution)
+  });
+  mostrarToast(`Tabuleiro ${size}×${size} importado com sucesso!`);
+}
+
+/* ============================================================================
+   14. NAVEGAÇÃO, PAUSA, MODAIS, TECLADO E PWA
+   ============================================================================ */
+function mostrarTela(id) {
+  telaInicio.classList.toggle('ativa', id === 'telaInicio');
+  telaJogo.classList.toggle('ativa', id === 'telaJogo');
+}
+
+function irParaMenu() {
+  if (jogo && !jogo.encerrado) salvarPartida();
+  pararCronometro();
+  fecharModais();
+  mostrarTela('telaInicio');
+  atualizarMenu();
+}
+
+function abrirModal(id) {
+  fecharModais();
+  $(id).hidden = false;
+}
+
+function fecharModais() {
+  document.querySelectorAll('.modal-ov').forEach(m => m.hidden = true);
+  if (jogo && jogo.pausado) {
+    jogo.pausado = false;
+    tabuleiroEl.classList.remove('oculto');
+  }
+}
+
+function pausarJogo() {
+  if (!jogo || jogo.encerrado) return;
+  jogo.pausado = true;
+  tabuleiroEl.classList.add('oculto');
+  $('pausaSub').textContent = `${$('tagModo').textContent} · ${formatTime(jogo.tempoSeg)}`;
+  abrirModal('modalPausa');
+  // Mantém pausado após abrirModal (que chamou fecharModais antes)
+  jogo.pausado = true;
+  tabuleiroEl.classList.add('oculto');
+  salvarPartida();
+}
+
+function retomarJogo() {
+  fecharModais();
+  if (jogo) {
+    jogo.pausado = false;
+    tabuleiroEl.classList.remove('oculto');
+  }
+}
+
+function mostrarToast(texto) {
+  const t = $('toast');
+  t.textContent = texto;
+  t.classList.add('ver');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('ver'), 2400);
+}
+
+function voltarAosJogos() {
+  saindo = true;
+  if (jogo && !jogo.encerrado) salvarPartida();
+  location.href = '../';
+}
+
+function pedirTelaCheia() {
+  if (saindo || document.fullscreenElement || document.webkitFullscreenElement) return;
+  const instalado = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
+  if (instalado) return;
+  const el = document.documentElement;
+  try {
+    const p = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' })
+                                   : el.webkitRequestFullscreen && el.webkitRequestFullscreen();
+    if (p && p.catch) p.catch(() => {});
+  } catch (e) {}
+}
+
+/* ============================================================================
+   15. EVENTOS
+   ============================================================================ */
+function vincularEventos() {
+  // Navegação e menu
+  $('btJogosMenu').addEventListener('click', voltarAosJogos);
+  $('btJogosPausa').addEventListener('click', voltarAosJogos);
+  $('btConfigMenu').addEventListener('click', () => abrirModal('modalConfig'));
+  $('btConfigJogo').addEventListener('click', () => abrirModal('modalConfig'));
+  $('btConfigPausa').addEventListener('click', () => abrirModal('modalConfig'));
+  $('btStatsMenu').addEventListener('click', () => { renderizarEstatisticas(); abrirModal('modalStats'); });
+  $('btCalDiario').addEventListener('click', abrirCalendarioDiario);
+  $('btImportarMenu').addEventListener('click', () => abrirModalCodigo(false));
+
+  $('aba9').addEventListener('click', () => { abaMenu = 9; atualizarMenu(); });
+  $('aba6').addEventListener('click', () => { abaMenu = 6; atualizarMenu(); });
+  $('statsAba9').addEventListener('click', () => { abaStats = 9; renderizarEstatisticas(); });
+  $('statsAba6').addEventListener('click', () => { abaStats = 6; renderizarEstatisticas(); });
+
+  $('cardContinuar').addEventListener('click', () => {
+    const salvo = lerJSON(KEY_SAVE, null);
+    if (salvo && !salvo.encerrado) montarJogo(salvo, true);
+  });
+  $('cardDiario').addEventListener('click', () => iniciarDesafioDiario(hojeStr()));
+  $('btJogarHoje').addEventListener('click', () => { fecharModais(); iniciarDesafioDiario(hojeStr()); });
+
+  // Controles do jogo
+  $('btVoltarMenu').addEventListener('click', irParaMenu);
+  $('btPausa').addEventListener('click', pausarJogo);
+  $('btRetomar').addEventListener('click', retomarJogo);
+  $('btMenuPausa').addEventListener('click', irParaMenu);
+  $('btReiniciarPausa').addEventListener('click', reiniciarTabuleiroAtual);
+  $('btReiniciarJogo').addEventListener('click', reiniciarTabuleiroAtual);
+  $('btReiniciarM').addEventListener('click', reiniciarTabuleiroAtual);
+
+  $('btDesfazer').addEventListener('click', desfazer);
+  $('btRefazer').addEventListener('click', refazer);
+  $('btApagar').addEventListener('click', apagarCelulaSelecionada);
+  $('btNotas').addEventListener('click', () => {
+    if (!jogo) return;
+    jogo.modoNotas = !jogo.modoNotas;
+    atualizarModoEntradaUI();
+    renderizarTudo();
+  });
+  $('btDica').addEventListener('click', pedirDica);
+  $('btAplicarDica').addEventListener('click', aplicarDicaAtual);
+  $('btFecharDica').addEventListener('click', () => { esconderDica(); renderizarTudo(); });
+
+  $('btAlternarEntrada').addEventListener('click', () => {
+    config.modoEntrada = config.modoEntrada === 'celula' ? 'digito' : 'celula';
+    aplicarConfig();
+    mostrarToast(config.modoEntrada === 'digito' ? 'Dígito primeiro: escolha o número e toque nas casas.' : 'Célula primeiro: escolha a casa e depois o número.');
+  });
+  $('btMaisAcoes').addEventListener('click', () => abrirModal('modalMais'));
+  $('btAutoCands').addEventListener('click', preencherTodosCandidatos);
+  $('btAutoCandsM').addEventListener('click', () => { fecharModais(); preencherTodosCandidatos(); });
+  $('btLimparNotasM').addEventListener('click', () => { fecharModais(); limparTodasNotas(); });
+  $('btChecarTab').addEventListener('click', verificarTabuleiroSobDemanda);
+  $('btChecarTabM').addEventListener('click', () => { fecharModais(); verificarTabuleiroSobDemanda(); });
+  $('btCompartilharJogo').addEventListener('click', () => abrirModalCodigo(true));
+  $('btCompartilharM').addEventListener('click', () => abrirModalCodigo(true));
+
+  // Importar / Exportar
+  $('btCopiarCod').addEventListener('click', () => {
+    const txt = $('txtExport').value;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => mostrarToast('Código copiado!')).catch(() => {
+        $('txtExport').select(); document.execCommand('copy'); mostrarToast('Código copiado!');
+      });
+    } else {
+      $('txtExport').select(); document.execCommand('copy'); mostrarToast('Código copiado!');
+    }
+  });
+  $('btConfirmarImport').addEventListener('click', importarCodigo);
+
+  // Zerar estatísticas
+  $('btZerarStats').addEventListener('click', () => {
+    if (!confirm('Deseja zerar todas as estatísticas salvas do Sudoku?')) return;
+    stats = statsVazias();
+    gravarJSON(KEY_STATS, stats);
+    renderizarEstatisticas();
+    atualizarMenu();
+    mostrarToast('Estatísticas zeradas.');
+  });
+
+  // Switches e segmentos de configuração
+  document.querySelectorAll('.sw[data-cfg]').forEach(sw => {
+    sw.addEventListener('click', () => {
+      const k = sw.dataset.cfg;
+      config[k] = !config[k];
+      aplicarConfig();
+      recalcularTamanhoTabuleiro();
+    });
+  });
+  document.querySelectorAll('.seg[data-seg]').forEach(seg => {
+    const k = seg.dataset.seg;
+    seg.querySelectorAll('button').forEach(bt => {
+      bt.addEventListener('click', () => {
+        config[k] = bt.dataset.val;
+        aplicarConfig();
+      });
+    });
+  });
+  $('cfgVolume').addEventListener('input', e => {
+    config.volume = Number(e.target.value);
+    gravarJSON(KEY_CONFIG, config);
+  });
+  $('cfgVolume').addEventListener('change', () => SOM.nota());
+
+  // Fechar modais
+  document.querySelectorAll('[data-fechar]').forEach(bt => {
+    bt.addEventListener('click', fecharModais);
+  });
+  document.querySelectorAll('.modal-ov').forEach(ov => {
+    ov.addEventListener('click', e => {
+      if (e.target === ov && ov.id !== 'modalFim') {
+        if (ov.id === 'modalPausa') retomarJogo();
+        else fecharModais();
+      }
+    });
+  });
+
+  // Teclado físico (desktop)
+  window.addEventListener('keydown', e => {
+    // Não interceptar digitação dentro de textarea/input
+    if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) {
+      if (e.key === 'Escape') fecharModais();
+      return;
+    }
+
+    const algumModal = Array.from(document.querySelectorAll('.modal-ov')).some(m => !m.hidden);
+    if (e.key === 'Escape') {
+      if (algumModal) {
+        if (!$('modalPausa').hidden) retomarJogo();
+        else if ($('modalFim').hidden) fecharModais();
+      } else if (jogo && !jogo.encerrado && telaJogo.classList.contains('ativa')) {
+        pausarJogo();
+      }
+      return;
+    }
+
+    if (algumModal || !jogo || !telaJogo.classList.contains('ativa') || jogo.encerrado) return;
+
+    const k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? refazer() : desfazer(); return; }
+    if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); refazer(); return; }
+
+    if (k === 'p') { e.preventDefault(); pausarJogo(); return; }
+    if (k === 'h') { e.preventDefault(); pedirDica(); return; }
+    if (k === 'z' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); desfazer(); return; }
+    if (k === 'y' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); refazer(); return; }
+    if (k === 'n' || e.key === ' ') {
+      e.preventDefault();
+      jogo.modoNotas = !jogo.modoNotas;
+      atualizarModoEntradaUI();
+      renderizarTudo();
+      return;
+    }
+
+    // Navegação por setas / WASD
+    const size = jogo.size;
+    if (['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d'].includes(k)) {
+      e.preventDefault();
+      if (jogo.sel < 0) jogo.sel = 0;
+      else {
+        let r = Math.floor(jogo.sel / size), c = jogo.sel % size;
+        if (k === 'arrowup' || k === 'w') r = (r + size - 1) % size;
+        if (k === 'arrowdown' || k === 's') r = (r + 1) % size;
+        if (k === 'arrowleft' || k === 'a') c = (c + size - 1) % size;
+        if (k === 'arrowright' || k === 'd') c = (c + 1) % size;
+        jogo.sel = r * size + c;
+      }
+      renderizarTudo();
+      return;
+    }
+
+    if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') {
+      e.preventDefault();
+      apagarCelulaSelecionada();
+      return;
+    }
+
+    // Dígitos (suporta Shift+1..9 para alternar nota rapidamente!)
+    let dig = 0;
+    if (/^Digit[1-9]$/.test(e.code)) dig = Number(e.code.slice(5));
+    else if (/^Numpad[1-9]$/.test(e.code)) dig = Number(e.code.slice(6));
+    else if (/^[1-9]$/.test(e.key)) dig = Number(e.key);
+
+    if (dig >= 1 && dig <= size) {
+      e.preventDefault();
+      if (config.modoEntrada === 'digito' && jogo.sel < 0) {
+        jogo.digitoTravado = dig;
+        renderizarTudo();
+      } else if (jogo.sel >= 0) {
+        const notaAgora = e.shiftKey ? !jogo.modoNotas : jogo.modoNotas;
+        aplicarDigitoNaCelula(jogo.sel, dig, notaAgora);
+      }
+    }
+  });
+
+  // Pausa automática ao trocar de aba
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && jogo && !jogo.encerrado && !jogo.pausado && telaJogo.classList.contains('ativa')) {
+      pausarJogo();
+    }
+  });
+
+  // Redimensionamento e tela cheia (PWA / mobile)
+  window.addEventListener('resize', recalcularTamanhoTabuleiro);
+  document.addEventListener('fullscreenchange', recalcularTamanhoTabuleiro);
+  document.addEventListener('webkitfullscreenchange', recalcularTamanhoTabuleiro);
+  document.addEventListener('touchend', e => {
+    if (e.target && e.target.closest && e.target.closest('#btJogosMenu, #btJogosPausa')) return;
+    if (matchMedia('(pointer: coarse)').matches) pedirTelaCheia();
+  }, { passive: true });
+}
+
+/* ============================================================================
+   16. INICIALIZAÇÃO
+   ============================================================================ */
+construirSeletoresTema();
+vincularEventos();
+aplicarConfig();
+atualizarMenu();
+</script>
+</body>
+</html>
