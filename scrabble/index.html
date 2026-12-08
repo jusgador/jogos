@@ -306,7 +306,8 @@
     display: flex; gap: 6px; width: 100%; max-width: var(--tam-tab); flex: none;
   }
   .placar-jog {
-    flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px;
+    flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center; column-gap: 7px;
     background: var(--painel); border: 1.5px solid var(--borda); border-radius: 10px;
     padding: 5px 8px; transition: border-color .2s, background .2s, box-shadow .2s;
   }
@@ -315,20 +316,44 @@
     box-shadow: 0 0 0 1px rgba(227, 181, 91, .35);
   }
   .placar-jog svg { width: 28px; height: 28px; border-radius: 50%; background: rgba(0,0,0,.25); flex: none; }
-  .placar-jog .p-txt { flex: 1; min-width: 0; }
+  .placar-jog .p-txt { min-width: 0; overflow: hidden; }
   .placar-jog .p-nome {
-    font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    display: flex; align-items: center; gap: 4px;
+    font-size: 12px; font-weight: 700; line-height: 1.25;
+    display: flex; align-items: center; gap: 4px; min-width: 0;
   }
-  .placar-jog .p-sub { font-size: 10px; color: var(--fraco); font-family: var(--fonte-mono); }
+  .placar-jog .p-nome-txt {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .placar-jog .p-sub {
+    font-size: 10px; line-height: 1.2; color: var(--fraco); font-family: var(--fonte-mono);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
   .placar-jog .p-pts {
     font: 800 18px/1 var(--fonte-mono); color: var(--ouro); flex: none;
   }
   .placar-jog.vez .p-pts { color: var(--texto); }
   .dot-pensando {
     display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--ouro);
-    animation: pulso 1s infinite;
+    flex: none; animation: pulso 1s infinite;
   }
+  /* 3 ou 4 jogadores: avatar + pontos em cima, nome + subtítulo em largura total embaixo */
+  #placares.compacto { gap: 4px; }
+  #placares.compacto .placar-jog {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    row-gap: 3px; column-gap: 4px; padding: 4px 6px;
+  }
+  #placares.compacto .placar-jog svg {
+    grid-column: 1; grid-row: 1; width: 22px; height: 22px;
+  }
+  #placares.compacto .placar-jog .p-pts {
+    grid-column: 2; grid-row: 1; justify-self: end; font-size: 16px;
+  }
+  #placares.compacto .placar-jog .p-txt {
+    grid-column: 1 / -1; grid-row: 2;
+  }
+  #placares.compacto .placar-jog .p-nome { font-size: 11.5px; line-height: 1.2; }
+  #placares.compacto .placar-jog .p-sub { font-size: 9.5px; line-height: 1.15; }
   @keyframes pulso { 0%,100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.2); } }
 
   /* Moldura e viewport do tabuleiro (suporta zoom suave no celular!) */
@@ -646,10 +671,15 @@
     .hud-topo .titulo-jogo { display: none; }
   }
   @media (max-width: 520px) {
-    .placar-jog { padding: 4px 6px; gap: 5px; }
+    .placar-jog { padding: 4px 6px; column-gap: 5px; }
     .placar-jog svg { width: 24px; height: 24px; }
     .placar-jog .p-nome { font-size: 11px; }
     .placar-jog .p-pts { font-size: 16px; }
+    #placares.compacto .placar-jog { padding: 4px 5px; column-gap: 3px; row-gap: 2px; }
+    #placares.compacto .placar-jog svg { width: 20px; height: 20px; }
+    #placares.compacto .placar-jog .p-pts { font-size: 15px; }
+    #placares.compacto .placar-jog .p-nome { font-size: 11px; }
+    #placares.compacto .placar-jog .p-sub { font-size: 9.5px; }
     .acoes-rack { gap: 4px; }
     .acoes-rack .bt {
       flex-direction: column; gap: 1px; padding: 6px 3px; font-size: 11px; min-width: 0;
@@ -2314,8 +2344,9 @@ function reajustarTamanhoTabuleiro() {
   const vh = window.innerHeight;
   const desktop = vw > 860;
   const dispW = desktop ? vw - 330 : vw - 18;
-  // Reservar espaço para HUD(44) + placares(48) + status(34) + rack(62) + ações(42) + folgas(36)
-  const reservaH = desktop ? 248 : 254;
+  // Reservar espaço para HUD(44) + placares(48..64) + status(34) + rack(62) + ações(42) + folgas(36)
+  const extraPlacar = (G && G.jogadores.length >= 3) ? 26 : 0;
+  const reservaH = (desktop ? 248 : 254) + extraPlacar;
   const dispH = vh - reservaH;
   const tam = Math.max(255, Math.min(dispW, dispH, 620));
   document.documentElement.style.setProperty('--tam-tab', Math.floor(tam) + 'px');
@@ -2402,16 +2433,18 @@ function renderHUD() {
   $('sacoCont').textContent = G.saco.length;
 
   const plc = $('placares');
+  plc.classList.toggle('compacto', G.jogadores.length >= 3);
   plc.innerHTML = '';
   G.jogadores.forEach((j, idx) => {
     const p = pessoaPorId(j.pessoaId);
     const ativo = idx === G.vez && !G.fim;
     const div = document.createElement('div');
     div.className = 'placar-jog' + (ativo ? ' vez' : '');
+    div.title = `${j.nome} — ${j.pts}`;
     const subRelogio = G.relogio > 0 ? formatarTempo(j.tempoRest) : (j.humano ? (G.tipo === 'clube' ? t.voceTag : '') : t.niveis[j.nivel] || '');
     div.innerHTML =
       `${avatarSVG(p)}` +
-      `<div class="p-txt"><div class="p-nome">${esc(j.nome)}${ativo && !j.humano && iaOcupada ? ' <span class="dot-pensando"></span>' : ''}</div>` +
+      `<div class="p-txt"><div class="p-nome"><span class="p-nome-txt">${esc(j.nome)}</span>${ativo && !j.humano && iaOcupada ? '<span class="dot-pensando"></span>' : ''}</div>` +
       `<div class="p-sub">${esc(subRelogio)}</div></div>` +
       `<div class="p-pts">${j.pts}</div>`;
     plc.appendChild(div);
