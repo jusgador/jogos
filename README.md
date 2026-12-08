@@ -18,6 +18,7 @@ Página inicial e jogos, publicados no GitHub Pages: https://jusgador.github.io/
 | Bolhas Arcanas | `bolhas/` |
 | Sudoku | `sudoku/` |
 | Scrabble do Clube | `scrabble/` |
+| Gamão | `gamao/` |
 
 Cada jogo é desenvolvido direto na sua pasta, num único `index.html`. Os jogos começaram em repositórios próprios, e o histórico de cada um veio junto (`git log --follow asas/index.html`).
 
@@ -75,6 +76,7 @@ Roteiro para uma sessão aberta em `D:\dev\jogos` para criar um jogo novo, do co
   | `bolhas-` | Bolhas Arcanas |
   | `sudoku-` | Sudoku |
   | `scrabble-` | Scrabble do Clube |
+  | `gamao-` | Gamão |
 
 ### 2. O arquivo do jogo
 

@@ -1,0 +1,4057 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icone-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#140f0b">
+<title>Gamão</title>
+<!--
+  Gamão — Salão Tradicional em 3D
+  Regras oficiais (barra, retirada, máximo de dados, dado maior, gamão/backgammon,
+  cubo de dobra e regra de Crawford), IA de 5 níveis com expectimax 2-ply no Mestre,
+  Modo Treino com treinador e dicas, 6 lições interativas e 6 desafios táticos.
+  Three.js via CDN (cdn.jsdelivr.net); madeira, marchetaria, peças, dados e sons procedurais.
+  Dados salvos no localStorage com o prefixo "gamao-".
+-->
+<style>
+  :root {
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --bg: #140f0b;
+    --panel: rgba(24, 18, 13, 0.90);
+    --panel-solid: #1b140f;
+    --panel2: rgba(42, 31, 22, 0.92);
+    --border: rgba(235, 198, 134, 0.22);
+    --border-strong: rgba(235, 198, 134, 0.55);
+    --gold: #e6bf78;
+    --cream: #f5eee0;
+    --muted: #b5a690;
+    --green: #79c47c;
+    --red: #e05a52;
+    --amber: #f0a84a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--cream);
+    font: 500 15px/1.42 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  [hidden] { display: none !important; }
+  button {
+    font: inherit; color: inherit; cursor: pointer;
+    background: none; border: 0; padding: 0; margin: 0;
+    touch-action: manipulation;
+  }
+  button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+  #app {
+    position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh;
+    overflow: hidden; user-select: none; -webkit-user-select: none;
+  }
+  #canvas {
+    position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+    touch-action: none; cursor: pointer;
+  }
+  #canvas.grabbing { cursor: grabbing; }
+
+  /* Loading / No WebGL */
+  #loading, #nogl {
+    position: absolute; inset: 0; z-index: 50;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; background: radial-gradient(circle at 50% 42%, #241a12, #110c09 75%);
+    text-align: center; padding: 24px;
+  }
+  .load-logo {
+    font: 700 32px/1.1 Georgia, "Times New Roman", serif;
+    letter-spacing: 0.08em; color: var(--gold);
+  }
+  .load-sub { color: var(--muted); font-size: 14px; }
+  .load-bar { width: 220px; height: 4px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; }
+  .load-bar i { display: block; height: 100%; width: 15%; background: linear-gradient(90deg, var(--gold), #f5d89e); transition: width .25s; }
+
+  /* Shared buttons */
+  .bt {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 8px 14px; border-radius: 10px;
+    background: var(--panel2); border: 1px solid var(--border);
+    color: var(--cream); font-weight: 600; font-size: 14px;
+    transition: border-color .15s, background .15s, transform .1s;
+    backdrop-filter: blur(8px);
+  }
+  .bt:hover:not(:disabled) { border-color: var(--gold); background: rgba(58, 43, 30, 0.95); }
+  .bt:active:not(:disabled) { transform: scale(0.97); }
+  .bt:disabled { opacity: 0.38; cursor: default; }
+  .bt.gold { background: linear-gradient(180deg, #efd093, #d3a252); color: #1a1208; border-color: #f3d79e; font-weight: 700; }
+  .bt.gold:hover:not(:disabled) { background: linear-gradient(180deg, #f6dca6, #deae5f); }
+  .bt.green { background: linear-gradient(180deg, #8fd692, #63ab66); color: #0e1a0f; border-color: #a6e3a8; font-weight: 700; }
+  .bt.red { background: rgba(185, 58, 50, 0.85); color: #fff; border-color: rgba(255, 140, 130, 0.4); }
+  .bt.active { border-color: var(--gold); color: var(--gold); background: rgba(230, 191, 120, 0.16); }
+  .bt.sm { padding: 6px 10px; font-size: 13px; border-radius: 8px; }
+  .bt.icon { width: 38px; height: 38px; padding: 0; border-radius: 10px; font-size: 16px; }
+
+  /* Overlay Menus */
+  .overlay {
+    position: absolute; inset: 0; z-index: 30;
+    display: flex; align-items: center; justify-content: center;
+    padding: max(14px, var(--safe-top)) max(14px, var(--safe-right)) max(14px, var(--safe-bottom)) max(14px, var(--safe-left));
+    background: radial-gradient(circle at 50% 45%, rgba(20, 15, 11, 0.48), rgba(12, 9, 7, 0.82));
+    backdrop-filter: blur(4px);
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+  }
+  .card {
+    width: min(760px, 100%); max-height: 100%;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 18px; padding: 20px 22px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    display: flex; flex-direction: column; gap: 14px;
+    overflow-y: auto; overflow-x: hidden;
+    scrollbar-width: thin; scrollbar-color: rgba(230,191,120,0.35) transparent;
+  }
+  .card.narrow { width: min(460px, 100%); }
+  .head-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 210px; }
+  .brand > div { min-width: 0; }
+  .brand-emblem {
+    width: 46px; height: 46px; border-radius: 12px; flex: none;
+    background: linear-gradient(145deg, #d7a152, #9e6b29);
+    border: 1px solid rgba(255,240,210,0.4);
+    display: grid; place-items: center; box-shadow: inset 0 1px 2px rgba(255,255,255,0.35), 0 4px 12px rgba(0,0,0,0.4);
+  }
+  .brand h1 { margin: 0; font: 700 26px/1.1 Georgia, "Times New Roman", serif; color: var(--gold); letter-spacing: 0.03em; }
+  .brand p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+
+  /* Tabs inside main menu */
+  .tabs {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+    background: rgba(0,0,0,0.28); padding: 4px; border-radius: 12px; border: 1px solid var(--border);
+  }
+  .tab {
+    padding: 8px 6px; border-radius: 9px; font-weight: 600; font-size: 13px;
+    color: var(--muted); text-align: center; transition: background .15s, color .15s;
+  }
+  .tab:hover { color: var(--cream); }
+  .tab.sel { background: linear-gradient(180deg, #efd093, #cfa050); color: #191108; font-weight: 700; }
+
+  .sec-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--gold); margin: 2px 0 6px; font-weight: 700; }
+  .opt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+  .opt-grid.cols4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .opt-grid.cols3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .opt-grid.cols2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sec-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+  .sec-split > * { min-width: 0; }
+  .menu-actions { display: flex; align-items: flex-end; justify-content: flex-end; gap: 8px; padding-top: 18px; }
+  .menu-actions-pvp { display: flex; justify-content: flex-end; margin-top: 14px; }
+  .opt {
+    min-width: 0; overflow-wrap: break-word;
+    padding: 9px 10px; border-radius: 10px; text-align: left;
+    background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+    transition: border-color .15s, background .15s;
+  }
+  .opt:hover { border-color: rgba(230,191,120,0.55); }
+  .opt.sel { border-color: var(--gold); background: rgba(230,191,120,0.16); box-shadow: inset 0 0 0 1px rgba(230,191,120,0.45); }
+  .opt strong { display: block; font-size: 14px; color: var(--cream); }
+  .opt span { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; }
+
+  .resume-bar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 10px 12px; border-radius: 12px;
+    background: linear-gradient(135deg, rgba(121, 196, 124, 0.16), rgba(40, 30, 20, 0.7));
+    border: 1px solid rgba(121, 196, 124, 0.45);
+  }
+  .resume-bar .info { flex: 1; font-size: 13px; }
+  .resume-bar .info strong { color: var(--green); display: block; }
+
+  /* Lists (Lessons / Puzzles) */
+  .list-scroll { display: flex; flex-direction: column; gap: 8px; max-height: min(520px, 56vh); overflow-y: auto; padding-right: 2px; }
+  .list-item {
+    display: flex; align-items: center; gap: 12px; text-align: left;
+    padding: 10px 12px; border-radius: 11px;
+    background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+    transition: border-color .15s, background .15s;
+  }
+  .list-item:hover { border-color: var(--gold); background: rgba(230,191,120,0.10); }
+  .list-num {
+    width: 32px; height: 32px; border-radius: 9px; flex: none;
+    display: grid; place-items: center; font-weight: 700; font-size: 13px;
+    background: rgba(230,191,120,0.16); color: var(--gold); border: 1px solid var(--border);
+  }
+  .list-item.done .list-num { background: rgba(121,196,124,0.22); color: var(--green); border-color: rgba(121,196,124,0.5); }
+  .list-body { flex: 1; min-width: 0; }
+  .list-body strong { display: block; font-size: 14px; color: var(--cream); }
+  .list-body span { display: block; font-size: 12px; color: var(--muted); }
+  .tag {
+    font-size: 11px; padding: 3px 7px; border-radius: 99px; font-weight: 700;
+    background: rgba(255,255,255,0.07); color: var(--muted); white-space: nowrap;
+  }
+  .tag.ok { background: rgba(121,196,124,0.2); color: var(--green); }
+
+  /* In-game HUD */
+  #hud {
+    position: absolute; inset: 0; z-index: 15; pointer-events: none;
+    display: grid; gap: 8px;
+    padding: max(10px, var(--safe-top)) max(12px, var(--safe-right)) max(10px, var(--safe-bottom)) max(12px, var(--safe-left));
+    grid-template-columns: clamp(196px, 23vw, 272px) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  #hud-top, #hud-bottom { display: contents; }
+  #hud-left { grid-column: 1 / 3; grid-row: 1; justify-self: start; min-width: 0; max-width: calc(100% - 200px); }
+  #hud-tools { grid-column: 2; grid-row: 1 / 3; justify-self: end; align-self: start; justify-content: flex-end; }
+  #coach-banner { grid-column: 1; grid-row: 2; align-self: start; max-height: 100%; }
+  #dice-pill { grid-column: 1; grid-row: 3; justify-self: start; align-self: end; }
+  #actions-bar { grid-column: 2; grid-row: 2 / 4; justify-self: end; align-self: end; justify-content: flex-end; }
+  @media (max-aspect-ratio: 1/1) {
+    #hud { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 6px; }
+    #hud-left, #hud-tools, #coach-banner, #actions-bar, #dice-pill { grid-column: 1; max-width: none; }
+    #hud-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; flex-wrap: wrap; grid-row: 1; }
+    #coach-banner { grid-row: 3; align-self: end; max-height: clamp(120px, 24vh, 210px); }
+    #hud-bottom { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; grid-row: 4; }
+    #dice-pill, #actions-bar { grid-row: auto; }
+  }
+  @media (max-height: 480px) and (min-aspect-ratio: 1/1) {
+    #hud { gap: 5px; padding-top: max(6px, var(--safe-top)); padding-bottom: max(6px, var(--safe-bottom)); }
+    #hud-tools, #actions-bar { max-width: 170px; }
+    #coach-banner { grid-row: 2 / 4; padding: 8px 10px; }
+  }
+  .hud-group { display: flex; align-items: center; gap: 6px; pointer-events: auto; flex-wrap: wrap; }
+
+  .score-pill {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 11px; border-radius: 12px; width: fit-content; max-width: 100%;
+    background: var(--panel); border: 1px solid var(--border);
+    backdrop-filter: blur(8px); pointer-events: auto;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+  }
+  .player-box {
+    display: flex; align-items: center; gap: 7px;
+    padding: 3px 8px; border-radius: 8px; transition: background .2s, box-shadow .2s;
+  }
+  .player-box.turn { background: rgba(230,191,120,0.18); box-shadow: inset 0 0 0 1px rgba(230,191,120,0.65); }
+  .stone-dot {
+    width: 18px; height: 18px; border-radius: 50%; flex: none;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+  }
+  .stone-dot.w { background: radial-gradient(circle at 32% 30%, #ffffff, #ebe4d3 70%, #cbc0aa); border: 1px solid rgba(0,0,0,0.22); }
+  .stone-dot.b { background: radial-gradient(circle at 32% 30%, #52423a, #1d1614 65%, #0c0908); border: 1px solid rgba(255,255,255,0.18); }
+  .player-box, .p-meta { min-width: 0; }
+  .p-meta { line-height: 1.15; }
+  .p-name, .p-cap { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .p-name { font-size: 12px; font-weight: 700; }
+  .p-cap { font-size: 11px; color: var(--muted); }
+  .vs-sep { width: 1px; height: 24px; background: var(--border); }
+  .cube-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 26px; height: 24px; padding: 0 6px; border-radius: 6px;
+    background: linear-gradient(145deg, #d7a554, #9b6c26);
+    color: #181006; font-weight: 800; font-size: 12px;
+    border: 1px solid rgba(255,240,205,0.45);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+  }
+
+  /* Evaluation bar (Training mode) */
+  #eval-wrap {
+    display: flex; align-items: center; gap: 8px; margin-top: 6px;
+    padding: 4px 10px; border-radius: 99px;
+    background: var(--panel); border: 1px solid var(--border);
+    backdrop-filter: blur(8px); pointer-events: auto; width: fit-content;
+  }
+  #eval-track {
+    width: 116px; height: 8px; border-radius: 99px; overflow: hidden;
+    background: #231b17; border: 1px solid rgba(255,255,255,0.22); position: relative;
+  }
+  #eval-white {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 50%;
+    background: linear-gradient(90deg, #f3ebda, #d9c5a0); transition: width .35s ease;
+  }
+  #eval-txt { font-size: 11px; font-weight: 700; color: var(--gold); white-space: nowrap; }
+
+  /* Coach / Lesson Banner */
+  #coach-banner {
+    min-width: 0; min-height: 0; overflow: hidden;
+    padding: 10px 13px; border-radius: 13px;
+    background: rgba(24, 18, 13, 0.93); border: 1px solid var(--border-strong);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.35);
+    pointer-events: auto; display: flex; flex-direction: column; gap: 6px;
+  }
+  #coach-banner > * { flex: none; }
+  #coach-banner > .cb-text {
+    flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    scrollbar-width: thin; scrollbar-color: rgba(230,191,120,0.35) transparent;
+  }
+  #coach-banner.danger { border-color: rgba(255,75,62,0.9); }
+  #coach-banner.ok { border-color: rgba(121,196,124,0.8); }
+  #coach-banner.warn { border-color: rgba(240,168,74,0.85); }
+  .cb-title { font-size: 14px; font-weight: 700; color: var(--gold); }
+  .cb-text { font-size: 13px; color: var(--cream); line-height: 1.42; }
+  .cb-text p { margin: 0 0 5px; padding-left: 9px; border-left: 3px solid transparent; }
+  .cb-text p:last-child { margin-bottom: 0; }
+  .cb-text p.danger { border-color: #ff4b3e; }
+  .cb-text p.warn { border-color: #ffb02e; }
+  .cb-text p.good { border-color: #3fd46b; }
+  .cb-text p.info { border-color: #e6bf78; }
+  .cb-text p.mute { color: var(--muted); }
+  .cb-note {
+    font-size: 13px; font-weight: 600; line-height: 1.36; padding: 5px 8px; border-radius: 8px;
+    background: rgba(230,191,120,0.14); border: 1px solid var(--border);
+  }
+  .cb-actions:empty { display: none; }
+  .cb-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+
+  /* Bottom HUD */
+  #dice-pill {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 11px; border-radius: 12px;
+    background: var(--panel); border: 1px solid var(--border);
+    font-size: 12px; color: var(--muted); backdrop-filter: blur(8px);
+    pointer-events: auto; box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+  }
+  .die-chip {
+    width: 26px; height: 26px; border-radius: 6px;
+    display: grid; place-items: center; font-weight: 800; font-size: 14px;
+    background: linear-gradient(145deg, #f8f3e6, #ded2ba);
+    color: #1c140e; border: 1px solid rgba(0,0,0,0.28);
+    box-shadow: 0 2px 5px rgba(0,0,0,0.35);
+    transition: opacity .2s, transform .2s;
+  }
+  .die-chip.black {
+    background: linear-gradient(145deg, #3c2b22, #1b130f);
+    color: var(--gold); border-color: rgba(230,191,120,0.45);
+  }
+  .die-chip.used { opacity: 0.28; transform: scale(0.86); }
+  #actions-bar {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    pointer-events: auto;
+  }
+
+  /* Toast */
+  #toast {
+    position: absolute; left: 50%; bottom: calc(max(14px, var(--safe-bottom)) + 54px);
+    transform: translate(-50%, 8px); opacity: 0; pointer-events: none; z-index: 40;
+    padding: 8px 16px; border-radius: 99px;
+    background: rgba(22, 16, 12, 0.94); border: 1px solid var(--border-strong);
+    color: var(--cream); font-size: 13px; font-weight: 600;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    transition: opacity .22s, transform .22s;
+    text-align: center; max-width: 90vw;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* Modal summary & double offer */
+  .score-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .score-box {
+    min-width: 0;
+    padding: 12px; border-radius: 12px;
+    background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+  }
+  .score-box.win { border-color: var(--gold); background: rgba(230,191,120,0.13); }
+  .score-box h3 { margin: 0 0 6px; display: flex; align-items: center; gap: 8px; font-size: 15px; }
+  .score-box .big { font: 700 28px/1.1 Georgia, serif; color: var(--gold); }
+  .score-box .det { font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.5; }
+
+  .row-inline { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.07); }
+  .row-inline:last-child { border-bottom: 0; }
+  .row-inline > div { min-width: 0; }
+  .row-inline .bt { flex: none; white-space: nowrap; }
+  .row-inline small { display: block; color: var(--muted); font-size: 12px; }
+
+  @media (max-width: 680px) {
+    .overlay {
+      padding: max(10px, var(--safe-top)) max(10px, var(--safe-right)) max(10px, var(--safe-bottom)) max(10px, var(--safe-left));
+    }
+    .card { padding: 14px 12px; border-radius: 14px; gap: 10px; }
+    .brand { min-width: 0; gap: 10px; }
+    .brand-emblem { width: 38px; height: 38px; border-radius: 10px; }
+    .brand h1 { font-size: 20px; }
+    .brand p { font-size: 12px; }
+    .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+    .tab { padding: 7px 6px; font-size: 12.5px; }
+    .sec-split { display: contents; }
+    .sec-split > div { margin-top: 10px; }
+    .opt-grid { gap: 6px; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+    .opt-grid.cols4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .opt { padding: 7px 8px; }
+    .opt strong { font-size: 13px; }
+    .opt span { font-size: 11px; }
+    .menu-actions, .menu-actions-pvp {
+      position: sticky; bottom: -14px; z-index: 2;
+      align-items: stretch;
+      margin: 12px -12px -14px; padding: 10px 12px 14px;
+      width: auto;
+      background: linear-gradient(180deg, rgba(27, 20, 15, 0.88), var(--panel-solid) 28%);
+      border-top: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+    }
+    .menu-actions-pvp .bt { width: 100%; }
+    .score-pill { padding: 5px 8px; gap: 6px; max-width: 100%; }
+    .player-box { padding: 3px 5px; gap: 5px; }
+    .p-name { font-size: 11px; }
+    .p-cap { font-size: 10.5px; }
+    .bt { padding: 7px 11px; font-size: 13px; }
+    .bt.icon { width: 34px; height: 34px; }
+    #eval-track { width: 84px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="canvas" aria-label="Tabuleiro 3D de Gamão"></canvas>
+
+  <!-- Loading -->
+  <div id="loading">
+    <div class="load-logo">GAMÃO</div>
+    <div class="load-sub" id="load-msg">Preparando o salão de madeira nobre...</div>
+    <div class="load-bar"><i id="load-fill"></i></div>
+  </div>
+
+  <!-- WebGL Fallback -->
+  <div id="nogl" hidden>
+    <div class="load-logo">GAMÃO</div>
+    <p style="max-width:420px;color:var(--muted)">Não foi possível iniciar o WebGL 3D neste navegador. Verifique se a aceleração de hardware está ativada.</p>
+    <button class="bt gold" onclick="location.href='../'">◀ Voltar aos Jogos</button>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <!-- In-game HUD -->
+  <div id="hud" hidden>
+    <div id="hud-top">
+      <div id="hud-left">
+        <div class="score-pill">
+          <div class="player-box" id="pbox-w">
+            <span class="stone-dot w"></span>
+            <div class="p-meta">
+              <span class="p-name" id="pname-w">Marfim</span>
+              <span class="p-cap" id="pcap-w">167 pips · 0 fora</span>
+            </div>
+          </div>
+          <div class="vs-sep"></div>
+          <span class="cube-badge" id="hud-cube" title="Valor do Cubo de Dobra">1×</span>
+          <div class="vs-sep" id="sep-cube"></div>
+          <div class="player-box" id="pbox-b">
+            <span class="stone-dot b"></span>
+            <div class="p-meta">
+              <span class="p-name" id="pname-b">Ébano</span>
+              <span class="p-cap" id="pcap-b">167 pips · 0 fora</span>
+            </div>
+          </div>
+        </div>
+        <div id="eval-wrap" hidden>
+          <div id="eval-track"><div id="eval-white"></div></div>
+          <span id="eval-txt">Equilibrado</span>
+        </div>
+      </div>
+
+      <div class="hud-group" id="hud-tools">
+        <button class="bt sm" id="bt-view" title="Alternar câmera 3D / Vista de cima (V)">3D / Topo</button>
+        <button class="bt icon" id="bt-resetcam" title="Centralizar câmera (R)">⌖</button>
+        <button class="bt icon" id="bt-sound" title="Som (M)">🔊</button>
+        <button class="bt icon" id="bt-pause" title="Menu e pausa (Esc)">☰</button>
+      </div>
+    </div>
+
+    <div id="coach-banner" hidden aria-live="polite">
+      <span class="cb-title" id="cb-title"></span>
+      <div class="cb-note" id="cb-note" hidden></div>
+      <div class="cb-text" id="cb-text"></div>
+      <div class="cb-actions" id="cb-actions"></div>
+    </div>
+
+    <div id="hud-bottom">
+      <div id="dice-pill">
+        <span id="dice-label">Aguardando dados</span>
+        <div id="dice-chips" style="display:flex;gap:5px"></div>
+      </div>
+      <div id="actions-bar">
+        <button class="bt gold" id="bt-roll" hidden title="Jogar dados (Espaço)">🎲 Jogar dados</button>
+        <button class="bt sm" id="bt-double" hidden title="Oferecer dobra (D)">×2 Dobrar</button>
+        <button class="bt green" id="bt-confirm" hidden title="Finalizar turno (Espaço)">✓ Confirmar</button>
+        <button class="bt sm" id="bt-swap" hidden title="Inverter ordem dos dados (S)">⇄ Inverter</button>
+        <button class="bt sm" id="bt-hint" hidden title="Pedir dica (H)">💡 Dica</button>
+        <button class="bt sm" id="bt-undo" hidden title="Desfazer movimento (Z)">↩ Desfazer</button>
+        <button class="bt sm" id="bt-resign" title="Desistir da partida">Desistir</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Menu Overlay -->
+  <div class="overlay" id="menu-overlay" hidden>
+    <div class="card">
+      <div class="head-row">
+        <div class="brand">
+          <div class="brand-emblem" aria-hidden="true">
+            <svg width="30" height="30" viewBox="0 0 30 30">
+              <rect x="2" y="3" width="26" height="24" rx="2.5" fill="#4e2a14" stroke="#f5deb3" stroke-width="1"/>
+              <path d="M5 4l3.5 11L12 4ZM18 4l3.5 11L25 4ZM5 26l3.5-11L12 26ZM18 26l3.5-11L25 26Z" fill="#e6c78c" opacity=".88"/>
+              <rect x="14" y="3" width="2" height="24" fill="#2c170b"/>
+              <circle cx="8.5" cy="9" r="3.2" fill="#f7f1e3" stroke="#332010" stroke-width=".7"/>
+              <circle cx="21.5" cy="21" r="3.2" fill="#1e1714" stroke="#e6bf78" stroke-width=".7"/>
+            </svg>
+          </div>
+          <div>
+            <h1>Gamão</h1>
+            <p>Salão tradicional em 3D · Jogue contra a CPU, em 2 jogadores ou treine tática.</p>
+          </div>
+        </div>
+        <button class="bt sm" id="bt-home">◀ Jogos</button>
+      </div>
+
+      <div class="resume-bar" id="resume-bar" hidden>
+        <div class="info">
+          <strong>Partida em andamento</strong>
+          <span id="resume-desc"></span>
+        </div>
+        <button class="bt green sm" id="bt-resume">Continuar</button>
+        <button class="bt sm" id="bt-discard">Descartar</button>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button class="tab sel" data-tab="cpu">Contra CPU</button>
+        <button class="tab" data-tab="pvp">2 Jogadores</button>
+        <button class="tab" data-tab="learn">Aprender</button>
+        <button class="tab" data-tab="puzzles">Desafios</button>
+      </div>
+
+      <!-- Tab: CPU -->
+      <div id="tab-cpu">
+        <div class="sec-label">Duração da partida (pontos)</div>
+        <div class="opt-grid cols4" id="cpu-match">
+          <button class="opt sel" data-val="1"><strong>Única</strong><span>1 jogo rápido</span></button>
+          <button class="opt" data-val="3"><strong>3 pontos</strong><span>Match curto</span></button>
+          <button class="opt" data-val="5"><strong>5 pontos</strong><span>Clube</span></button>
+          <button class="opt" data-val="7"><strong>7 pontos</strong><span>Torneio</span></button>
+        </div>
+
+        <div class="sec-label" style="margin-top:12px">Força da CPU</div>
+        <div class="opt-grid" id="cpu-level">
+          <button class="opt" data-val="1"><strong>Iniciante</strong><span>Relaxado</span></button>
+          <button class="opt sel" data-val="2"><strong>Aprendiz</strong><span>Equilibrado</span></button>
+          <button class="opt" data-val="3"><strong>Clube</strong><span>Sólido</span></button>
+          <button class="opt" data-val="4"><strong>Avançado</strong><span>Tático</span></button>
+          <button class="opt" data-val="5"><strong>Mestre</strong><span>Busca 2-ply</span></button>
+        </div>
+
+        <div class="sec-split">
+          <div>
+            <div class="sec-label">Suas peças</div>
+            <div class="opt-grid cols3" id="cpu-color">
+              <button class="opt sel" data-val="1"><strong>Marfim</strong><span>Claras</span></button>
+              <button class="opt" data-val="2"><strong>Ébano</strong><span>Escuras</span></button>
+              <button class="opt" data-val="0"><strong>Sorteio</strong><span>Aleatório</span></button>
+            </div>
+          </div>
+          <div>
+            <div class="sec-label">Modo</div>
+            <div class="opt-grid cols2" id="cpu-train">
+              <button class="opt sel" data-val="1"><strong>Treino</strong><span>Treinador, barra e dicas</span></button>
+              <button class="opt" data-val="0"><strong>Valendo</strong><span>Sem ajuda · Conta placar</span></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="sec-split">
+          <div>
+            <div class="sec-label">Cubo de Dobra</div>
+            <div class="opt-grid cols2" id="cpu-cube">
+              <button class="opt sel" data-val="1"><strong>Ligado</strong><span>Com regra Crawford</span></button>
+              <button class="opt" data-val="0"><strong>Desligado</strong><span>Só pontuação simples</span></button>
+            </div>
+          </div>
+          <div class="menu-actions">
+            <button class="bt" id="bt-open-cfg">⚙ Opções</button>
+            <button class="bt gold" id="bt-start-cpu" style="flex:1;padding:11px 16px">Iniciar Partida</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab: 2 Players -->
+      <div id="tab-pvp" hidden>
+        <div class="sec-label">Duração (2 jogadores no mesmo aparelho)</div>
+        <div class="opt-grid cols4" id="pvp-match">
+          <button class="opt sel" data-val="1"><strong>Única</strong><span>1 jogo</span></button>
+          <button class="opt" data-val="3"><strong>3 pontos</strong><span>Curto</span></button>
+          <button class="opt" data-val="5"><strong>5 pontos</strong><span>Clube</span></button>
+          <button class="opt" data-val="7"><strong>7 pontos</strong><span>Torneio</span></button>
+        </div>
+        <div class="sec-split">
+          <div>
+            <div class="sec-label">Cubo de Dobra</div>
+            <div class="opt-grid cols2" id="pvp-cube">
+              <button class="opt sel" data-val="1"><strong>Ligado</strong><span>Regra Crawford</span></button>
+              <button class="opt" data-val="0"><strong>Desligado</strong><span>Tradicional</span></button>
+            </div>
+          </div>
+          <div>
+            <div class="sec-label">Ajudas visuais</div>
+            <div class="opt-grid cols2" id="pvp-train">
+              <button class="opt sel" data-val="1"><strong>Treino</strong><span>Pips e treinador</span></button>
+              <button class="opt" data-val="0"><strong>Clássico</strong><span>Tabuleiro limpo</span></button>
+            </div>
+          </div>
+        </div>
+        <div class="menu-actions-pvp">
+          <button class="bt gold" id="bt-start-pvp" style="padding:11px 24px">Iniciar em 2 Jogadores</button>
+        </div>
+      </div>
+
+      <!-- Tab: Learn -->
+      <div id="tab-learn" hidden>
+        <div class="sec-label">Lições práticas no tabuleiro 3D (<span id="learn-prog">0/6</span> concluídas)</div>
+        <div class="list-scroll" id="lesson-list"></div>
+      </div>
+
+      <!-- Tab: Puzzles -->
+      <div id="tab-puzzles" hidden>
+        <div class="sec-label">Desafios táticos de Gamão (<span id="puzzle-prog">0/6</span> resolvidos)</div>
+        <div class="list-scroll" id="puzzle-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Doubling Offer Modal -->
+  <div class="overlay" id="double-overlay" hidden>
+    <div class="card narrow">
+      <div class="head-row">
+        <h2 style="margin:0;color:var(--gold);font-family:Georgia,serif;flex:1" id="dbl-title">Proposta de Dobra</h2>
+      </div>
+      <p id="dbl-desc" style="margin:0;color:var(--cream);font-size:14px;line-height:1.5"></p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+        <button class="bt gold" id="bt-dbl-take" style="flex:1">Aceitar dobra</button>
+        <button class="bt red" id="bt-dbl-drop" style="flex:1">Recusar (ceder jogo)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause / Settings Modal -->
+  <div class="overlay" id="pause-overlay" hidden>
+    <div class="card narrow">
+      <div class="head-row">
+        <h2 style="margin:0;color:var(--gold);font-family:Georgia,serif;flex:1" id="pause-title">Pausa &amp; Opções</h2>
+        <button class="bt sm" id="bt-pause-close">✕ Fechar</button>
+      </div>
+
+      <div>
+        <div class="row-inline">
+          <div><strong>Ambiente do salão</strong><small>Alterna entre mesa de nogueira, tatame tradicional e ardósia zen</small></div>
+          <button class="bt sm" id="cfg-floor">Nogueira</button>
+        </div>
+        <div class="row-inline">
+          <div><strong>Números das casas (1–24)</strong><small>Exibe a numeração gravada em ouro nas bordas do tabuleiro</small></div>
+          <button class="bt sm" id="cfg-coords">Ligado</button>
+        </div>
+        <div class="row-inline">
+          <div><strong>Confirmar fim de turno</strong><small>Pede clique em Confirmar após usar todos os dados (permite repensar o turno)</small></div>
+          <button class="bt sm" id="cfg-confirm">Automático</button>
+        </div>
+        <div class="row-inline">
+          <div><strong>Contagem de Pips</strong><small>Exibe os pips restantes de cada jogador no placar</small></div>
+          <button class="bt sm" id="cfg-pips">Ligado</button>
+        </div>
+        <div class="row-inline">
+          <div><strong>Sons da madeira e dados</strong><small>Dados rolando, estalo das peças e captura no salão</small></div>
+          <button class="bt sm" id="cfg-sound">Ligado</button>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px" id="pause-game-btns">
+        <button class="bt gold" id="bt-pause-resume">Continuar partida</button>
+        <button class="bt" id="bt-pause-menu">Menu do Gamão</button>
+        <button class="bt" id="bt-pause-home">◀ Voltar aos Jogos</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over / Round Result Modal -->
+  <div class="overlay" id="result-overlay" hidden>
+    <div class="card narrow">
+      <div class="head-row">
+        <h2 style="margin:0;color:var(--gold);font-family:Georgia,serif;flex:1" id="res-title">Fim de Jogo</h2>
+      </div>
+      <p id="res-sub" style="margin:0;color:var(--muted);font-size:14px"></p>
+      <div class="score-grid" id="res-grid"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
+        <button class="bt gold" id="bt-res-next" style="flex:1">Próximo jogo</button>
+        <button class="bt" id="bt-res-menu">Menu</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+'use strict';
+
+// ========================================================================
+// CONSTANTES, ARMAZENAMENTO (prefixo "gamao-") E ESTADO GLOBAL
+// ========================================================================
+const WHITE = 1, BLACK = 2;
+const opp = c => (c === WHITE ? BLACK : WHITE);
+const colorName = c => (c === WHITE ? 'Marfim' : 'Ébano');
+const barFrom = c => (c === WHITE ? 25 : 0);
+const offTo = c => (c === WHITE ? 0 : 25);
+
+const LOW_END = (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)
+  || /Android|iPhone|iPad/i.test(navigator.userAgent);
+
+const store = {
+  get(k, def) {
+    try { const v = localStorage.getItem('gamao-' + k); return v ? JSON.parse(v) : def; } catch { return def; }
+  },
+  set(k, v) {
+    try { localStorage.setItem('gamao-' + k, JSON.stringify(v)); } catch {}
+  },
+  del(k) {
+    try { localStorage.removeItem('gamao-' + k); } catch {}
+  }
+};
+
+const cfg = Object.assign({
+  cpuMatch: 1, cpuLevel: 2, cpuColor: 1, cpuTrain: 1, cpuCube: 1,
+  pvpMatch: 1, pvpCube: 1, pvpTrain: 1,
+  floor: 'wood',   // 'wood' | 'tatami' | 'slate'
+  coords: true,
+  confirmTurn: false,
+  showPips: true,
+  sound: true
+}, store.get('cfg', {}));
+
+const progress = Object.assign({
+  lessons: {},
+  puzzles: {},
+  wins: 0,
+  losses: 0
+}, store.get('stats', {}));
+
+const saveCfg = () => store.set('cfg', cfg);
+const saveStats = () => store.set('stats', progress);
+
+const $ = id => document.getElementById(id);
+
+// ========================================================================
+// MOTOR DE REGRAS OFICIAL DO GAMÃO
+// ========================================================================
+function createInitialState(opts = {}) {
+  const pts = new Int8Array(26);
+  // Posição oficial de torneio:
+  // Marfim (WHITE = +1) move 24 -> 1 (casa interna 1..6, retira para 0)
+  // Ébano  (BLACK = -1) move  1 -> 24 (casa interna 19..24, retira para 25)
+  pts[24] = 2;  pts[13] = 5;  pts[8] = 3;   pts[6] = 5;
+  pts[1]  = -2; pts[12] = -5; pts[17] = -3; pts[19] = -5;
+  return {
+    pts,
+    bar: [0, 0, 0],
+    off: [0, 0, 0],
+    turn: WHITE,
+    dice: [],
+    rem: [],
+    usedMask: [],
+    phase: 'roll', // 'roll' | 'move' | 'confirm' | 'double_resp' | 'over'
+    cube: 1,
+    cubeOwner: 0,
+    useCube: opts.useCube !== undefined ? !!opts.useCube : true,
+    matchTarget: opts.matchTarget || 1,
+    matchScore: opts.matchScore ? opts.matchScore.slice() : [0, 0, 0],
+    crawford: !!opts.crawford,
+    crawfordUsed: !!opts.crawfordUsed,
+    turnMoves: [],
+    turnStartSnap: null,
+    history: []
+  };
+}
+
+function cloneCore(st) {
+  return {
+    pts: new Int8Array(st.pts),
+    bar: [0, st.bar[1], st.bar[2]],
+    off: [0, st.off[1], st.off[2]]
+  };
+}
+
+function snapState(st) {
+  return {
+    pts: Array.from(st.pts),
+    bar: st.bar.slice(),
+    off: st.off.slice(),
+    turn: st.turn,
+    dice: st.dice.slice(),
+    rem: st.rem.slice(),
+    usedMask: st.usedMask.slice(),
+    phase: st.phase,
+    cube: st.cube,
+    cubeOwner: st.cubeOwner,
+    useCube: st.useCube,
+    matchTarget: st.matchTarget,
+    matchScore: st.matchScore.slice(),
+    crawford: st.crawford,
+    crawfordUsed: st.crawfordUsed
+  };
+}
+
+function restoreCore(st, snap) {
+  st.pts.set(snap.pts);
+  st.bar[1] = snap.bar[1]; st.bar[2] = snap.bar[2];
+  st.off[1] = snap.off[1]; st.off[2] = snap.off[2];
+}
+
+function ownCount(core, player, pt) {
+  const v = core.pts[pt];
+  return player === WHITE ? (v > 0 ? v : 0) : (v < 0 ? -v : 0);
+}
+
+function oppCount(core, player, pt) {
+  const v = core.pts[pt];
+  return player === WHITE ? (v < 0 ? -v : 0) : (v > 0 ? v : 0);
+}
+
+function allInHome(core, player) {
+  if (core.bar[player] > 0) return false;
+  if (player === WHITE) {
+    for (let p = 7; p <= 24; p++) if (core.pts[p] > 0) return false;
+  } else {
+    for (let p = 1; p <= 18; p++) if (core.pts[p] < 0) return false;
+  }
+  return true;
+}
+
+function hasHigherHomeChecker(core, player, pt) {
+  if (player === WHITE) {
+    for (let p = pt + 1; p <= 6; p++) if (core.pts[p] > 0) return true;
+  } else {
+    for (let p = 19; p < pt; p++) if (core.pts[p] < 0) return true;
+  }
+  return false;
+}
+
+function pipCount(core, player) {
+  let pips = core.bar[player] * 25;
+  if (player === WHITE) {
+    for (let p = 1; p <= 24; p++) if (core.pts[p] > 0) pips += core.pts[p] * p;
+  } else {
+    for (let p = 1; p <= 24; p++) if (core.pts[p] < 0) pips += (-core.pts[p]) * (25 - p);
+  }
+  return pips;
+}
+
+function isPureRace(core) {
+  if (core.bar[WHITE] > 0 || core.bar[BLACK] > 0) return false;
+  let maxW = 0, minB = 25;
+  for (let p = 1; p <= 24; p++) {
+    if (core.pts[p] > 0 && p > maxW) maxW = p;
+    if (core.pts[p] < 0 && p < minB) minB = p;
+  }
+  return maxW < minB;
+}
+
+function listSingleMovesForDie(core, player, die) {
+  const moves = [];
+  const bf = barFrom(player), ot = offTo(player);
+  if (core.bar[player] > 0) {
+    const to = player === WHITE ? (25 - die) : die;
+    if (oppCount(core, player, to) <= 1) {
+      moves.push({ from: bf, to, die, hit: oppCount(core, player, to) === 1 });
+    }
+    return moves;
+  }
+  const canBearOff = allInHome(core, player);
+  for (let p = 1; p <= 24; p++) {
+    if (ownCount(core, player, p) === 0) continue;
+    const rawTo = player === WHITE ? (p - die) : (p + die);
+    if (rawTo >= 1 && rawTo <= 24) {
+      if (oppCount(core, player, rawTo) <= 1) {
+        moves.push({ from: p, to: rawTo, die, hit: oppCount(core, player, rawTo) === 1 });
+      }
+    } else if (canBearOff) {
+      const exact = (player === WHITE && rawTo === 0) || (player === BLACK && rawTo === 25);
+      if (exact || !hasHigherHomeChecker(core, player, p)) {
+        moves.push({ from: p, to: ot, die, hit: false });
+      }
+    }
+  }
+  return moves;
+}
+
+function applyStep(core, player, mv) {
+  const next = cloneCore(core);
+  const s = player === WHITE ? 1 : -1;
+  if (mv.from === barFrom(player)) next.bar[player]--;
+  else next.pts[mv.from] -= s;
+
+  if (mv.to === offTo(player)) {
+    next.off[player]++;
+  } else {
+    if (oppCount(next, player, mv.to) === 1) {
+      next.pts[mv.to] = 0;
+      next.bar[opp(player)]++;
+    }
+    next.pts[mv.to] += s;
+  }
+  return next;
+}
+
+function stateKey(core) {
+  let k = core.bar[1] + ',' + core.bar[2] + ',' + core.off[1] + ',' + core.off[2] + '|';
+  for (let i = 1; i <= 24; i++) k += (core.pts[i] + 20) + '.';
+  return k;
+}
+
+// Gera TODAS as sequências legais maximais respeitando:
+// 1) Usar o maior número possível de dados;
+// 2) Se só puder usar 1 de 2 dados distintos, obrigatoriamente usar o dado maior.
+function generateLegalEndStates(core, player, remDice) {
+  if (!remDice.length) return [];
+  const isDoubles = remDice.length > 2 || (remDice.length === 2 && remDice[0] === remDice[1]);
+  let maxDepth = 0;
+  let results = []; // { core, seq }
+  const seenAtDepth = [new Set(), new Set(), new Set(), new Set(), new Set()];
+
+  function dfs(curCore, avail, seq) {
+    const depth = seq.length;
+    if (depth > maxDepth) {
+      maxDepth = depth;
+      results = [{ core: curCore, seq: seq.slice() }];
+    } else if (depth === maxDepth && depth > 0) {
+      results.push({ core: curCore, seq: seq.slice() });
+    }
+    if (avail.length === 0) return;
+
+    const triedDice = new Set();
+    for (let i = 0; i < avail.length; i++) {
+      const die = avail[i];
+      if (triedDice.has(die)) continue;
+      triedDice.add(die);
+
+      const moves = listSingleMovesForDie(curCore, player, die);
+      if (!moves.length) continue;
+
+      const nextAvail = avail.slice(0, i).concat(avail.slice(i + 1));
+      for (const mv of moves) {
+        const nc = applyStep(curCore, player, mv);
+        const key = stateKey(nc) + ':' + nextAvail.join(',');
+        if (seenAtDepth[depth + 1].has(key)) continue;
+        seenAtDepth[depth + 1].add(key);
+        seq.push(mv);
+        dfs(nc, nextAvail, seq);
+        seq.pop();
+      }
+    }
+  }
+
+  dfs(core, remDice, []);
+  if (maxDepth === 0) return [];
+
+  // Regra oficial do dado maior quando apenas 1 de 2 dados distintos é jogável
+  if (maxDepth === 1 && remDice.length === 2 && remDice[0] !== remDice[1]) {
+    const hi = Math.max(remDice[0], remDice[1]);
+    const hiOnly = results.filter(r => r.seq[0].die === hi);
+    if (hiOnly.length > 0) results = hiOnly;
+  }
+
+  // Deduplica por estado final mantendo a melhor sequência representativa
+  const byEnd = new Map();
+  for (const r of results) {
+    const k = stateKey(r.core);
+    if (!byEnd.has(k)) byEnd.set(k, r);
+  }
+  return Array.from(byEnd.values());
+}
+
+// Para interação humana: dado um ponto de origem `from`, retorna mapa `to -> seq`
+// cobrindo movimentos de 1 dado E atalhos de 2..4 dados com a mesma peça,
+// garantindo estritamente as regras oficiais (máximo de dados + dado maior).
+function computeHumanLegalTargets(core, player, remDice) {
+  // Primeiro descobre o número máximo global de dados jogáveis a partir do estado atual
+  const endStates = generateLegalEndStates(core, player, remDice);
+  if (!endStates.length) return { maxLen: 0, byFrom: new Map() };
+  const maxLen = endStates[0].seq.length;
+  const mustUseDie = (maxLen === 1 && remDice.length === 2 && remDice[0] !== remDice[1])
+    ? Math.max(remDice[0], remDice[1]) : 0;
+
+  // Cache de "quantos dados ainda podem ser jogados a partir de (core, avail)"
+  const memoMax = new Map();
+  function maxPlayable(c, avail) {
+    if (!avail.length) return 0;
+    const key = stateKey(c) + '|' + avail.slice().sort((a, b) => b - a).join(',');
+    if (memoMax.has(key)) return memoMax.get(key);
+    let best = 0;
+    const tried = new Set();
+    for (let i = 0; i < avail.length; i++) {
+      const d = avail[i];
+      if (tried.has(d)) continue;
+      tried.add(d);
+      const mvs = listSingleMovesForDie(c, player, d);
+      if (!mvs.length) continue;
+      const na = avail.slice(0, i).concat(avail.slice(i + 1));
+      for (const mv of mvs) {
+        const sub = 1 + maxPlayable(applyStep(c, player, mv), na);
+        if (sub > best) best = sub;
+        if (best === avail.length) { memoMax.set(key, best); return best; }
+      }
+    }
+    memoMax.set(key, best);
+    return best;
+  }
+
+  const byFrom = new Map(); // from -> Map(to -> seq)
+  function addRoute(from, to, seq) {
+    if (!byFrom.has(from)) byFrom.set(from, new Map());
+    const m = byFrom.get(from);
+    if (!m.has(to)) {
+      m.set(to, seq);
+    } else {
+      // Prefere rota que bate peça no caminho ou usa menos dados (ou o dado na ordem atual)
+      const prev = m.get(to);
+      const prevHits = prev.filter(s => s.hit).length;
+      const curHits = seq.filter(s => s.hit).length;
+      if (seq.length < prev.length || (seq.length === prev.length && curHits > prevHits)) {
+        m.set(to, seq);
+      }
+    }
+  }
+
+  // Explora movimentos de 1 passo e encadeados da MESMA peça
+  function exploreSamePiece(startFrom, curFrom, curCore, avail, seq) {
+    const tried = new Set();
+    for (let i = 0; i < avail.length; i++) {
+      const die = avail[i];
+      if (tried.has(die)) continue;
+      tried.add(die);
+      if (seq.length === 0 && mustUseDie && die !== mustUseDie) continue;
+
+      const mvs = listSingleMovesForDie(curCore, player, die);
+      const na = avail.slice(0, i).concat(avail.slice(i + 1));
+      for (const mv of mvs) {
+        if (mv.from !== curFrom) continue;
+        const nc = applyStep(curCore, player, mv);
+        const canFinish = (seq.length + 1 + maxPlayable(nc, na)) === maxLen;
+        if (!canFinish) continue;
+        const nextSeq = seq.concat([mv]);
+        addRoute(startFrom, mv.to, nextSeq);
+        // Continua encadeando a mesma peça se ainda não saiu do tabuleiro
+        if (mv.to !== offTo(player) && na.length > 0 && nc.bar[player] === 0) {
+          exploreSamePiece(startFrom, mv.to, nc, na, nextSeq);
+        }
+      }
+    }
+  }
+
+  if (core.bar[player] > 0) {
+    exploreSamePiece(barFrom(player), barFrom(player), core, remDice, []);
+  } else {
+    for (let p = 1; p <= 24; p++) {
+      if (ownCount(core, player, p) > 0) {
+        exploreSamePiece(p, p, core, remDice, []);
+      }
+    }
+  }
+
+  return { maxLen, byFrom };
+}
+
+function checkGameOutcome(core) {
+  if (core.off[WHITE] < 15 && core.off[BLACK] < 15) return null;
+  const winner = core.off[WHITE] >= 15 ? WHITE : BLACK;
+  const loser = opp(winner);
+  let mult = 1, label = 'Vitória simples';
+  if (core.off[loser] === 0) {
+    let inWinnerHome = core.bar[loser] > 0;
+    if (!inWinnerHome) {
+      if (winner === WHITE) {
+        for (let p = 1; p <= 6; p++) if (core.pts[p] < 0) inWinnerHome = true;
+      } else {
+        for (let p = 19; p <= 24; p++) if (core.pts[p] > 0) inWinnerHome = true;
+      }
+    }
+    if (inWinnerHome) { mult = 3; label = 'Backgammon (Triplo!)'; }
+    else { mult = 2; label = 'Gamão (Duplo!)'; }
+  }
+  return { winner, loser, mult, label };
+}
+
+// ========================================================================
+// INTELIGÊNCIA ARTIFICIAL (AVALIAÇÃO POSICIONAL + 2-PLY EXPECTIMAX + CUBO)
+// ========================================================================
+// Contagem exata de combinações (em 36) para atingir uma distância d (1..12)
+const DIRECT_SHOTS = [0, 11, 12, 14, 15, 15, 17, 6, 6, 5, 3, 2, 3];
+const DISTINCT_ROLLS = [];
+for (let a = 1; a <= 6; a++) {
+  for (let b = a; b <= 6; b++) {
+    DISTINCT_ROLLS.push({ dice: a === b ? [a, a, a, a] : [a, b], weight: a === b ? 1 : 2 });
+  }
+}
+
+function homeBoardStrength(core, player) {
+  let pts = 0, weight = 0;
+  if (player === WHITE) {
+    for (let p = 1; p <= 6; p++) {
+      if (core.pts[p] >= 2) { pts++; weight += (p === 5 || p === 4) ? 1.35 : (p === 6 || p === 3 ? 1.1 : 0.85); }
+    }
+  } else {
+    for (let p = 19; p <= 24; p++) {
+      if (core.pts[p] <= -2) { pts++; weight += (p === 20 || p === 21) ? 1.35 : (p === 19 || p === 22 ? 1.1 : 0.85); }
+    }
+  }
+  return { count: pts, weight };
+}
+
+function longestPrime(core, player) {
+  let best = 0, cur = 0, bestStart = 0;
+  for (let p = 1; p <= 24; p++) {
+    if (ownCount(core, player, p) >= 2) {
+      cur++;
+      if (cur > best) { best = cur; bestStart = p - cur + 1; }
+    } else cur = 0;
+  }
+  // Verifica se há peças adversárias presas atrás da barreira
+  let trapped = 0;
+  if (best >= 3) {
+    if (player === WHITE) {
+      for (let p = 1; p < bestStart; p++) trapped += oppCount(core, player, p);
+      trapped += core.bar[BLACK];
+    } else {
+      for (let p = bestStart + best; p <= 24; p++) trapped += oppCount(core, player, p);
+      trapped += core.bar[WHITE];
+    }
+  }
+  return { len: best, trapped };
+}
+
+// Retorna score sob a ótica de `player` (positivo = bom para `player`)
+function evaluatePosition(core, player) {
+  const enemy = opp(player);
+  if (core.off[player] >= 15) return 500 + (core.off[enemy] === 0 ? 120 : 0);
+  if (core.off[enemy] >= 15) return -500 - (core.off[player] === 0 ? 120 : 0);
+
+  const myPips = pipCount(core, player);
+  const opPips = pipCount(core, enemy);
+  const race = isPureRace(core);
+
+  if (race) {
+    let sc = (opPips - myPips) * 1.15;
+    sc += (core.off[player] - core.off[enemy]) * 5.2;
+    // Penaliza desperdício na retirada (lacunas e pilhas altas nas casas baixas)
+    const homeRange = player === WHITE ? [1, 6] : [19, 24];
+    for (let p = homeRange[0]; p <= homeRange[1]; p++) {
+      const n = ownCount(core, player, p);
+      if (n > 4) sc -= (n - 4) * 0.9;
+    }
+    return sc;
+  }
+
+  let score = (opPips - myPips) * 0.42;
+  score += (core.off[player] - core.off[enemy]) * 3.4;
+
+  const myHome = homeBoardStrength(core, player);
+  const opHome = homeBoardStrength(core, enemy);
+
+  // Força da casa interna
+  score += myHome.weight * 5.8 - opHome.weight * 5.8;
+  if (myHome.count === 6 && core.bar[enemy] > 0) score += 45;
+  if (opHome.count === 6 && core.bar[player] > 0) score -= 45;
+
+  // Barra (peças capturadas)
+  score += core.bar[enemy] * (11 + myHome.count * 4.2);
+  score -= core.bar[player] * (11 + opHome.count * 4.2);
+
+  // Barreiras (Primes)
+  const myPrime = longestPrime(core, player);
+  const opPrime = longestPrime(core, enemy);
+  const primeTable = [0, 0, 0, 5.5, 13, 25, 42];
+  score += primeTable[Math.min(6, myPrime.len)] * (myPrime.trapped > 0 ? 1.35 : 0.65);
+  score -= primeTable[Math.min(6, opPrime.len)] * (opPrime.trapped > 0 ? 1.35 : 0.65);
+
+  // Casas estratégicas, âncoras, construtores, pilhas excessivas e blots expostos
+  for (let p = 1; p <= 24; p++) {
+    const myN = ownCount(core, player, p);
+    const opN = oppCount(core, player, p);
+    const distHome = player === WHITE ? p : (25 - p); // 1..6 = própria casa; 19..24 = casa adversária
+
+    if (myN >= 2) {
+      if (distHome === 7) score += 5.2; // Bar point (ponto da barra)
+      else if (distHome === 8) score += 3.2;
+      else if (distHome === 20) score += 6.2; // Golden anchor (âncora dourada)
+      else if (distHome === 21 || distHome === 18) score += 4.2;
+      else if (distHome >= 19 && distHome <= 23) score += 2.6;
+      if (myN > 5 && distHome > 2) score -= (myN - 5) * 1.4; // Penaliza torres desperdiçadas
+    } else if (myN === 1) {
+      // Calcula exposição real a tiros adversários (diretos e indiretos)
+      let shotRisk = 0;
+      if (core.bar[enemy] > 0) {
+        const entryD = player === WHITE ? p : (25 - p);
+        if (entryD >= 1 && entryD <= 6) shotRisk += 11;
+      }
+      for (let d = 1; d <= 12; d++) {
+        const fromPt = player === WHITE ? (p - d) : (p + d);
+        if (fromPt >= 1 && fromPt <= 24 && oppCount(core, player, fromPt) > 0) {
+          shotRisk = Math.min(28, shotRisk + (d <= 6 ? 11 : 4.5));
+        }
+      }
+      if (shotRisk > 0) {
+        const lossFactor = (25 - distHome) * 0.45 + opHome.count * 2.1 + 3.5;
+        score -= (shotRisk / 36) * lossFactor * 1.65;
+      } else if (distHome >= 7 && distHome <= 11) {
+        score += 1.2; // Construtor seguro
+      }
+    }
+
+    if (opN >= 2) {
+      const opDist = 25 - distHome;
+      if (opDist === 7) score -= 5.2;
+      else if (opDist === 20) score -= 6.2;
+      else if (opDist === 21 || opDist === 18) score -= 4.2;
+    } else if (opN === 1) {
+      let myShot = 0;
+      if (core.bar[player] > 0) {
+        const entryD = player === WHITE ? (25 - p) : p;
+        if (entryD >= 1 && entryD <= 6) myShot += 11;
+      }
+      for (let d = 1; d <= 12; d++) {
+        const fromPt = player === WHITE ? (p + d) : (p - d);
+        if (fromPt >= 1 && fromPt <= 24 && ownCount(core, player, fromPt) > 0) {
+          myShot = Math.min(28, myShot + (d <= 6 ? 11 : 4.5));
+        }
+      }
+      if (myShot > 0) {
+        const gainFactor = distHome * 0.42 + myHome.count * 1.8 + 3.0;
+        score += (myShot / 36) * gainFactor * 1.3;
+      }
+    }
+  }
+
+  return score;
+}
+
+function winProbability(core, player) {
+  const sc = evaluatePosition(core, player);
+  return 1 / (1 + Math.exp(-sc / 26));
+}
+
+function chooseBestTurn(core, player, remDice, level = 3) {
+  const candidates = generateLegalEndStates(core, player, remDice);
+  if (!candidates.length) return null;
+  if (candidates.length === 1) return candidates[0];
+
+  const scored = candidates.map(c => ({
+    cand: c,
+    score: evaluatePosition(c.core, player)
+  }));
+  scored.sort((a, b) => b.score - a.score);
+
+  // Nível 1 (Iniciante): ruído forte para parecer um jogador relaxado
+  if (level <= 1) {
+    const noisy = scored.map(s => ({ cand: s.cand, score: s.score + (Math.random() - 0.5) * 28 }));
+    noisy.sort((a, b) => b.score - a.score);
+    return noisy[0].cand;
+  }
+  // Nível 2 (Aprendiz): ruído moderado
+  if (level === 2) {
+    const noisy = scored.map(s => ({ cand: s.cand, score: s.score + (Math.random() - 0.5) * 11 }));
+    noisy.sort((a, b) => b.score - a.score);
+    return noisy[0].cand;
+  }
+  // Nível 3 (Clube): 1-ply limpo com leve variação entre empates técnicos
+  if (level === 3) {
+    const top = scored.filter(s => s.score >= scored[0].score - 1.2);
+    return top[Math.floor(Math.random() * top.length)].cand;
+  }
+  // Nível 4 (Avançado): 1-ply preciso
+  if (level === 4) {
+    return scored[0].cand;
+  }
+  // Nível 5 (Mestre): Expectimax 2-ply nos 5 melhores candidatos sobre todos os 21 lançamentos
+  const topK = scored.slice(0, Math.min(5, scored.length));
+  const enemy = opp(player);
+  let bestCand = topK[0].cand, bestExp = -1e9;
+  for (const item of topK) {
+    if (item.cand.core.off[player] >= 15) return item.cand;
+    let total = 0;
+    for (const r of DISTINCT_ROLLS) {
+      const oppTurns = generateLegalEndStates(item.cand.core, enemy, r.dice);
+      if (!oppTurns.length) {
+        total += r.weight * evaluatePosition(item.cand.core, player);
+      } else {
+        let worstForMe = 1e9;
+        for (const ot of oppTurns) {
+          const val = evaluatePosition(ot.core, player);
+          if (val < worstForMe) worstForMe = val;
+        }
+        total += r.weight * worstForMe;
+      }
+    }
+    const avg = total / 36;
+    if (avg > bestExp) { bestExp = avg; bestCand = item.cand; }
+  }
+  return bestCand;
+}
+
+function describeMoveReason(before, after, seq, player) {
+  const hits = seq.filter(m => m.hit).length;
+  const bears = seq.filter(m => m.to === offTo(player)).length;
+  const enters = seq.filter(m => m.from === barFrom(player)).length;
+  const madeHome = [];
+  const r0 = player === WHITE ? 1 : 19, r1 = player === WHITE ? 6 : 24;
+  for (let p = r0; p <= r1; p++) {
+    if (ownCount(before, player, p) < 2 && ownCount(after, player, p) >= 2) madeHome.push(p);
+  }
+  const parts = [];
+  if (enters) parts.push(enters > 1 ? `entra ${enters} peças da barra` : 'entra da barra');
+  if (hits) parts.push(hits > 1 ? `bate ${hits} peças adversárias` : 'bate peça adversária');
+  if (bears) parts.push(bears > 1 ? `retira ${bears} peças` : 'retira peça com segurança');
+  if (madeHome.length) parts.push(`fecha casa ${madeHome.join(' e ')} na área interna`);
+  if (!parts.length) {
+    if (isPureRace(after)) parts.push('avança na corrida sem desperdiçar dados');
+    else parts.push('melhora a estrutura e reduz peças expostas');
+  }
+  return parts.join(', ') + '.';
+}
+
+// ========================================================================
+// LIÇÕES E DESAFIOS TÁTICOS
+// ========================================================================
+function makeCustomCore(wPts, bPts, wBar = 0, bBar = 0, wOff = 0, bOff = 0) {
+  const pts = new Int8Array(26);
+  for (const [p, n] of wPts) pts[p] = n;
+  for (const [p, n] of bPts) pts[p] = -n;
+  return { pts, bar: [0, wBar, bBar], off: [0, wOff, bOff] };
+}
+
+const LESSONS = [
+  {
+    id: 'l1', num: 1, title: 'Fechar o Ponto de Ouro (Casa 5)',
+    sub: 'Abertura 3-1: a melhor jogada clássica do Gamão.',
+    dice: [3, 1],
+    setup: () => makeCustomCore([[24,2],[13,5],[8,3],[6,5]], [[1,2],[12,5],[17,3],[19,5]]),
+    prompt: 'Você tirou 3 e 1 na abertura! Mova uma peça da casa 8 e outra da casa 6 para fechar a casa 5 — o ponto mais valioso do tabuleiro.',
+    hint: 'Mova 8 → 5 (com o 3) e 6 → 5 (com o 1).',
+    validate: (core) => core.pts[5] >= 2,
+    success: 'Perfeito! A casa 5 segura as peças adversárias lá atrás e prepara uma barreira imbatível.'
+  },
+  {
+    id: 'l2', num: 2, title: 'Bater uma peça exposta (Blot)',
+    sub: 'Ataque uma peça solitária e envie o adversário para a barra.',
+    dice: [4, 2],
+    setup: () => makeCustomCore([[13,4],[9,2],[8,3],[6,4],[24,2]], [[1,2],[5,1],[12,4],[17,3],[19,5]]),
+    prompt: 'O Ébano deixou uma peça sozinha na casa 5! Use o 4 (de 9→5) para bater nela e depois proteja sua peça na casa 5 usando o 2 (de 7? Não, de 6→4 ou cubra 9→5 e 8→6? Melhor: 9→5 e 7→5!).',
+    // Ajusta setup para ter peças em 9 e 7 para bater E cobrir na casa 5!
+    setupFix: () => makeCustomCore([[13,3],[9,2],[7,2],[6,6],[24,2]], [[1,2],[5,1],[12,4],[17,3],[19,5]]),
+    promptFix: 'O Ébano deixou uma peça solitária na casa 5! Bata nela com 9 → 5 (dado 4) e cubra com 7 → 5 (dado 2) para fechar a casa!',
+    hint: 'Clique na casa 9 e vá para 5; depois clique na casa 7 e vá para 5.',
+    validate: (core) => core.pts[5] >= 2 && core.bar[BLACK] >= 1,
+    success: 'Excelente! Você mandou o adversário para a barra E fechou a casa 5 ao mesmo tempo.'
+  },
+  {
+    id: 'l3', num: 3, title: 'Entrar da Barra',
+    sub: 'Quando tem peça na barra, ela precisa entrar antes de qualquer outra.',
+    dice: [5, 3],
+    setup: () => makeCustomCore([[13,4],[8,3],[6,5],[24,2]], [[1,2],[12,5],[17,3],[19,3],[22,2]], 1, 0),
+    prompt: 'Você tem 1 peça na barra central e a casa 22 está fechada pelo Ébano. Entre pela casa 20 (dado 5) e avance ou proteja!',
+    hint: 'Clique na barra central (sua peça no meio) e entre na casa 20 (dado 5). Depois use o 3 livremente.',
+    validate: (core) => core.bar[WHITE] === 0,
+    success: 'Muito bem! Você voltou ao jogo entrando pela casa aberta (20) enquanto a 22 estava bloqueada.'
+  },
+  {
+    id: 'l4', num: 4, title: 'Construir uma Barreira (Prime)',
+    sub: 'Quatro ou mais casas fechadas seguidas prendem o adversário.',
+    dice: [6, 1],
+    setup: () => makeCustomCore([[13,3],[8,3],[7,2],[6,3],[5,2],[24,2]], [[1,2],[12,5],[17,3],[19,5]]),
+    prompt: 'Você já fechou 8, 7, 6 e 5! Com 6 e 1, traga uma peça de 13 → 7 e feche a casa 4 (ou 13 → 7 → 6? Melhor: 13→7 com 6 e 5→4? Não, tenha construtores em 10 e 5!).',
+    setupFix: () => makeCustomCore([[13,2],[10,2],[8,2],[7,2],[6,3],[5,2],[24,2]], [[1,2],[12,5],[17,3],[19,5]]),
+    promptFix: 'Você já tem casas fechadas em 8, 7, 6 e 5. Use 6 e 1 para fechar a casa 4 (10 → 4 e 5 → 4? Não, 10→4 usa 6, e 5→4 deixaria blot — use 10→4 e 6→5 ou 7→6? Melhor: coloque 2 peças em 10 e 3 em 5!).',
+    setupFinal: () => makeCustomCore([[13,2],[10,2],[8,2],[7,2],[6,2],[5,3],[24,2]], [[1,2],[12,5],[17,3],[19,5]]),
+    promptFinal: 'Você já tem uma barreira de 4 casas (8, 7, 6 e 5). Com 6 e 1, feche a casa 4 (10 → 4 e 5 → 4) para formar uma barreira de 5 casas seguidas!',
+    hint: 'Mova 10 → 4 (dado 6) e 5 → 4 (dado 1).',
+    validate: (core) => core.pts[8] >= 2 && core.pts[7] >= 2 && core.pts[6] >= 2 && core.pts[5] >= 2 && core.pts[4] >= 2,
+    success: 'Magnífico! Uma barreira de 5 casas seguidas (4 a 8) dificulta muito a fuga das peças do Ébano na casa 1.'
+  },
+  {
+    id: 'l5', num: 5, title: 'Retirada Segura (Bear-off)',
+    sub: 'Com todas as peças nas casas 1 a 6, comece a retirá-las para a bandeja.',
+    dice: [6, 4],
+    setup: () => makeCustomCore([[6,3],[5,3],[4,3],[3,2],[2,2],[1,2]], [[20,4],[21,4],[22,3],[23,2],[24,2]]),
+    prompt: 'Todas as suas 15 peças estão na casa interna (1–6)! Retire uma peça da casa 6 e outra da casa 4 clicando na bandeja à direita.',
+    hint: 'Selecione a casa 6 e clique na bandeja de saída à direita; repita com a casa 4.',
+    validate: (core) => core.off[WHITE] >= 2,
+    success: 'Isso mesmo! Sempre que o dado coincide com a casa (ou é maior que a casa mais alta ocupada), você retira a peça.'
+  },
+  {
+    id: 'l6', num: 6, title: 'Retirada com Dado Maior',
+    sub: 'Quando não há peças nas casas mais altas, dados altos retiram da casa mais alta.',
+    dice: [6, 5],
+    setup: () => makeCustomCore([[4,2],[3,3],[2,2],[1,2]], [[21,3],[22,3],[23,3],[24,2]], 0, 0, 6, 4),
+    prompt: 'Sua peça mais alta está na casa 4, e você tirou 6 e 5. Como não há peças em 6 nem 5, ambos os dados podem retirar peças da casa 4!',
+    hint: 'Selecione a casa 4 e clique na bandeja à direita duas vezes para retirar ambas as peças.',
+    validate: (core) => core.off[WHITE] >= 8,
+    success: 'Dominou a regra! Quando o dado excede sua maior casa ocupada, ele sempre retira da casa mais alta disponível.'
+  }
+];
+
+const PUZZLES = [
+  {
+    id: 'p1', num: 1, title: 'Fechar a Casa 4 na Abertura',
+    sub: 'Dados 4-2 · Clássico instantâneo de abertura.',
+    dice: [4, 2],
+    setup: () => makeCustomCore([[24,2],[13,5],[8,3],[6,5]], [[1,2],[12,5],[17,3],[19,5]]),
+    prompt: 'Com 4-2 na abertura, faça a jogada padrão dos mestres: feche sua casa 4!',
+    hint: 'Mova 8 → 4 (4) e 6 → 4 (2).',
+    validate: (core) => core.pts[4] >= 2
+  },
+  {
+    id: 'p2', num: 2, title: 'Duplo Ataque na Casa Interna',
+    sub: 'Dados 3-2 · Duas peças adversárias vulneráveis.',
+    dice: [3, 2],
+    setup: () => makeCustomCore([[13,4],[9,2],[8,2],[6,4],[5,1],[24,2]], [[1,1],[3,1],[12,5],[17,3],[19,5]]),
+    prompt: 'O Ébano deixou duas peças expostas em 3 e 1! Bata em AMBAS neste mesmo turno (5 → 3 → 1? Ou 6 → 3 e 3 → 1!).',
+    hint: 'Bata na casa 3 (6 → 3 com o 3) e continue batendo na casa 1 (3 → 1 com o 2)!',
+    validate: (core) => core.bar[BLACK] >= 2
+  },
+  {
+    id: 'p3', num: 3, title: 'A Barreira Impenetrável (6-Prime)',
+    sub: 'Dados 5-1 · Feche 6 casas consecutivas!',
+    dice: [5, 1],
+    setup: () => makeCustomCore([[13,2],[9,2],[8,2],[7,2],[6,2],[5,3],[3,2]], [[1,2],[12,5],[17,3],[19,5]]),
+    prompt: 'Falta apenas a casa 4 para completar uma barreira de 6 casas seguidas (3 a 8) — impossível de pular! Feche a casa 4.',
+    hint: 'Mova 9 → 4 (5) e 5 → 4 (1) para completar a barreira 3–8!',
+    validate: (core) => [3,4,5,6,7,8].every(p => core.pts[p] >= 2)
+  },
+  {
+    id: 'p4', num: 4, title: 'Fuga com Dupla 6-6',
+    sub: 'Dados 6-6 · Salve as duas peças de trás e feche o ponto da barra.',
+    dice: [6, 6, 6, 6],
+    setup: () => makeCustomCore([[24,2],[13,5],[8,3],[6,5]], [[1,2],[12,5],[17,3],[19,5]]),
+    prompt: 'Abertura dos sonhos com 6-6! Traga as duas peças de 24 → 18 e feche sua casa 7 (13 → 7 duas vezes).',
+    hint: 'Mova duas peças de 24 → 18 e duas peças de 13 → 7.',
+    validate: (core) => core.pts[18] >= 2 && core.pts[7] >= 2
+  },
+  {
+    id: 'p5', num: 5, title: 'Retirada sem Deixar Tiro',
+    sub: 'Dados 6-2 · Há peças adversárias espreitando na casa 1.',
+    dice: [6, 2],
+    setup: () => makeCustomCore([[6,2],[5,2],[4,2],[3,2],[2,2]], [[1,2],[20,4],[21,4],[22,3],[23,2]], 0, 0, 5, 0),
+    prompt: 'Cuidado! O Ébano ainda está na sua casa 1. Se você retirar da 6 e da 2, deixará peças expostas! Use 6-2 retirando 1 peça sem deixar nenhum blot.',
+    hint: 'Mova 6 → 4 (com o 2) e depois retire 6 → fora (com o 6)! Assim a casa 6 esvazia completamente sem deixar nenhuma peça solta.',
+    validate: (core) => {
+      for (let p = 2; p <= 6; p++) if (core.pts[p] === 1) return false;
+      return core.off[WHITE] >= 6;
+    }
+  },
+  {
+    id: 'p6', num: 6, title: 'Âncora Dourada (Casa 20)',
+    sub: 'Dados 4-4 · Domine a casa 20 do adversário.',
+    dice: [4, 4, 4, 4],
+    setup: () => makeCustomCore([[24,2],[13,5],[8,3],[6,5]], [[1,2],[12,5],[17,3],[19,5]]),
+    prompt: 'Com 4-4 na abertura, conquiste a Âncora Dourada na casa 20 (24 → 20 duas vezes) e avance para a casa 9 (13 → 9 duas vezes) ou feche a casa 5!',
+    hint: 'Mova duas peças de 24 → 20 (âncora dourada) e duas de 13 → 9 (ou 9 → 5).',
+    validate: (core) => core.pts[20] >= 2 && core.pts[24] === 0
+  }
+];
+
+// Normaliza setup/prompt das lições com fix
+for (const L of LESSONS) {
+  if (L.setupFinal) L.setup = L.setupFinal;
+  else if (L.setupFix) L.setup = L.setupFix;
+  if (L.promptFinal) L.prompt = L.promptFinal;
+  else if (L.promptFix) L.prompt = L.promptFix;
+}
+
+// ========================================================================
+// SÍNTESE DE ÁUDIO PROCEDURAL (SALÃO DE MADEIRA, DADOS E PEÇAS)
+// ========================================================================
+let actx = null, audioIn = null;
+function ensureAudio() {
+  if (!cfg.sound) return null;
+  if (!actx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    actx = new AC();
+  }
+  if (actx.state === 'suspended') actx.resume().catch(() => {});
+  return actx;
+}
+
+function makeRoomIR(ctx) {
+  const sr = ctx.sampleRate, len = Math.floor(sr * 0.36);
+  const ir = ctx.createBuffer(2, len, sr);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = ir.getChannelData(ch);
+    let lp = 0, e = 0;
+    for (let i = Math.floor(0.004 * sr); i < len; i++) {
+      const t = i / sr;
+      const a = Math.min(0.92, 0.36 + t * 3.1);
+      lp += (1 - a) * ((Math.random() * 2 - 1) - lp);
+      d[i] = lp * 0.48 * Math.exp(-t / 0.044);
+      e += d[i] * d[i];
+    }
+    const g = 1 / Math.sqrt(e || 1);
+    for (let i = 0; i < len; i++) d[i] *= g;
+  }
+  return ir;
+}
+
+function audioBus(ctx) {
+  if (audioIn) return audioIn;
+  audioIn = ctx.createGain();
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -9; comp.knee.value = 8; comp.ratio.value = 4;
+  const conv = ctx.createConvolver();
+  conv.buffer = makeRoomIR(ctx);
+  const wet = ctx.createGain();
+  wet.gain.value = 0.14;
+  audioIn.connect(comp);
+  audioIn.connect(conv).connect(wet).connect(comp);
+  comp.connect(ctx.destination);
+  return audioIn;
+}
+
+function playWoodTap(pitch = 1, gain = 0.5, delay = 0) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const sr = ctx.sampleRate, len = Math.floor(sr * 0.11);
+  const buf = ctx.createBuffer(1, len, sr);
+  const d = buf.getChannelData(0);
+  const f1 = 420 * pitch, f2 = 1150 * pitch, f3 = 2350 * pitch;
+  for (let i = 0; i < len; i++) {
+    const t = i / sr;
+    const click = (Math.random() * 2 - 1) * Math.exp(-t / 0.0022) * 0.55;
+    const body = Math.sin(2 * Math.PI * f1 * t) * Math.exp(-t / 0.016) * 0.42
+      + Math.sin(2 * Math.PI * f2 * t) * Math.exp(-t / 0.010) * 0.30
+      + Math.sin(2 * Math.PI * f3 * t) * Math.exp(-t / 0.005) * 0.18;
+    d[i] = (click + body) * gain;
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(audioBus(ctx));
+  src.start(ctx.currentTime + delay);
+}
+
+function playDiceRollSound() {
+  if (!cfg.sound) return;
+  const times = [0, 0.065, 0.14, 0.23, 0.31, 0.41, 0.49];
+  times.forEach((t, idx) => {
+    const p = 1.45 + Math.random() * 0.55;
+    const g = Math.max(0.12, 0.42 - idx * 0.045);
+    playWoodTap(p, g, t + Math.random() * 0.018);
+  });
+}
+
+function playHitSound() {
+  playWoodTap(0.76, 0.72, 0);
+  playWoodTap(1.18, 0.36, 0.055);
+}
+
+function playBearOffSound() {
+  playWoodTap(1.38, 0.46, 0);
+  playWoodTap(1.75, 0.25, 0.045);
+}
+
+function playChime(win = true) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const notes = win ? [523.25, 659.25, 783.99, 1046.5] : [392.0, 349.23, 311.13];
+  notes.forEach((freq, i) => {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = freq;
+    const t0 = ctx.currentTime + i * 0.095;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.14, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.45);
+    osc.connect(g).connect(audioBus(ctx));
+    osc.start(t0);
+    osc.stop(t0 + 0.48);
+  });
+}
+
+// ========================================================================
+// CARREGAMENTO THREE.JS + CENA 3D DO SALÃO TRADICIONAL
+// ========================================================================
+const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js';
+const canvas = $('canvas');
+
+function setLoad(pct, msg) {
+  $('load-fill').style.width = Math.round(pct * 100) + '%';
+  if (msg) $('load-msg').textContent = msg;
+}
+
+let THREE;
+try {
+  setLoad(0.25, 'Carregando motor 3D...');
+  THREE = await import(THREE_URL);
+} catch (err) {
+  $('loading').hidden = true;
+  $('nogl').hidden = false;
+  throw err;
+}
+
+let renderer;
+try {
+  setLoad(0.45, 'Iluminando o salão tradicional...');
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW_END, powerPreference: 'high-performance', precision: 'highp' });
+} catch {
+  $('loading').hidden = true;
+  $('nogl').hidden = false;
+  throw new Error('WebGL indisponível');
+}
+
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LOW_END ? 1.75 : 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.04;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#17110c');
+scene.fog = new THREE.Fog('#17110c', 7.2, 18.0);
+
+const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 40);
+
+function ctx2d(c) {
+  return c.getContext('2d', { willReadFrequently: true });
+}
+
+function makeCanvasTex(w, h, draw, srgb = true) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  draw(ctx2d(c), w, h);
+  const t = new THREE.CanvasTexture(c);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+function makeNoise2(seed) {
+  const p = new Float32Array(512);
+  let s = seed | 0 || 1;
+  for (let i = 0; i < 512; i++) {
+    s = (s * 16807) % 2147483647;
+    p[i] = s / 2147483647;
+  }
+  const h = (a, b) => p[(((a * 57 + b * 131) & 511) + 512) & 511];
+  return (x, y) => {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi;
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const a = h(xi, yi) + (h(xi + 1, yi) - h(xi, yi)) * u;
+    const b = h(xi, yi + 1) + (h(xi + 1, yi + 1) - h(xi, yi + 1)) * u;
+    return a + (b - a) * v;
+  };
+}
+
+function fbm2(n, x, y, oct = 3) {
+  let sum = 0, amp = 0.5, freq = 1, norm = 0;
+  for (let i = 0; i < oct; i++) {
+    sum += n(x * freq, y * freq) * amp;
+    norm += amp; amp *= 0.5; freq *= 2.03;
+  }
+  return sum / norm;
+}
+
+function heightToNormalTex(heights, w, h, strength = 2.0, wrap = true) {
+  return makeCanvasTex(w, h, (g) => {
+    const img = g.createImageData(w, h);
+    const d = img.data;
+    const idx = (x, y) => {
+      const xx = wrap ? ((x % w) + w) % w : Math.max(0, Math.min(w - 1, x));
+      const yy = wrap ? ((y % h) + h) % h : Math.max(0, Math.min(h - 1, y));
+      return yy * w + xx;
+    };
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const dx = (heights[idx(x + 1, y)] - heights[idx(x - 1, y)]) * strength;
+        const dy = (heights[idx(x, y + 1)] - heights[idx(x, y - 1)]) * strength;
+        const inv = 1 / Math.hypot(-dx, -dy, 1);
+        const o = (y * w + x) * 4;
+        d[o] = (-dx * inv * 0.5 + 0.5) * 255;
+        d[o + 1] = (-dy * inv * 0.5 + 0.5) * 255;
+        d[o + 2] = (inv * 0.5 + 0.5) * 255;
+        d[o + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+  }, false);
+}
+
+// Ambiente PMREM procedural (salão quente com painéis luminosos e luminária de teto)
+{
+  const es = new THREE.Scene();
+  es.background = new THREE.Color('#1c140e');
+  es.add(new THREE.Mesh(
+    new THREE.BoxGeometry(12, 6, 12),
+    new THREE.MeshBasicMaterial({ color: '#2b1f15', side: THREE.BackSide })
+  ));
+  const panelMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.28, 0.98) });
+  for (const [x, y, z, ry] of [
+    [-5.8, 1.4, 0, Math.PI / 2],
+    [5.8, 1.4, 0, -Math.PI / 2],
+    [0, 1.5, -5.8, 0],
+    [0, 1.4, 5.8, Math.PI]
+  ]) {
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 2.7), panelMat);
+    p.position.set(x, y, z); p.rotation.y = ry; es.add(p);
+  }
+  const lamp = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.2, 2.6),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(4.2, 3.7, 2.95), side: THREE.DoubleSide })
+  );
+  lamp.position.set(0.2, 2.95, 0.15);
+  lamp.rotation.x = Math.PI / 2;
+  es.add(lamp);
+
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const rt = pmrem.fromScene(es, 0.025);
+  pmrem.dispose();
+  es.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+  scene.environment = rt.texture;
+  scene.environmentIntensity = 0.92;
+}
+
+// Iluminação quente do salão (mesma paleta do Baduk/Go)
+scene.add(new THREE.HemisphereLight('#fff2dc', '#3a2819', 0.58));
+const keyLight = new THREE.DirectionalLight('#fff4e2', 1.55);
+keyLight.position.set(1.55, 4.1, 1.65);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(LOW_END ? 1024 : 2048, LOW_END ? 1024 : 2048);
+keyLight.shadow.bias = -0.0004;
+keyLight.shadow.normalBias = 0.008;
+keyLight.shadow.radius = 2.5;
+Object.assign(keyLight.shadow.camera, { left: -2.6, right: 2.6, top: 2.4, bottom: -2.4, near: 1.0, far: 9.5 });
+keyLight.shadow.camera.updateProjectionMatrix();
+scene.add(keyLight);
+
+const fillLight = new THREE.DirectionalLight('#f4d2a4', 0.45);
+fillLight.position.set(-2.8, 1.35, 1.4);
+scene.add(fillLight);
+
+const rimLight = new THREE.DirectionalLight('#ffd7a2', 0.42);
+rimLight.position.set(-1.6, 1.9, -2.2);
+scene.add(rimLight);
+
+// ========================================================================
+// DIMENSÕES DO TABULEIRO DE GAMÃO EM 3D
+// ========================================================================
+const PLAY_Y = 0.0;
+const CASE_BASE_Y = -0.088;
+const FLOOR_Y = -0.102;
+const PT_W = 0.165;
+const HALF_W = PT_W * 6;         // 0.990
+const BAR_W = 0.150;
+const PLAY_EDGE_X = BAR_W / 2 + HALF_W; // 1.065
+const DIV_W = 0.036;
+const BAY_W = 0.176;             // Bandeja direita (retirada) e prateleira esquerda (cubo)
+const RIM_T = 0.064;
+const RIM_H = 0.088;
+const PLAY_D = 1.68;
+const HALF_D = PLAY_D / 2;       // 0.84
+const TOTAL_W = (PLAY_EDGE_X + DIV_W + BAY_W + RIM_T) * 2; // ~2.682
+const TOTAL_D = PLAY_D + RIM_T * 2;                        // ~1.808
+
+const CHK_R = 0.070;
+const CHK_H = 0.033;
+const CHK_STEP = 0.138;
+const CHK_EDGE_Z = HALF_D - CHK_R - 0.018;
+
+// Coordenadas (x, zSign) de cada casa 1..24
+function pointGeom(p) {
+  if (p >= 1 && p <= 6) {
+    return { x: BAR_W / 2 + (6.5 - p) * PT_W, zSign: 1 };
+  }
+  if (p >= 7 && p <= 12) {
+    return { x: -(BAR_W / 2 + (p - 6.5) * PT_W), zSign: 1 };
+  }
+  if (p >= 13 && p <= 18) {
+    return { x: -(BAR_W / 2 + (18.5 - p) * PT_W), zSign: -1 };
+  }
+  // 19..24
+  return { x: BAR_W / 2 + (p - 18.5) * PT_W, zSign: -1 };
+}
+
+function checkerPosOnPoint(p, idx) {
+  const { x, zSign } = pointGeom(p);
+  let layer = 0, slot = idx;
+  if (idx < 5) { layer = 0; slot = idx; }
+  else if (idx < 9) { layer = 1; slot = (idx - 5) + 0.5; }
+  else if (idx < 12) { layer = 2; slot = (idx - 9) + 1.0; }
+  else { layer = 3; slot = (idx - 12) + 1.5; }
+  const z = zSign * (CHK_EDGE_Z - slot * CHK_STEP);
+  const y = PLAY_Y + layer * (CHK_H + 0.0015);
+  return { x, y, z };
+}
+
+function checkerPosOnBar(player, idx) {
+  const zSign = player === WHITE ? 1 : -1;
+  const layer = Math.floor(idx / 3);
+  const slot = idx % 3;
+  const z = zSign * (0.20 + slot * (CHK_R * 2.02));
+  const y = PLAY_Y + 0.044 + layer * (CHK_H + 0.0015);
+  return { x: 0, y, z };
+}
+
+function checkerPosOnTray(player, idx) {
+  const trayX = PLAY_EDGE_X + DIV_W + BAY_W * 0.5;
+  const zSign = player === WHITE ? 1 : -1;
+  // Peças empilhadas de lado (em pé na bandeja), exatamente como num gamão de luxo!
+  const step = 0.044;
+  const startZ = zSign * (HALF_D - 0.055);
+  const z = startZ - zSign * idx * step;
+  const y = PLAY_Y + CHK_R + 0.004;
+  return { x: trayX, y, z, upright: true };
+}
+
+setLoad(0.62, 'Entalhando a marchetaria de madeira...');
+
+// ========================================================================
+// TEXTURAS PROCEDURAIS DO SALÃO (NOGUEIRA, TATAME, ARDÓSIA, SHOJI)
+// ========================================================================
+const darkPlankAssets = (() => {
+  const w = 512, h = 512;
+  const n1 = makeNoise2(13), n2 = makeNoise2(59);
+  const heights = new Float32Array(w * h);
+  const plankW = 64;
+  const colorTex = makeCanvasTex(w, h, (g) => {
+    const img = g.createImageData(w, h), d = img.data;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const pl = Math.floor(x / plankW), px = x % plankW;
+        const py = (y + ((pl * 173) % h)) % h;
+        const seam = (px <= 1 || px >= plankW - 1 || py <= 1) ? 1 : 0;
+        const warp = fbm2(n1, (x + pl * 31) / 36, (y + pl * 77) / 140, 3) * 8;
+        const ring = Math.sin((px * 0.42 + warp) * 0.85) * 0.5 + 0.5;
+        const tone = 0.88 + n2(pl * 3.7, 1.3) * 0.24;
+        const streak = (n2(x * 0.22, y * 0.04) - 0.5) * 0.12;
+        const k = (0.76 + ring * 0.18 + streak) * tone * (seam ? 0.42 : 1.0);
+        const i = y * w + x, o = i * 4;
+        d[o] = Math.max(8, Math.min(255, 72 * k));
+        d[o + 1] = Math.max(6, Math.min(255, 48 * k));
+        d[o + 2] = Math.max(5, Math.min(255, 31 * k));
+        d[o + 3] = 255;
+        heights[i] = seam ? 0.12 : (0.52 + ring * 0.08 + streak * 0.25);
+      }
+    }
+    g.putImageData(img, 0, 0);
+  }, true);
+  colorTex.wrapS = colorTex.wrapT = THREE.RepeatWrapping;
+  const normalTex = heightToNormalTex(heights, w, h, 1.7, true);
+  normalTex.wrapS = normalTex.wrapT = THREE.RepeatWrapping;
+  return { colorTex, normalTex };
+})();
+
+const tatamiAssets = (() => {
+  const w = 512, h = 512;
+  const n1 = makeNoise2(41), n2 = makeNoise2(97);
+  const heights = new Float32Array(w * h);
+  const heriPx = 16;
+  const colorTex = makeCanvasTex(w, h, (g) => {
+    const img = g.createImageData(w, h), d = img.data;
+    for (let y = 0; y < h; y++) {
+      const stalkShift = (n1(y * 0.21, 3.7) - 0.5) * 14 + (n2(y * 0.62, 1.1) - 0.5) * 6;
+      const weaveRow = Math.sin(y * Math.PI * 0.65);
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x, o = i * 4;
+        const inHeri = x < heriPx || x >= w - heriPx;
+        if (inHeri) {
+          const dia = ((x + y) % 10 < 5) ^ ((x - y + 2048) % 10 < 5) ? 1 : 0;
+          const tex = (n2(x * 0.5, y * 0.5) - 0.5) * 8 + dia * 4.5;
+          d[o] = 31 + tex; d[o + 1] = 34 + tex; d[o + 2] = 30 + tex; d[o + 3] = 255;
+          heights[i] = 0.56 + dia * 0.03;
+        } else {
+          const macro = (fbm2(n1, x / 160, y / 180, 3) - 0.5) * 15;
+          const rib = Math.sin((x + (y & 2)) * 0.42) * 0.5 + 0.5;
+          const weave = (weaveRow * 0.35 + (rib - 0.5) * 0.65) * 7.5;
+          const v = stalkShift * 0.55 + macro + weave;
+          d[o] = Math.max(20, Math.min(255, 97 + v * 0.92));
+          d[o + 1] = Math.max(20, Math.min(255, 94 + v * 0.88));
+          d[o + 2] = Math.max(20, Math.min(255, 67 + v * 0.66));
+          d[o + 3] = 255;
+          heights[i] = 0.5 + (weaveRow * 0.08 + (rib - 0.5) * 0.14) * 0.6;
+        }
+      }
+    }
+    g.putImageData(img, 0, 0);
+  }, true);
+  const normalTex = heightToNormalTex(heights, w, h, 1.3, false);
+  return { colorTex, normalTex };
+})();
+
+const slateAssets = (() => {
+  const w = 512, h = 512;
+  const n1 = makeNoise2(83), n2 = makeNoise2(149);
+  const heights = new Float32Array(w * h);
+  const colorTex = makeCanvasTex(w, h, (g) => {
+    const img = g.createImageData(w, h), d = img.data;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const lx = x % 256, ly = y % 256;
+        const grout = (lx < 3 || ly < 3) ? 1 : 0;
+        const mineral = (fbm2(n1, x / 54, y / 54, 4) - 0.5) * 20;
+        const fine = (n2(x * 0.35, y * 0.35) - 0.5) * 7;
+        const base = grout ? 24 : (46 + mineral + fine);
+        const i = y * w + x, o = i * 4;
+        d[o] = Math.max(12, Math.min(255, base * 0.96));
+        d[o + 1] = Math.max(12, Math.min(255, base));
+        d[o + 2] = Math.max(14, Math.min(255, base * 1.06));
+        d[o + 3] = 255;
+        heights[i] = grout ? 0.15 : (0.55 + mineral * 0.012);
+      }
+    }
+    g.putImageData(img, 0, 0);
+  }, true);
+  colorTex.wrapS = colorTex.wrapT = THREE.RepeatWrapping; colorTex.repeat.set(9, 9);
+  const normalTex = heightToNormalTex(heights, w, h, 1.6, true);
+  normalTex.wrapS = normalTex.wrapT = THREE.RepeatWrapping; normalTex.repeat.set(9, 9);
+  return { colorTex, normalTex };
+})();
+
+const floorGroup = new THREE.Group();
+scene.add(floorGroup);
+
+// Piso 1: Mesa / Salão de Madeira Nogueira
+const woodFloorMesh = (() => {
+  const c = darkPlankAssets.colorTex.clone(); c.needsUpdate = true; c.repeat.set(10, 10);
+  const n = darkPlankAssets.normalTex.clone(); n.needsUpdate = true; n.repeat.set(10, 10);
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(26, 26),
+    new THREE.MeshPhysicalMaterial({ map: c, normalMap: n, normalScale: new THREE.Vector2(0.55, 0.55), roughness: 0.54, metalness: 0.03, clearcoat: 0.16, clearcoatRoughness: 0.45 })
+  );
+  m.rotation.x = -Math.PI / 2; m.position.y = FLOOR_Y; m.receiveShadow = true;
+  floorGroup.add(m);
+  return m;
+})();
+
+// Piso 2: Tatame Tradicional (irmão do Baduk/Go)
+const tatamiGroup = new THREE.Group();
+floorGroup.add(tatamiGroup);
+{
+  const U = 2.4, matH = 0.03, gap = 0.008;
+  const edgeMat = new THREE.MeshStandardMaterial({ color: '#21221e', roughness: 0.92 });
+  const specs = [[0,0,false,'#f6f3e8'],[0,-U,false,'#ece8dc'],[-1.5*U,-0.5*U,true,'#f2efe3'],[1.5*U,-0.5*U,true,'#ebe7da'],[-U,U,false,'#ede9dd'],[U,U,false,'#f4f0e4']];
+  for (const [cx, cz, isVert, tint] of specs) {
+    const geo = new THREE.BoxGeometry(U - gap, matH, 2 * U - gap);
+    const topM = new THREE.MeshStandardMaterial({ color: tint, map: tatamiAssets.colorTex, normalMap: tatamiAssets.normalTex, normalScale: new THREE.Vector2(0.45, 0.45), roughness: 0.89 });
+    const m = new THREE.Mesh(geo, [edgeMat, edgeMat, topM, edgeMat, edgeMat, edgeMat]);
+    m.position.set(cx, FLOOR_Y - matH / 2, cz);
+    if (!isVert) m.rotation.y = Math.PI / 2;
+    m.receiveShadow = true;
+    tatamiGroup.add(m);
+  }
+  const sub = new THREE.Mesh(new THREE.PlaneGeometry(28, 28), new THREE.MeshStandardMaterial({ color: '#1b130d', roughness: 0.9 }));
+  sub.rotation.x = -Math.PI / 2; sub.position.y = FLOOR_Y - 0.028;
+  tatamiGroup.add(sub);
+}
+
+// Piso 3: Ardósia Zen
+const slateFloorMesh = (() => {
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(26, 26),
+    new THREE.MeshStandardMaterial({ map: slateAssets.colorTex, normalMap: slateAssets.normalTex, normalScale: new THREE.Vector2(0.65, 0.65), roughness: 0.78, metalness: 0.06 })
+  );
+  m.rotation.x = -Math.PI / 2; m.position.y = FLOOR_Y; m.receiveShadow = true;
+  floorGroup.add(m);
+  return m;
+})();
+
+// Painéis Shoji / Salão acolhedor ao fundo
+{
+  const shojiTex = makeCanvasTex(512, 512, (g, w, h) => {
+    const grad = g.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, '#4d3e2d'); grad.addColorStop(0.55, '#66513a'); grad.addColorStop(1, '#3a2c1e');
+    g.fillStyle = grad; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#20150d';
+    for (let c = 0; c <= 4; c++) { const x = Math.round(c / 4 * w); g.fillRect(x - (c === 0 || c === 4 ? 10 : 4), 0, c === 0 || c === 4 ? 20 : 8, h); }
+    for (let r = 0; r <= 6; r++) { const y = Math.round(r / 6 * h); g.fillRect(0, y - (r === 0 || r === 6 ? 12 : 4), w, r === 0 || r === 6 ? 24 : 8); }
+    g.fillStyle = '#24180f'; g.fillRect(0, h * 0.78, w, h * 0.22);
+  }, true);
+  shojiTex.wrapS = THREE.RepeatWrapping; shojiTex.repeat.set(3, 1);
+  const shojiMat = new THREE.MeshStandardMaterial({ map: shojiTex, emissive: new THREE.Color('#5a4228'), emissiveMap: shojiTex, emissiveIntensity: 0.42, roughness: 0.92 });
+  for (const [x, z, ry] of [[0, -6.4, 0], [-6.4, 0, Math.PI / 2], [6.4, 0, -Math.PI / 2], [0, 6.4, Math.PI]]) {
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(12.8, 3.8), shojiMat);
+    wall.position.set(x, FLOOR_Y + 1.85, z); wall.rotation.y = ry;
+    scene.add(wall);
+  }
+}
+
+function applyFloorStyle() {
+  woodFloorMesh.visible = cfg.floor === 'wood';
+  tatamiGroup.visible = cfg.floor === 'tatami';
+  slateFloorMesh.visible = cfg.floor === 'slate';
+}
+applyFloorStyle();
+
+// ========================================================================
+// CAIXA DE GAMÃO EM MADEIRA NOBRE, MARCHETARIA E FERRAGENS DE LATÃO
+// ========================================================================
+const boardGroup = new THREE.Group();
+scene.add(boardGroup);
+
+// Madeira nobre da moldura (Nogueira / Mogno polido)
+const frameWoodTex = (() => {
+  const w = 512, h = 512, n = makeNoise2(73);
+  return makeCanvasTex(w, h, (g) => {
+    const img = g.createImageData(w, h), d = img.data;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const warp = fbm2(n, x / 40, y / 180, 3) * 10;
+        const ring = Math.sin((x * 0.22 + warp) * 0.9) * 0.5 + 0.5;
+        const fine = (n(x * 0.3, y * 0.05) - 0.5) * 0.14;
+        const k = 0.72 + ring * 0.24 + fine;
+        const o = (y * w + x) * 4;
+        d[o] = Math.min(255, 110 * k);
+        d[o + 1] = Math.min(255, 66 * k);
+        d[o + 2] = Math.min(255, 36 * k);
+        d[o + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+  }, true);
+})();
+
+const frameMat = new THREE.MeshPhysicalMaterial({
+  map: frameWoodTex, roughness: 0.38, metalness: 0.04, clearcoat: 0.42, clearcoatRoughness: 0.26
+});
+const darkTrimMat = new THREE.MeshPhysicalMaterial({
+  color: '#2c180e', map: frameWoodTex, roughness: 0.42, metalness: 0.04, clearcoat: 0.35, clearcoatRoughness: 0.3
+});
+const brassMat = new THREE.MeshStandardMaterial({
+  color: '#d9b162', roughness: 0.26, metalness: 0.88
+});
+const feltBayMat = new THREE.MeshStandardMaterial({
+  color: '#291b13', roughness: 0.92, metalness: 0.02
+});
+
+// Superfície interna de marchetaria (madeira Kaya clara + 24 triângulos em ébano e mogno)
+function makePlayfieldTex(side) {
+  // side: -1 (esquerda: casas 7..12 embaixo, 13..18 em cima), +1 (direita: 1..6 embaixo, 19..24 em cima)
+  const w = 1024, h = 1024;
+  const n = makeNoise2(side < 0 ? 19 : 37);
+  return makeCanvasTex(w, h, (g) => {
+    // Base de madeira Kaya dourada (mesma alma quente do Baduk!)
+    const img = g.createImageData(w, h), d = img.data;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const warp = fbm2(n, x / 90, y / 220, 3) * 6;
+        const grain = Math.sin((x * 0.14 + warp) * 0.75) * 0.5 + 0.5;
+        const fine = (n(x * 0.24, y * 0.04) - 0.5) * 10;
+        const k = 0.91 + grain * 0.11;
+        const o = (y * w + x) * 4;
+        d[o] = Math.max(0, Math.min(255, 208 * k + fine));
+        d[o + 1] = Math.max(0, Math.min(255, 165 * k + fine * 0.8));
+        d[o + 2] = Math.max(0, Math.min(255, 108 * k + fine * 0.55));
+        d[o + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+
+    // 6 triângulos no topo + 6 triângulos embaixo
+    const pw = w / 6;
+    const tipH = h * 0.425;
+    for (let i = 0; i < 6; i++) {
+      // Topo (y = 0 -> tipH)
+      const topPt = side < 0 ? (13 + i) : (19 + i);
+      const botPt = side < 0 ? (12 - i) : (6 - i);
+      drawMarquetryPoint(g, i * pw, 0, pw, tipH, 1, topPt % 2 === 1);
+      drawMarquetryPoint(g, i * pw, h, pw, tipH, -1, botPt % 2 === 1);
+    }
+
+    // Sombra sutil nas bordas internas da moldura (ambient occlusion natural)
+    const ao = 26;
+    const gradTop = g.createLinearGradient(0, 0, 0, ao);
+    gradTop.addColorStop(0, 'rgba(18,10,5,0.42)'); gradTop.addColorStop(1, 'rgba(18,10,5,0)');
+    g.fillStyle = gradTop; g.fillRect(0, 0, w, ao);
+    const gradBot = g.createLinearGradient(0, h, 0, h - ao);
+    gradBot.addColorStop(0, 'rgba(18,10,5,0.42)'); gradBot.addColorStop(1, 'rgba(18,10,5,0)');
+    g.fillStyle = gradBot; g.fillRect(0, h - ao, w, ao);
+    const gradL = g.createLinearGradient(0, 0, ao, 0);
+    gradL.addColorStop(0, 'rgba(18,10,5,0.34)'); gradL.addColorStop(1, 'rgba(18,10,5,0)');
+    g.fillStyle = gradL; g.fillRect(0, 0, ao, h);
+    const gradR = g.createLinearGradient(w, 0, w - ao, 0);
+    gradR.addColorStop(0, 'rgba(18,10,5,0.34)'); gradR.addColorStop(1, 'rgba(18,10,5,0)');
+    g.fillStyle = gradR; g.fillRect(w - ao, 0, ao, h);
+  }, true);
+}
+
+function drawMarquetryPoint(g, x0, yBase, pw, len, dir, isDark) {
+  const pad = 3.5;
+  const cx = x0 + pw * 0.5;
+  const yTip = yBase + dir * len;
+  g.save();
+  g.beginPath();
+  g.moveTo(x0 + pad, yBase);
+  g.lineTo(x0 + pw - pad, yBase);
+  g.lineTo(cx, yTip);
+  g.closePath();
+
+  const grad = g.createLinearGradient(cx, yBase, cx, yTip);
+  if (isDark) {
+    // Jacarandá / Ébano profundo
+    grad.addColorStop(0, '#3a2216');
+    grad.addColorStop(0.6, '#2d1910');
+    grad.addColorStop(1, '#22120b');
+  } else {
+    // Mogno carmesim / Terracota nobre
+    grad.addColorStop(0, '#8d3a27');
+    grad.addColorStop(0.65, '#762e1e');
+    grad.addColorStop(1, '#5e2316');
+  }
+  g.fillStyle = grad;
+  g.fill();
+
+  // Filete dourado fino de marchetaria nas bordas do triângulo
+  g.strokeStyle = isDark ? 'rgba(232,194,126,0.34)' : 'rgba(248,220,166,0.42)';
+  g.lineWidth = 2.6;
+  g.stroke();
+  g.restore();
+}
+
+// Monta a caixa 3D completa
+{
+  // Base maciça sob todo o tabuleiro
+  const baseH = PLAY_Y - CASE_BASE_Y;
+  const baseMesh = new THREE.Mesh(new THREE.BoxGeometry(TOTAL_W, baseH, TOTAL_D), frameMat);
+  baseMesh.position.set(0, CASE_BASE_Y + baseH / 2, 0);
+  baseMesh.castShadow = true; baseMesh.receiveShadow = true;
+  boardGroup.add(baseMesh);
+
+  // 4 pés discretos de latão/feltro
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.062, CASE_BASE_Y - FLOOR_Y, 16), brassMat);
+    foot.position.set(sx * (TOTAL_W / 2 - 0.14), (CASE_BASE_Y + FLOOR_Y) / 2, sz * (TOTAL_D / 2 - 0.14));
+    foot.castShadow = true;
+    boardGroup.add(foot);
+  }
+
+  // Dois painéis de marchetaria (esquerdo e direito)
+  for (const side of [-1, 1]) {
+    const tex = makePlayfieldTex(side);
+    const mat = new THREE.MeshPhysicalMaterial({
+      map: tex, roughness: 0.42, metalness: 0.02, clearcoat: 0.25, clearcoatRoughness: 0.34
+    });
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W, PLAY_D), mat);
+    plane.rotation.x = -Math.PI / 2;
+    plane.position.set(side * (BAR_W / 2 + HALF_W / 2), PLAY_Y + 0.001, 0);
+    plane.receiveShadow = true;
+    boardGroup.add(plane);
+  }
+
+  // Barra central (elevada com sulco de dobradiça)
+  const barH = 0.044;
+  const barMesh = new THREE.Mesh(new THREE.BoxGeometry(BAR_W, barH, PLAY_D), darkTrimMat);
+  barMesh.position.set(0, PLAY_Y + barH / 2, 0);
+  barMesh.castShadow = true; barMesh.receiveShadow = true;
+  boardGroup.add(barMesh);
+
+  // Linha fina da dobra central + 2 dobradiças de latão
+  const seam = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.004, TOTAL_D - 0.02), new THREE.MeshStandardMaterial({ color: '#140b06', roughness: 0.9 }));
+  seam.position.set(0, PLAY_Y + barH + 0.001, 0);
+  boardGroup.add(seam);
+  for (const sz of [-1, 1]) {
+    const hinge = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.012, 0.095), brassMat);
+    hinge.position.set(0, PLAY_Y + barH + 0.005, sz * (HALF_D - 0.06));
+    hinge.castShadow = true;
+    boardGroup.add(hinge);
+    const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.105, 10), brassMat);
+    pin.rotation.x = Math.PI / 2;
+    pin.position.set(0, PLAY_Y + barH + 0.011, sz * (HALF_D - 0.06));
+    boardGroup.add(pin);
+  }
+
+  // Paredes internas (separam a área de jogo das bandejas laterais)
+  for (const sx of [-1, 1]) {
+    const div = new THREE.Mesh(new THREE.BoxGeometry(DIV_W, RIM_H * 0.78, PLAY_D), frameMat);
+    div.position.set(sx * (PLAY_EDGE_X + DIV_W / 2), PLAY_Y + RIM_H * 0.39, 0);
+    div.castShadow = true; div.receiveShadow = true;
+    boardGroup.add(div);
+
+    // Fundo de feltro/couro escuro nas bandejas laterais
+    const bayFloor = new THREE.Mesh(new THREE.PlaneGeometry(BAY_W, PLAY_D), feltBayMat);
+    bayFloor.rotation.x = -Math.PI / 2;
+    bayFloor.position.set(sx * (PLAY_EDGE_X + DIV_W + BAY_W / 2), PLAY_Y + 0.0015, 0);
+    bayFloor.receiveShadow = true;
+    boardGroup.add(bayFloor);
+
+    // Divisor central horizontal na bandeja direita (separa saída do Marfim da do Ébano)
+    if (sx > 0) {
+      const midDiv = new THREE.Mesh(new THREE.BoxGeometry(BAY_W, RIM_H * 0.56, 0.032), darkTrimMat);
+      midDiv.position.set(PLAY_EDGE_X + DIV_W + BAY_W / 2, PLAY_Y + RIM_H * 0.28, 0);
+      midDiv.castShadow = true; midDiv.receiveShadow = true;
+      boardGroup.add(midDiv);
+    }
+  }
+
+  // 4 paredes externas da moldura
+  const northSouthGeo = new THREE.BoxGeometry(TOTAL_W, RIM_H, RIM_T);
+  for (const sz of [-1, 1]) {
+    const wall = new THREE.Mesh(northSouthGeo, frameMat);
+    wall.position.set(0, PLAY_Y + RIM_H / 2, sz * (HALF_D + RIM_T / 2));
+    wall.castShadow = true; wall.receiveShadow = true;
+    boardGroup.add(wall);
+  }
+  const eastWestGeo = new THREE.BoxGeometry(RIM_T, RIM_H, PLAY_D);
+  for (const sx of [-1, 1]) {
+    const wall = new THREE.Mesh(eastWestGeo, frameMat);
+    wall.position.set(sx * (TOTAL_W / 2 - RIM_T / 2), PLAY_Y + RIM_H / 2, 0);
+    wall.castShadow = true; wall.receiveShadow = true;
+    boardGroup.add(wall);
+  }
+
+  // Cantoneiras decorativas de latão nos 4 cantos da caixa
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const corner = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.012, 0.08), brassMat);
+    corner.position.set(sx * (TOTAL_W / 2 - 0.038), PLAY_Y + RIM_H + 0.002, sz * (TOTAL_D / 2 - 0.038));
+    boardGroup.add(corner);
+  }
+}
+
+// Placas de coordenadas (1–24) gravadas em ouro nas bordas norte e sul
+const coordMeshes = [];
+function buildCoordStrips() {
+  for (const m of coordMeshes) boardGroup.remove(m);
+  coordMeshes.length = 0;
+
+  for (const isBottom of [true, false]) {
+    const tex = makeCanvasTex(1024, 64, (g, w, h) => {
+      g.clearRect(0, 0, w, h);
+      g.font = '700 32px Georgia, serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      const totalSpan = PLAY_EDGE_X * 2;
+      for (let p = (isBottom ? 1 : 13); p <= (isBottom ? 12 : 24); p++) {
+        const { x } = pointGeom(p);
+        const u = (x + PLAY_EDGE_X) / totalSpan;
+        g.strokeStyle = 'rgba(20, 10, 4, 0.78)';
+        g.lineWidth = 4;
+        g.strokeText(String(p), u * w, h / 2 + 1);
+        g.fillStyle = '#f8e0a4';
+        g.fillText(String(p), u * w, h / 2 + 1);
+      }
+    }, true);
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(PLAY_EDGE_X * 2, RIM_T * 0.85),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.88, depthWrite: false })
+    );
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(0, PLAY_Y + RIM_H + 0.0025, (isBottom ? 1 : -1) * (HALF_D + RIM_T / 2));
+    mesh.visible = cfg.coords;
+    boardGroup.add(mesh);
+    coordMeshes.push(mesh);
+  }
+}
+buildCoordStrips();
+
+// ========================================================================
+// PEÇAS TORNEADAS EM 3D (MARFIM E ÉBANO) + DADOS 3D + CUBO DE DOBRA
+// ========================================================================
+const checkerGeo = (() => {
+  // Perfil torneado com rebaixo côncavo no topo (típico de peças artesanais de gamão!)
+  const pts = [
+    new THREE.Vector2(0.000, 0.000),
+    new THREE.Vector2(CHK_R * 0.92, 0.000),
+    new THREE.Vector2(CHK_R * 0.985, CHK_H * 0.18),
+    new THREE.Vector2(CHK_R, CHK_H * 0.50),
+    new THREE.Vector2(CHK_R * 0.98, CHK_H * 0.86),
+    new THREE.Vector2(CHK_R * 0.88, CHK_H),
+    new THREE.Vector2(CHK_R * 0.66, CHK_H * 0.98),
+    new THREE.Vector2(CHK_R * 0.42, CHK_H * 0.80),
+    new THREE.Vector2(0.000, CHK_H * 0.72)
+  ];
+  const g = new THREE.LatheGeometry(pts, LOW_END ? 24 : 36);
+  g.computeVertexNormals();
+  return g;
+})();
+
+const ivoryTex = makeCanvasTex(256, 256, (g, w, h) => {
+  const n = makeNoise2(51);
+  const img = g.createImageData(w, h), d = img.data;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const r = Math.hypot(x - w / 2, y - h / 2);
+      const ring = Math.sin(r * 0.35 + fbm2(n, x / 40, y / 40, 2) * 3) * 5;
+      const o = (y * w + x) * 4;
+      d[o] = Math.min(255, 243 + ring);
+      d[o + 1] = Math.min(255, 234 + ring * 0.9);
+      d[o + 2] = Math.min(255, 214 + ring * 0.8);
+      d[o + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+}, true);
+
+const ebonyTex = makeCanvasTex(256, 256, (g, w, h) => {
+  const n = makeNoise2(89);
+  const img = g.createImageData(w, h), d = img.data;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const r = Math.hypot(x - w / 2, y - h / 2);
+      const ring = Math.sin(r * 0.38 + fbm2(n, x / 36, y / 36, 2) * 3) * 6;
+      const o = (y * w + x) * 4;
+      d[o] = Math.max(12, 42 + ring);
+      d[o + 1] = Math.max(10, 31 + ring * 0.8);
+      d[o + 2] = Math.max(10, 26 + ring * 0.7);
+      d[o + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+}, true);
+
+const whiteCheckerMat = new THREE.MeshPhysicalMaterial({
+  map: ivoryTex, roughness: 0.24, metalness: 0.02, clearcoat: 0.78, clearcoatRoughness: 0.16
+});
+const blackCheckerMat = new THREE.MeshPhysicalMaterial({
+  map: ebonyTex, roughness: 0.26, metalness: 0.06, clearcoat: 0.82, clearcoatRoughness: 0.18
+});
+
+// Pool fixo de 30 peças (15 Marfim + 15 Ébano) para animações suaves sem alocação
+const checkerPool = { [WHITE]: [], [BLACK]: [] };
+const checkerGroup = new THREE.Group();
+boardGroup.add(checkerGroup);
+
+for (const color of [WHITE, BLACK]) {
+  for (let i = 0; i < 15; i++) {
+    const mesh = new THREE.Mesh(checkerGeo, color === WHITE ? whiteCheckerMat : blackCheckerMat);
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    // Aro sutil dourado em baixo-relevo para contraste nítido das peças escuras
+    if (color === BLACK) {
+      const rim = new THREE.Mesh(
+        new THREE.TorusGeometry(CHK_R * 0.76, 0.0022, 8, 28),
+        new THREE.MeshStandardMaterial({ color: '#c89e55', roughness: 0.35, metalness: 0.75 })
+      );
+      rim.rotation.x = Math.PI / 2;
+      rim.position.y = CHK_H * 0.96;
+      mesh.add(rim);
+    }
+    checkerGroup.add(mesh);
+    checkerPool[color].push({
+      mesh,
+      sx: 0, sy: 0, sz: 0,
+      tx: 0, ty: 0, tz: 0,
+      upright: false,
+      animT: 1, animDur: 0.28, arcH: 0.16
+    });
+  }
+}
+
+// Dados 3D (2 dados com faces desenhadas proceduralmente e animação de rolagem)
+function makeDieFaceTex(val, dark) {
+  return makeCanvasTex(128, 128, (g, w, h) => {
+    const grad = g.createRadialGradient(w * 0.35, h * 0.32, 10, w / 2, h / 2, w * 0.75);
+    if (dark) {
+      grad.addColorStop(0, '#463226'); grad.addColorStop(1, '#1d140f');
+    } else {
+      grad.addColorStop(0, '#fcf8ee'); grad.addColorStop(1, '#dfd2b8');
+    }
+    g.fillStyle = grad; g.fillRect(0, 0, w, h);
+    g.strokeStyle = dark ? 'rgba(230,191,120,0.28)' : 'rgba(110,84,48,0.22)';
+    g.lineWidth = 6; g.strokeRect(4, 4, w - 8, h - 8);
+
+    const pips = {
+      1: [[0.5, 0.5]],
+      2: [[0.27, 0.27], [0.73, 0.73]],
+      3: [[0.27, 0.27], [0.5, 0.5], [0.73, 0.73]],
+      4: [[0.27, 0.27], [0.73, 0.27], [0.27, 0.73], [0.73, 0.73]],
+      5: [[0.27, 0.27], [0.73, 0.27], [0.5, 0.5], [0.27, 0.73], [0.73, 0.73]],
+      6: [[0.27, 0.24], [0.73, 0.24], [0.27, 0.5], [0.73, 0.5], [0.27, 0.76], [0.73, 0.76]]
+    }[val];
+    const r = val === 1 ? 14 : 11;
+    for (const [px, py] of pips) {
+      g.beginPath();
+      g.arc(px * w, py * h, r, 0, Math.PI * 2);
+      g.fillStyle = dark ? '#ebd094' : (val === 1 ? '#9d2c22' : '#1b1410');
+      g.fill();
+    }
+  }, true);
+}
+
+// BoxGeometry ordem de faces: +X(0), -X(1), +Y(2), -Y(3), +Z(4), -Z(5)
+// Mapeia faces opostas somando 7: +X=3, -X=4, +Y=1, -Y=6, +Z=2, -Z=5
+const DIE_FACE_VALS = [3, 4, 1, 6, 2, 5];
+// Rotações (rx, rz) para colocar cada valor (1..6) voltado para cima (+Y)
+const DIE_TOP_ROT = {
+  1: [0, 0],
+  6: [Math.PI, 0],
+  2: [-Math.PI / 2, 0],
+  5: [Math.PI / 2, 0],
+  3: [0, Math.PI / 2],
+  4: [0, -Math.PI / 2]
+};
+
+const dieMatsWhite = DIE_FACE_VALS.map(v => new THREE.MeshPhysicalMaterial({ map: makeDieFaceTex(v, false), roughness: 0.24, clearcoat: 0.65 }));
+const dieMatsBlack = DIE_FACE_VALS.map(v => new THREE.MeshPhysicalMaterial({ map: makeDieFaceTex(v, true), roughness: 0.26, clearcoat: 0.65 }));
+
+const DIE_SIZE = 0.088;
+const diceMeshes = [];
+const diceAnim = [
+  { active: false, t: 1, dur: 0.55, sx: 0, sz: 0, tx: 0.42, tz: 0, rx0: 0, ry0: 0, rz0: 0, rx1: 0, ry1: 0, rz1: 0 },
+  { active: false, t: 1, dur: 0.60, sx: 0, sz: 0, tx: 0.64, tz: 0, rx0: 0, ry0: 0, rz0: 0, rx1: 0, ry1: 0, rz1: 0 }
+];
+for (let i = 0; i < 2; i++) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(DIE_SIZE, DIE_SIZE, DIE_SIZE), dieMatsWhite);
+  m.rotation.order = 'YXZ';
+  m.castShadow = true; m.receiveShadow = true;
+  m.visible = false;
+  boardGroup.add(m);
+  diceMeshes.push(m);
+}
+
+// Cubo de Dobra 3D (na prateleira esquerda)
+const CUBE_SIZE = 0.115;
+const CUBE_FACE_VALS = [4, 16, 2, 64, 8, 32];
+const CUBE_TOP_ROT = {
+  2: [0, 0], 64: [Math.PI, 0], 8: [-Math.PI / 2, 0], 32: [Math.PI / 2, 0], 4: [0, Math.PI / 2], 16: [0, -Math.PI / 2]
+};
+function makeCubeFaceTex(val) {
+  return makeCanvasTex(128, 128, (g, w, h) => {
+    const grad = g.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, '#5a361d'); grad.addColorStop(1, '#2b170c');
+    g.fillStyle = grad; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#e5be75'; g.lineWidth = 6; g.strokeRect(7, 7, w - 14, h - 14);
+    g.fillStyle = '#f4d99b'; g.font = '700 58px Georgia, serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(String(val), w / 2, h / 2 + 3);
+  }, true);
+}
+const cubeMesh = new THREE.Mesh(
+  new THREE.BoxGeometry(CUBE_SIZE, CUBE_SIZE, CUBE_SIZE),
+  CUBE_FACE_VALS.map(v => new THREE.MeshPhysicalMaterial({ map: makeCubeFaceTex(v), roughness: 0.3, metalness: 0.18, clearcoat: 0.5 }))
+);
+cubeMesh.rotation.order = 'YXZ';
+cubeMesh.castShadow = true; cubeMesh.receiveShadow = true;
+cubeMesh.position.set(-(PLAY_EDGE_X + DIV_W + BAY_W * 0.5), PLAY_Y + CUBE_SIZE / 2, 0);
+boardGroup.add(cubeMesh);
+
+// ========================================================================
+// MARCADORES INTERATIVOS (SELEÇÃO, DESTINOS LEGAIS, DICA E RAYCAST)
+// ========================================================================
+const markerGroup = new THREE.Group();
+boardGroup.add(markerGroup);
+
+const selRing = new THREE.Mesh(
+  new THREE.RingGeometry(CHK_R * 0.92, CHK_R * 1.18, 32),
+  new THREE.MeshBasicMaterial({ color: '#ffd978', side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: false })
+);
+selRing.rotation.x = -Math.PI / 2;
+selRing.visible = false;
+markerGroup.add(selRing);
+
+// Destaques triangulares/circulares para pontos destino (pool de 28 marcadores)
+const destPool = [];
+for (let i = 0; i < 28; i++) {
+  const g = new THREE.Group();
+  const disc = new THREE.Mesh(
+    new THREE.RingGeometry(0.032, 0.068, 28),
+    new THREE.MeshBasicMaterial({ color: '#79e084', side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: false })
+  );
+  disc.rotation.x = -Math.PI / 2;
+  const fill = new THREE.Mesh(
+    new THREE.CircleGeometry(0.032, 24),
+    new THREE.MeshBasicMaterial({ color: '#79e084', side: THREE.DoubleSide, transparent: true, opacity: 0.35, depthWrite: false })
+  );
+  fill.rotation.x = -Math.PI / 2;
+  g.add(disc, fill);
+  g.visible = false;
+  markerGroup.add(g);
+  destPool.push({ group: g, disc, fill });
+}
+
+// Zonas invisíveis de clique (24 casas + 2 barras + 2 bandejas de retirada + dados + cubo)
+const pickMeshes = [];
+const pickMat = new THREE.MeshBasicMaterial({ visible: false });
+
+for (let p = 1; p <= 24; p++) {
+  const { x, zSign } = pointGeom(p);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(PT_W * 0.99, 0.036, HALF_D * 0.98), pickMat);
+  m.position.set(x, PLAY_Y + 0.018, zSign * HALF_D * 0.50);
+  m.userData = { kind: 'point', point: p };
+  boardGroup.add(m);
+  pickMeshes.push(m);
+}
+for (const player of [WHITE, BLACK]) {
+  const zSign = player === WHITE ? 1 : -1;
+  const barPick = new THREE.Mesh(new THREE.BoxGeometry(BAR_W * 1.15, 0.06, HALF_D * 0.92), pickMat);
+  barPick.position.set(0, PLAY_Y + 0.05, zSign * HALF_D * 0.46);
+  barPick.userData = { kind: 'bar', player, point: barFrom(player) };
+  boardGroup.add(barPick);
+  pickMeshes.push(barPick);
+
+  const trayPick = new THREE.Mesh(new THREE.BoxGeometry(BAY_W * 1.1, 0.08, HALF_D * 0.96), pickMat);
+  trayPick.position.set(PLAY_EDGE_X + DIV_W + BAY_W * 0.5, PLAY_Y + 0.04, zSign * HALF_D * 0.48);
+  trayPick.userData = { kind: 'off', player, point: offTo(player) };
+  boardGroup.add(trayPick);
+  pickMeshes.push(trayPick);
+}
+const cubePick = new THREE.Mesh(new THREE.BoxGeometry(BAY_W, 0.18, PLAY_D * 0.9), pickMat);
+cubePick.position.set(-(PLAY_EDGE_X + DIV_W + BAY_W * 0.5), PLAY_Y + 0.09, 0);
+cubePick.userData = { kind: 'cube' };
+boardGroup.add(cubePick);
+pickMeshes.push(cubePick);
+
+// ========================================================================
+// CÂMERA 3D, ENQUADRAMENTO DINÂMICO (updateLayout) E ÓRBITA SUAVE
+// ========================================================================
+const PITCH_3D = 0.96;
+const PITCH_TOP = 1.545;
+const camState = {
+  yaw: 0, tYaw: 0,
+  pitch: PITCH_3D, tPitch: PITCH_3D,
+  dist: 3.8, tDist: 3.8,
+  tx: 0, tTx: 0, tz: 0.04, tTz: 0.04,
+  topMode: false
+};
+let baseYaw = 0;
+let autoFit = true;
+let layoutDirty = true;
+const freeRect = { l: 0, t: 0, r: 800, b: 600 };
+const viewShift = { x: 0, y: 0, tx: 0, ty: 0 };
+
+const boardCorners = [
+  new THREE.Vector3(-TOTAL_W / 2, 0, -TOTAL_D / 2),
+  new THREE.Vector3( TOTAL_W / 2, 0, -TOTAL_D / 2),
+  new THREE.Vector3(-TOTAL_W / 2, 0,  TOTAL_D / 2),
+  new THREE.Vector3( TOTAL_W / 2, 0,  TOTAL_D / 2),
+  new THREE.Vector3(-TOTAL_W / 2, RIM_H, -TOTAL_D / 2),
+  new THREE.Vector3( TOTAL_W / 2, RIM_H,  TOTAL_D / 2)
+];
+
+function projectBoard(dist, pitch, tz, yaw = baseYaw) {
+  const W = canvas.clientWidth || 1, H = canvas.clientHeight || 1;
+  const tmpCam = new THREE.PerspectiveCamera(camera.fov, W / H, 0.05, 40);
+  const rH = dist * Math.cos(pitch);
+  tmpCam.position.set(rH * Math.sin(yaw), dist * Math.sin(pitch), tz + rH * Math.cos(yaw));
+  tmpCam.lookAt(0, 0.02, tz);
+  tmpCam.updateMatrixWorld();
+  let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+  const v = new THREE.Vector3();
+  for (const c of boardCorners) {
+    v.copy(c).project(tmpCam);
+    const px = (v.x * 0.5 + 0.5) * W, py = (-v.y * 0.5 + 0.5) * H;
+    if (px < minX) minX = px; if (px > maxX) maxX = px;
+    if (py < minY) minY = py; if (py > maxY) maxY = py;
+  }
+  return { w: maxX - minX, h: maxY - minY, cx: (minX + maxX) / 2 - W / 2, cy: (minY + maxY) / 2 - H / 2 };
+}
+
+function fitCameraDistance(isTop) {
+  const pitch = isTop ? PITCH_TOP : PITCH_3D;
+  const tz = isTop ? 0 : (baseYaw === 0 ? 0.04 : -0.04);
+  const rw = Math.max(120, freeRect.r - freeRect.l);
+  const rh = Math.max(120, freeRect.b - freeRect.t);
+  let lo = 1.6, hi = 9.5;
+  for (let i = 0; i < 16; i++) {
+    const mid = (lo + hi) * 0.5;
+    const p = projectBoard(mid, pitch, tz);
+    if (p.w <= rw * 0.96 && p.h <= rh * 0.96) hi = mid;
+    else lo = mid;
+  }
+  return hi;
+}
+
+function requestLayout() { layoutDirty = true; }
+
+function updateLayout() {
+  layoutDirty = false;
+  const W = canvas.clientWidth || window.innerWidth, H = canvas.clientHeight || window.innerHeight;
+  if ($('hud').hidden || !$('menu-overlay').hidden) {
+    freeRect.l = 16; freeRect.t = 16; freeRect.r = W - 16; freeRect.b = H - 16;
+    viewShift.tx = viewShift.ty = 0;
+    return;
+  }
+  const gap = 8;
+  const box = id => {
+    const el = $(id);
+    if (!el || el.hidden) return null;
+    const r = el.getBoundingClientRect();
+    return r.width && r.height ? r : null;
+  };
+  const score = box('hud-left'), tools = box('hud-tools'), acts = box('actions-bar'), coach = box('coach-banner'), dp = box('dice-pill');
+  const isTop = camState.topMode, pitch = isTop ? PITCH_TOP : PITCH_3D;
+  const tz = isTop ? 0 : (baseYaw === 0 ? 0.04 : -0.04);
+  const shape = projectBoard(4, pitch, tz);
+  const size = r => Math.min((r.r - r.l) / Math.max(1, shape.w), (r.b - r.t) / Math.max(1, shape.h));
+  const top = Math.max(score ? score.bottom : 0, tools ? tools.bottom : 0) + gap;
+  let best;
+  if (matchMedia('(max-aspect-ratio: 1/1)').matches) {
+    const low = Math.min(acts ? acts.top : H, coach ? coach.top : H, dp ? dp.top : H);
+    best = { l: gap, t: top, r: W - gap, b: low - gap };
+  } else {
+    const left = coach ? coach.right + gap : gap;
+    const bot = Math.min(acts ? acts.top : H, dp ? dp.top : H) - gap;
+    const a = { l: left, t: coach && tools ? tools.bottom + gap : top, r: W - gap, b: bot };
+    const b = {
+      l: Math.max(left, score ? score.right + gap : 0), t: gap,
+      r: Math.min(tools ? tools.left : W, acts ? acts.left : W) - gap, b: H - gap
+    };
+    best = size(a) >= size(b) ? a : b;
+  }
+  if (best.r - best.l < 80 || best.b - best.t < 80) return;
+  Object.assign(freeRect, best);
+  const dist = fitCameraDistance(isTop);
+  const p = projectBoard(dist, pitch, tz);
+  viewShift.tx = W / 2 + p.cx - (best.l + best.r) / 2;
+  viewShift.ty = H / 2 + p.cy - (best.t + best.b) / 2;
+  if (autoFit) camState.tDist = dist;
+}
+
+function resetCamera(instant = false) {
+  camState.topMode = false;
+  autoFit = true;
+  requestLayout();
+  camState.tYaw = baseYaw;
+  camState.tPitch = PITCH_3D;
+  camState.tTx = 0;
+  camState.tTz = baseYaw === 0 ? 0.04 : -0.04;
+  camState.tDist = fitCameraDistance(false);
+  if (instant) {
+    camState.yaw = camState.tYaw; camState.pitch = camState.tPitch;
+    camState.dist = camState.tDist; camState.tx = camState.tTx; camState.tz = camState.tTz;
+  }
+  $('bt-view').classList.remove('active');
+}
+
+function toggleTopView() {
+  camState.topMode = !camState.topMode;
+  if (camState.topMode) {
+    camState.tYaw = baseYaw;
+    autoFit = true;
+    requestLayout();
+    camState.tPitch = PITCH_TOP;
+    camState.tTx = 0; camState.tTz = 0;
+    camState.tDist = fitCameraDistance(true);
+    $('bt-view').classList.add('active');
+  } else {
+    resetCamera(false);
+  }
+}
+
+function resizeRenderer() {
+  const w = canvas.clientWidth || window.innerWidth;
+  const h = canvas.clientHeight || window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+  requestLayout();
+}
+window.addEventListener('resize', resizeRenderer);
+document.addEventListener('fullscreenchange', () => setTimeout(resizeRenderer, 60));
+
+// ========================================================================
+// ESTADO DA SESSÃO DE JOGO E SINCRONIZAÇÃO 3D
+// ========================================================================
+let game = createInitialState();
+let sessionMode = 'cpu'; // 'cpu' | 'pvp' | 'lesson' | 'puzzle'
+let humanColor = WHITE;
+let cpuLevel = 2;
+let trainMode = true;
+let activeLesson = null;
+let activePuzzle = null;
+let didacticFeedback = null;
+
+let selectedFrom = null;
+let legalMap = { maxLen: 0, byFrom: new Map() };
+let hintSeq = null;
+let aiBusy = false;
+let animLockUntil = 0;
+let toastTimer = null;
+
+function showToast(msg, ms = 2400) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+function isHumanTurn() {
+  if (sessionMode === 'pvp') return true;
+  if (sessionMode === 'lesson' || sessionMode === 'puzzle') return game.turn === WHITE;
+  return game.turn === humanColor;
+}
+
+function syncCheckers3D(instant = false) {
+  for (const color of [WHITE, BLACK]) {
+    const targets = [];
+    // Casas 1..24
+    for (let p = 1; p <= 24; p++) {
+      const n = ownCount(game, color, p);
+      for (let i = 0; i < n; i++) {
+        const pos = checkerPosOnPoint(p, i);
+        targets.push({ x: pos.x, y: pos.y, z: pos.z, upright: false, pt: p });
+      }
+    }
+    // Barra
+    for (let i = 0; i < game.bar[color]; i++) {
+      const pos = checkerPosOnBar(color, i);
+      targets.push({ x: pos.x, y: pos.y, z: pos.z, upright: false, pt: barFrom(color) });
+    }
+    // Bandeja (retiradas)
+    for (let i = 0; i < game.off[color]; i++) {
+      const pos = checkerPosOnTray(color, i);
+      targets.push({ x: pos.x, y: pos.y, z: pos.z, upright: true, pt: offTo(color) });
+    }
+
+    const pool = checkerPool[color];
+    // Casamento guloso por menor distância para animar só a peça que realmente se moveu!
+    const used = new Array(targets.length).fill(false);
+    const assign = new Array(15).fill(-1);
+
+    if (!instant) {
+      // Primeiro casa peças que praticamente não mudaram de posição
+      for (let i = 0; i < 15; i++) {
+        const c = pool[i];
+        let bestJ = -1, bestD = 0.025;
+        for (let j = 0; j < targets.length; j++) {
+          if (used[j]) continue;
+          const d = Math.hypot(c.tx - targets[j].x, c.tz - targets[j].z, (c.ty - targets[j].y) * 2);
+          if (d < bestD) { bestD = d; bestJ = j; }
+        }
+        if (bestJ >= 0) { used[bestJ] = true; assign[i] = bestJ; }
+      }
+    }
+    // Casa as restantes por proximidade
+    for (let i = 0; i < 15; i++) {
+      if (assign[i] >= 0) continue;
+      const c = pool[i];
+      let bestJ = -1, bestD = 1e9;
+      for (let j = 0; j < targets.length; j++) {
+        if (used[j]) continue;
+        const d = Math.hypot(c.tx - targets[j].x, c.tz - targets[j].z);
+        if (d < bestD) { bestD = d; bestJ = j; }
+      }
+      if (bestJ >= 0) { used[bestJ] = true; assign[i] = bestJ; }
+    }
+
+    for (let i = 0; i < 15; i++) {
+      const c = pool[i];
+      const idx = assign[i];
+      if (idx < 0) { c.mesh.visible = false; continue; }
+      c.mesh.visible = true;
+      const t = targets[idx];
+      const dist = Math.hypot(c.tx - t.x, c.tz - t.z, c.ty - t.y);
+      if (instant || dist < 0.004) {
+        c.sx = c.tx = t.x; c.sy = c.ty = t.y; c.sz = c.tz = t.z;
+        c.upright = t.upright; c.animT = 1;
+        c.mesh.position.set(t.x, t.y, t.z);
+        c.mesh.rotation.set(t.upright ? Math.PI / 2 : 0, 0, 0);
+      } else {
+        c.sx = c.mesh.position.x; c.sy = c.mesh.position.y; c.sz = c.mesh.position.z;
+        c.tx = t.x; c.ty = t.y; c.tz = t.z;
+        c.upright = t.upright;
+        c.animT = 0;
+        c.animDur = Math.min(0.42, 0.22 + dist * 0.11);
+        c.arcH = Math.min(0.32, 0.10 + dist * 0.13);
+      }
+    }
+  }
+}
+
+function syncCube3D() {
+  cubeMesh.visible = game.useCube && sessionMode !== 'lesson' && sessionMode !== 'puzzle';
+  const showVal = game.cube === 1 ? 64 : game.cube;
+  const [rx, rz] = CUBE_TOP_ROT[showVal] || [0, 0];
+  cubeMesh.rotation.set(rx, 0, rz);
+  const zTarget = game.cubeOwner === WHITE ? HALF_D * 0.62 : (game.cubeOwner === BLACK ? -HALF_D * 0.62 : 0);
+  cubeMesh.position.set(-(PLAY_EDGE_X + DIV_W + BAY_W * 0.5), PLAY_Y + CUBE_SIZE / 2, zTarget);
+}
+
+function showDice3D(d0, d1, player, animate = true) {
+  const mats = player === WHITE ? dieMatsWhite : dieMatsBlack;
+  // Marfim rola no lado direito; Ébano no lado esquerdo (ou lado direito se preferir simetria)
+  const sideX = player === WHITE ? 1 : -1;
+  const targets = [
+    { x: sideX * (BAR_W / 2 + HALF_W * 0.36), z: (Math.random() - 0.5) * 0.07 },
+    { x: sideX * (BAR_W / 2 + HALF_W * 0.62), z: (Math.random() - 0.5) * 0.07 }
+  ];
+  [d0, d1].forEach((val, i) => {
+    const m = diceMeshes[i];
+    m.material = mats;
+    m.visible = true;
+    const [rx, rz] = DIE_TOP_ROT[val];
+    const ry = (Math.random() - 0.5) * 0.55;
+    const a = diceAnim[i];
+    if (animate) {
+      a.active = true; a.t = 0; a.dur = 0.50 + i * 0.08;
+      a.sx = sideX * (PLAY_EDGE_X + 0.18); a.sz = (i === 0 ? -0.22 : 0.22);
+      a.tx = targets[i].x; a.tz = targets[i].z;
+      a.rx0 = rx + Math.PI * (4 + i * 2); a.ry0 = ry + Math.PI * 3; a.rz0 = rz + Math.PI * (2 + i * 2);
+      a.rx1 = rx; a.ry1 = ry; a.rz1 = rz;
+    } else {
+      a.active = false; a.t = 1;
+      m.position.set(targets[i].x, PLAY_Y + DIE_SIZE / 2, targets[i].z);
+      m.rotation.set(rx, ry, rz);
+    }
+  });
+}
+
+function updateDiceVisualUsed() {
+  if (!game.dice.length) {
+    diceMeshes[0].visible = false; diceMeshes[1].visible = false;
+    return;
+  }
+  const isDoubles = game.dice[0] === game.dice[1];
+  for (let i = 0; i < 2; i++) {
+    let used = false;
+    if (isDoubles) {
+      used = (i === 0 && game.rem.length <= 2) || (i === 1 && game.rem.length === 0);
+    } else {
+      used = !game.rem.includes(game.dice[i]);
+    }
+    const sc = used ? 0.84 : 1.0;
+    diceMeshes[i].scale.setScalar(sc);
+  }
+}
+
+function refreshMarkers() {
+  selRing.visible = false;
+  for (const d of destPool) d.group.visible = false;
+  let di = 0;
+
+  if (!isHumanTurn() || (game.phase !== 'move' && game.phase !== 'confirm')) return;
+
+  // Se há dica ativa, destaca origem e destinos da dica em dourado
+  if (hintSeq && hintSeq.length) {
+    const first = hintSeq[0];
+    placeMarker(destPool[di++], first.from, game.turn, '#ffd978', true);
+    placeMarker(destPool[di++], first.to, game.turn, '#79e084', false);
+  }
+
+  // Se uma casa está selecionada, destaca a peça selecionada e todos os destinos válidos
+  if (selectedFrom !== null) {
+    const pos = markerTopPos(selectedFrom, game.turn, true);
+    if (pos) {
+      selRing.position.set(pos.x, pos.y + 0.004, pos.z);
+      selRing.visible = true;
+    }
+    const destMap = legalMap.byFrom.get(selectedFrom);
+    if (destMap) {
+      for (const [to, seq] of destMap.entries()) {
+        if (di >= destPool.length) break;
+        const isHit = seq.some(s => s.hit);
+        const col = isHit ? '#ff6f5e' : (to === offTo(game.turn) ? '#ffd978' : '#79e084');
+        placeMarker(destPool[di++], to, game.turn, col, false);
+      }
+    }
+  } else if (game.phase === 'move') {
+    // Nenhuma casa selecionada: destaca suavemente as origens que possuem jogadas legais
+    for (const from of legalMap.byFrom.keys()) {
+      if (di >= destPool.length) break;
+      placeMarker(destPool[di++], from, game.turn, '#e6bf78', true);
+    }
+  }
+}
+
+function markerTopPos(pt, player, isSource) {
+  if (pt === barFrom(player)) {
+    const idx = Math.max(0, game.bar[player] - (isSource ? 1 : 0));
+    const p = checkerPosOnBar(player, idx);
+    return { x: p.x, y: p.y + (isSource ? CHK_H : 0.004), z: p.z };
+  }
+  if (pt === offTo(player)) {
+    const trayX = PLAY_EDGE_X + DIV_W + BAY_W * 0.5;
+    const zSign = player === WHITE ? 1 : -1;
+    return { x: trayX, y: PLAY_Y + 0.015, z: zSign * HALF_D * 0.45 };
+  }
+  const n = ownCount(game, player, pt);
+  if (isSource) {
+    const p = checkerPosOnPoint(pt, Math.max(0, n - 1));
+    return { x: p.x, y: p.y + CHK_H, z: p.z };
+  } else {
+    const slotIdx = n > 0 ? Math.min(n, 4) : 0;
+    const p = checkerPosOnPoint(pt, slotIdx);
+    return { x: p.x, y: PLAY_Y + 0.006, z: p.z };
+  }
+}
+
+function placeMarker(m, pt, player, colorHex, isSource) {
+  const pos = markerTopPos(pt, player, isSource);
+  if (!pos) return;
+  m.group.position.set(pos.x, pos.y + 0.004, pos.z);
+  m.disc.material.color.set(colorHex);
+  m.fill.material.color.set(colorHex);
+  m.disc.material.opacity = isSource ? 0.65 : 0.94;
+  m.fill.material.opacity = isSource ? 0.14 : 0.34;
+  m.group.visible = true;
+}
+
+// ========================================================================
+// HUD, TREINADOR E CONTROLE DE FLUXO DA PARTIDA
+// ========================================================================
+function canOfferDouble() {
+  if (!game.useCube || game.crawford || game.phase !== 'roll') return false;
+  if (sessionMode === 'lesson' || sessionMode === 'puzzle') return false;
+  if (game.cube >= 64) return false;
+  if (game.matchTarget > 1) {
+    const lead = game.matchScore[game.turn];
+    if (lead + game.cube >= game.matchTarget) return false; // Já vale o match inteiro
+  }
+  return game.cubeOwner === 0 || game.cubeOwner === game.turn;
+}
+
+function updateHud() {
+  const wPips = pipCount(game, WHITE), bPips = pipCount(game, BLACK);
+  const wLabel = sessionMode === 'cpu' ? (humanColor === WHITE ? 'Você' : 'CPU') : 'Marfim';
+  const bLabel = sessionMode === 'cpu' ? (humanColor === BLACK ? 'Você' : 'CPU') : 'Ébano';
+  const scoreTxtW = game.matchTarget > 1 ? ` ${game.matchScore[WHITE]}/${game.matchTarget}` : '';
+  const scoreTxtB = game.matchTarget > 1 ? ` ${game.matchScore[BLACK]}/${game.matchTarget}` : '';
+
+  const capStr = (pips, off, bar) => {
+    const parts = [];
+    if (cfg.showPips) parts.push(`${pips} pips`);
+    if (off > 0 || !cfg.showPips) parts.push(`${off}/15 fora`);
+    if (bar > 0) parts.push(`${bar} barra`);
+    return parts.join(' · ');
+  };
+
+  $('pname-w').textContent = wLabel + scoreTxtW;
+  $('pname-b').textContent = bLabel + scoreTxtB;
+  $('pcap-w').textContent = capStr(wPips, game.off[WHITE], game.bar[WHITE]);
+  $('pcap-b').textContent = capStr(bPips, game.off[BLACK], game.bar[BLACK]);
+
+  $('pbox-w').classList.toggle('turn', game.turn === WHITE && game.phase !== 'over');
+  $('pbox-b').classList.toggle('turn', game.turn === BLACK && game.phase !== 'over');
+
+  const cubeEl = $('hud-cube');
+  const hideCube = !game.useCube || sessionMode === 'lesson' || sessionMode === 'puzzle';
+  cubeEl.hidden = hideCube;
+  $('sep-cube').hidden = hideCube;
+  cubeEl.textContent = game.crawford ? 'CR' : `${game.cube}×`;
+  cubeEl.title = game.crawford ? 'Jogo Crawford (sem dobra)' : `Cubo em ${game.cube}×` + (game.cubeOwner ? ` (com ${colorName(game.cubeOwner)})` : ' (no centro)');
+
+  // Barra de avaliação (Modo Treino)
+  const showEval = trainMode && sessionMode !== 'lesson' && sessionMode !== 'puzzle';
+  $('eval-wrap').hidden = !showEval;
+  if (showEval) {
+    const pw = winProbability(game, WHITE);
+    $('eval-white').style.width = Math.round(pw * 100) + '%';
+    const pct = Math.round((humanColor === WHITE || sessionMode === 'pvp' ? pw : 1 - pw) * 100);
+    $('eval-txt').textContent = pct >= 62 ? `Vantagem (${pct}%)` : (pct <= 38 ? `Pressão (${pct}%)` : `Equilibrado (${pct}%)`);
+  }
+
+  // Pill de dados
+  const chips = $('dice-chips');
+  chips.innerHTML = '';
+  if (!game.dice.length) {
+    $('dice-label').textContent = game.phase === 'roll'
+      ? `Vez de ${colorName(game.turn)}`
+      : (game.phase === 'over' ? 'Fim de jogo' : 'Preparando...');
+  } else {
+    $('dice-label').textContent = `Dados (${colorName(game.turn)}):`;
+    const isDbl = game.dice[0] === game.dice[1];
+    const full = isDbl ? [game.dice[0], game.dice[0], game.dice[0], game.dice[0]] : game.dice.slice();
+    const remCopy = game.rem.slice();
+    for (const v of full) {
+      const idx = remCopy.indexOf(v);
+      const isAvail = idx >= 0;
+      if (isAvail) remCopy.splice(idx, 1);
+      const el = document.createElement('span');
+      el.className = 'die-chip' + (game.turn === BLACK ? ' black' : '') + (isAvail ? '' : ' used');
+      el.textContent = String(v);
+      chips.appendChild(el);
+    }
+  }
+
+  // Botões de ação
+  const myTurn = isHumanTurn();
+  $('bt-roll').hidden = !(myTurn && game.phase === 'roll');
+  $('bt-double').hidden = !(myTurn && canOfferDouble());
+  $('bt-double').textContent = `×${game.cube * 2} Dobrar`;
+  $('bt-confirm').hidden = !(myTurn && game.phase === 'confirm');
+  $('bt-swap').hidden = !(myTurn && game.phase === 'move' && game.rem.length === 2 && game.rem[0] !== game.rem[1]);
+  $('bt-hint').hidden = !(myTurn && game.phase === 'move' && (trainMode || sessionMode === 'lesson' || sessionMode === 'puzzle'));
+  $('bt-undo').hidden = !(myTurn && (game.turnMoves.length > 0 || (trainMode && game.history.length > 0 && sessionMode !== 'lesson' && sessionMode !== 'puzzle')));
+  $('bt-resign').hidden = (sessionMode === 'lesson' || sessionMode === 'puzzle' || game.phase === 'over');
+
+  updateCoachBanner();
+  updateDiceVisualUsed();
+  syncCube3D();
+  refreshMarkers();
+  requestLayout();
+}
+
+function updateCoachBanner() {
+  const banner = $('coach-banner');
+  const title = $('cb-title'), note = $('cb-note'), text = $('cb-text'), acts = $('cb-actions');
+  banner.classList.remove('danger', 'ok', 'warn');
+  acts.innerHTML = '';
+  note.hidden = true;
+
+  if (sessionMode === 'lesson' && activeLesson) {
+    banner.hidden = false;
+    title.textContent = `Lição ${activeLesson.num}: ${activeLesson.title}`;
+    if (didacticFeedback) {
+      banner.classList.add(didacticFeedback.cls);
+      text.innerHTML = didacticFeedback.html;
+      for (const act of didacticFeedback.actions) {
+        const bt = document.createElement('button');
+        bt.className = act.cls; bt.textContent = act.label; bt.onclick = act.fn;
+        acts.appendChild(bt);
+      }
+    } else {
+      text.innerHTML = `<p class="info">${activeLesson.prompt}</p>`;
+      const btReset = document.createElement('button');
+      btReset.className = 'bt sm'; btReset.textContent = '↺ Reiniciar lição';
+      btReset.onclick = () => startLesson(activeLesson);
+      acts.appendChild(btReset);
+    }
+    return;
+  }
+
+  if (sessionMode === 'puzzle' && activePuzzle) {
+    banner.hidden = false;
+    title.textContent = `Desafio ${activePuzzle.num}: ${activePuzzle.title}`;
+    if (didacticFeedback) {
+      banner.classList.add(didacticFeedback.cls);
+      text.innerHTML = didacticFeedback.html;
+      for (const act of didacticFeedback.actions) {
+        const bt = document.createElement('button');
+        bt.className = act.cls; bt.textContent = act.label; bt.onclick = act.fn;
+        acts.appendChild(bt);
+      }
+    } else {
+      text.innerHTML = `<p class="info">${activePuzzle.prompt}</p>`;
+      const btReset = document.createElement('button');
+      btReset.className = 'bt sm'; btReset.textContent = '↺ Reiniciar';
+      btReset.onclick = () => startPuzzle(activePuzzle);
+      acts.appendChild(btReset);
+    }
+    return;
+  }
+
+  if (!trainMode) {
+    banner.hidden = true;
+    return;
+  }
+
+  banner.hidden = false;
+  title.textContent = 'Treinador · Modo Treino';
+  const lines = [];
+  const p = sessionMode === 'pvp' ? game.turn : humanColor;
+  const e = opp(p);
+
+  if (game.bar[p] > 0) {
+    banner.classList.add('danger');
+    lines.push(`<p class="danger">Você tem <strong>${game.bar[p]}</strong> peça(s) na barra — é obrigatório entrar antes de mover outras peças.</p>`);
+  } else if (game.bar[e] > 0) {
+    banner.classList.add('ok');
+    lines.push(`<p class="good">Adversário na barra! Fechar casas na sua área interna impede o retorno dele.</p>`);
+  }
+
+  if (isPureRace(game)) {
+    const diff = pipCount(game, e) - pipCount(game, p);
+    lines.push(`<p class="info"><strong>Corrida pura!</strong> Sem contato possível (${diff >= 0 ? `+${diff} pips à frente` : `${Math.abs(diff)} pips atrás`}). Foque em entrar e retirar sem desperdício.</p>`);
+  } else {
+    // Conta blots do jogador
+    let blots = 0;
+    for (let pt = 1; pt <= 24; pt++) if (ownCount(game, p, pt) === 1) blots++;
+    if (blots >= 3) {
+      banner.classList.add('warn');
+      lines.push(`<p class="warn">Atenção: você tem <strong>${blots}</strong> peças isoladas (blots). Procure cobri-las ou fechar casas.</p>`);
+    }
+    const pr = longestPrime(game, p);
+    if (pr.len >= 4) {
+      lines.push(`<p class="good">Ótima barreira de <strong>${pr.len} casas</strong> consecutivas!</p>`);
+    }
+  }
+
+  if (game.phase === 'roll' && isHumanTurn()) {
+    lines.push(`<p class="mute">Clique em <strong>Jogar dados</strong> (ou aperte Espaço) para começar o turno.</p>`);
+  } else if (game.phase === 'move' && isHumanTurn()) {
+    lines.push(`<p class="mute">Clique numa peça destacada e escolha o destino. Clique duplo joga o dado maior automaticamente.</p>`);
+  } else if (game.phase === 'confirm' && isHumanTurn()) {
+    lines.push(`<p class="good">Todos os dados usados! Clique em <strong>Confirmar</strong> ou <strong>Desfazer</strong> para testar outra jogada.</p>`);
+  }
+
+  if (!lines.length) lines.push('<p class="mute">Posição equilibrada. Busque fechar a casa 5 e manter boa distribuição.</p>');
+  text.innerHTML = lines.join('');
+}
+
+// ========================================================================
+// AÇÕES DE JOGO: ROLAR DADOS, MOVER PEÇAS, DESFAZER, DOBRAR, CPU
+// ========================================================================
+function rollDie() { return 1 + Math.floor(Math.random() * 6); }
+
+function saveOngoingMatch() {
+  if (sessionMode !== 'cpu' && sessionMode !== 'pvp') return;
+  if (game.phase === 'over') { store.del('partida'); return; }
+  store.set('partida', {
+    sessionMode, humanColor, cpuLevel, trainMode,
+    state: snapState(game)
+  });
+}
+
+function startTurnRoll(forcedDice = null) {
+  if (game.phase !== 'roll') return;
+  hintSeq = null;
+  selectedFrom = null;
+  const d0 = forcedDice ? forcedDice[0] : rollDie();
+  const d1 = forcedDice ? forcedDice[1] : rollDie();
+  game.dice = [d0, d1];
+  game.rem = d0 === d1 ? [d0, d0, d0, d0] : [d0, d1];
+  game.turnMoves = [];
+  game.turnStartSnap = snapState(game);
+  game.phase = 'move';
+
+  showDice3D(d0, d1, game.turn, !forcedDice);
+  if (!forcedDice) playDiceRollSound();
+  animLockUntil = performance.now() + (forcedDice ? 100 : 540);
+
+  legalMap = computeHumanLegalTargets(game, game.turn, game.rem);
+  updateHud();
+  saveOngoingMatch();
+
+  if (legalMap.maxLen === 0) {
+    setTimeout(() => {
+      if (game.phase !== 'move') return;
+      showToast(`${colorName(game.turn)} tirou ${d0}-${d1}: sem lances possíveis!`);
+      finishTurn();
+    }, forcedDice ? 650 : 950);
+    return;
+  }
+
+  // Se houver peça na barra, pré-seleciona automaticamente para agilizar o turno!
+  if (isHumanTurn() && game.bar[game.turn] > 0) {
+    selectedFrom = barFrom(game.turn);
+    refreshMarkers();
+  }
+
+  if (!isHumanTurn()) {
+    scheduleCpuMove();
+  }
+}
+
+function executeHumanSequence(seq) {
+  if (!seq || !seq.length) return;
+  hintSeq = null;
+  selectedFrom = null;
+  let hadHit = false, hadOff = false;
+
+  for (const mv of seq) {
+    const next = applyStep(game, game.turn, mv);
+    restoreCore(game, next);
+    const idx = game.rem.indexOf(mv.die);
+    if (idx >= 0) game.rem.splice(idx, 1);
+    game.turnMoves.push(mv);
+    if (mv.hit) hadHit = true;
+    if (mv.to === offTo(game.turn)) hadOff = true;
+  }
+
+  if (hadHit) playHitSound();
+  else if (hadOff) playBearOffSound();
+  else playWoodTap(1.05 + Math.random() * 0.14, 0.56);
+
+  syncCheckers3D(false);
+
+  // Verifica vitória imediata (15 retiradas)
+  const outcome = checkGameOutcome(game);
+  if (outcome) {
+    handleGameOver(outcome);
+    return;
+  }
+
+  legalMap = computeHumanLegalTargets(game, game.turn, game.rem);
+
+  if (legalMap.maxLen === 0) {
+    // Lição / Desafio? Valida o resultado imediatamente!
+    if (sessionMode === 'lesson' && activeLesson) {
+      checkLessonResult();
+      return;
+    }
+    if (sessionMode === 'puzzle' && activePuzzle) {
+      checkPuzzleResult();
+      return;
+    }
+
+    if (cfg.confirmTurn) {
+      game.phase = 'confirm';
+      updateHud();
+    } else {
+      updateHud();
+      setTimeout(() => {
+        if (game.phase === 'move' && legalMap.maxLen === 0) finishTurn();
+      }, 360);
+    }
+  } else {
+    if (game.bar[game.turn] > 0) selectedFrom = barFrom(game.turn);
+    updateHud();
+    saveOngoingMatch();
+  }
+}
+
+function finishTurn() {
+  if (game.phase === 'over') return;
+  if (game.turnStartSnap) {
+    game.history.push(game.turnStartSnap);
+    if (game.history.length > 40) game.history.shift();
+  }
+  selectedFrom = null;
+  hintSeq = null;
+  game.turn = opp(game.turn);
+  game.dice = [];
+  game.rem = [];
+  game.turnMoves = [];
+  game.phase = 'roll';
+  updateHud();
+  saveOngoingMatch();
+
+  if (!isHumanTurn() && sessionMode === 'cpu') {
+    scheduleCpuRollOrDouble();
+  }
+}
+
+function undoMove() {
+  if (!isHumanTurn() || aiBusy) return;
+  // Desfaz movimentos do turno atual primeiro
+  if (game.turnMoves.length > 0 && game.turnStartSnap) {
+    const keep = game.turnMoves.slice(0, -1);
+    restoreCore(game, game.turnStartSnap);
+    game.dice = game.turnStartSnap.dice.slice();
+    game.rem = game.turnStartSnap.rem.slice();
+    game.turnMoves = [];
+    for (const mv of keep) {
+      const next = applyStep(game, game.turn, mv);
+      restoreCore(game, next);
+      const idx = game.rem.indexOf(mv.die);
+      if (idx >= 0) game.rem.splice(idx, 1);
+      game.turnMoves.push(mv);
+    }
+    game.phase = 'move';
+    selectedFrom = null; hintSeq = null;
+    legalMap = computeHumanLegalTargets(game, game.turn, game.rem);
+    syncCheckers3D(false);
+    playWoodTap(0.9, 0.35);
+    updateHud();
+    return;
+  }
+  // No Modo Treino, permite voltar ao turno anterior do jogador
+  if (trainMode && game.history.length > 0 && sessionMode !== 'lesson' && sessionMode !== 'puzzle') {
+    let snap = null;
+    while (game.history.length > 0) {
+      const s = game.history.pop();
+      if (sessionMode === 'pvp' || s.turn === humanColor) { snap = s; break; }
+    }
+    if (!snap) return;
+    restoreCore(game, snap);
+    game.turn = snap.turn;
+    game.dice = snap.dice.slice();
+    game.rem = snap.rem.slice();
+    game.cube = snap.cube;
+    game.cubeOwner = snap.cubeOwner;
+    game.turnMoves = [];
+    game.turnStartSnap = snap;
+    game.phase = 'move';
+    selectedFrom = null; hintSeq = null;
+    showDice3D(game.dice[0], game.dice[1], game.turn, false);
+    legalMap = computeHumanLegalTargets(game, game.turn, game.rem);
+    syncCheckers3D(false);
+    playWoodTap(0.85, 0.35);
+    showToast('Turno anterior restaurado');
+    updateHud();
+    saveOngoingMatch();
+  }
+}
+
+function swapDiceOrder() {
+  if (!isHumanTurn() || game.phase !== 'move' || game.rem.length !== 2 || game.rem[0] === game.rem[1]) return;
+  game.rem.reverse();
+  if (game.dice.length === 2) game.dice.reverse();
+  playWoodTap(1.3, 0.25);
+  showDice3D(game.dice[0], game.dice[1], game.turn, false);
+  legalMap = computeHumanLegalTargets(game, game.turn, game.rem);
+  updateHud();
+}
+
+function requestHint() {
+  if (!isHumanTurn() || game.phase !== 'move') return;
+  if (sessionMode === 'lesson' && activeLesson) {
+    showToast(activeLesson.hint, 4200);
+    return;
+  }
+  if (sessionMode === 'puzzle' && activePuzzle) {
+    showToast(activePuzzle.hint, 4200);
+    return;
+  }
+  const best = chooseBestTurn(game, game.turn, game.rem, 4);
+  if (!best || !best.seq.length) return;
+  hintSeq = best.seq;
+  selectedFrom = best.seq[0].from;
+  const reason = describeMoveReason(game, best.core, best.seq, game.turn);
+  const pathTxt = best.seq.map(m => `${m.from === barFrom(game.turn) ? 'Barra' : m.from}→${m.to === offTo(game.turn) ? 'Fora' : m.to}`).join(', ');
+  const note = $('cb-note');
+  note.hidden = false;
+  note.textContent = `💡 Dica: ${pathTxt} — ${reason}`;
+  refreshMarkers();
+  playWoodTap(1.5, 0.28);
+}
+
+// ========================================================================
+// CUBO DE DOBRA (HUMANO E CPU)
+// ========================================================================
+function offerDouble(byPlayer) {
+  if (!canOfferDouble() || byPlayer !== game.turn) return;
+  const nextVal = game.cube * 2;
+  playWoodTap(0.88, 0.55); playWoodTap(1.12, 0.45, 0.08);
+
+  if (sessionMode === 'cpu' && byPlayer === humanColor) {
+    // CPU decide aceitar ou recusar
+    const cpuP = winProbability(game, opp(humanColor));
+    const takeThreshold = cpuLevel >= 3 ? 0.25 : 0.20;
+    if (cpuP >= takeThreshold) {
+      game.cube = nextVal;
+      game.cubeOwner = opp(humanColor);
+      showToast(`CPU aceitou a dobra! Cubo agora em ${nextVal}×.`);
+      updateHud();
+      saveOngoingMatch();
+    } else {
+      showToast(`CPU recusou a dobra para ${nextVal}×! Você venceu este jogo.`);
+      handleGameOver({ winner: humanColor, loser: opp(humanColor), mult: 1, label: 'Dobra recusada' });
+    }
+    return;
+  }
+
+  // Mostra modal para o adversário decidir (CPU propondo ao humano, ou 2 Jogadores)
+  game.phase = 'double_resp';
+  const responder = opp(byPlayer);
+  $('dbl-title').textContent = `${colorName(byPlayer)} propôs dobrar para ${nextVal}×`;
+  $('dbl-desc').textContent = `${colorName(responder)}, você aceita continuar o jogo valendo ${nextVal} pontos (ficando com a posse do cubo) ou recusa e cede ${game.cube} ponto(s) agora?`;
+  $('double-overlay').hidden = false;
+  updateHud();
+}
+
+$('bt-dbl-take').addEventListener('click', () => {
+  $('double-overlay').hidden = true;
+  game.cube *= 2;
+  game.cubeOwner = opp(game.turn);
+  game.phase = 'roll';
+  playWoodTap(1.15, 0.45);
+  showToast(`Dobra aceita! Cubo em ${game.cube}× com ${colorName(game.cubeOwner)}.`);
+  updateHud();
+  saveOngoingMatch();
+  if (!isHumanTurn() && sessionMode === 'cpu') {
+    setTimeout(() => startTurnRoll(), 450);
+  }
+});
+
+$('bt-dbl-drop').addEventListener('click', () => {
+  $('double-overlay').hidden = true;
+  const winner = game.turn;
+  handleGameOver({ winner, loser: opp(winner), mult: 1, label: 'Dobra recusada' });
+});
+
+// ========================================================================
+// TURNO DA CPU
+// ========================================================================
+function scheduleCpuRollOrDouble() {
+  if (aiBusy || game.phase !== 'roll' || isHumanTurn()) return;
+  aiBusy = true;
+  setTimeout(() => {
+    aiBusy = false;
+    if (game.phase !== 'roll' || isHumanTurn()) return;
+    // Avalia se CPU oferece dobra
+    if (canOfferDouble() && cpuLevel >= 2) {
+      const p = winProbability(game, game.turn);
+      if (p >= 0.68 && p <= 0.86) {
+        offerDouble(game.turn);
+        return;
+      }
+    }
+    startTurnRoll();
+  }, 620);
+}
+
+function scheduleCpuMove() {
+  if (aiBusy || game.phase !== 'move' || isHumanTurn()) return;
+  aiBusy = true;
+  setTimeout(() => {
+    if (game.phase !== 'move' || isHumanTurn()) { aiBusy = false; return; }
+    const best = chooseBestTurn(game, game.turn, game.rem, cpuLevel);
+    if (!best || !best.seq.length) {
+      aiBusy = false;
+      finishTurn();
+      return;
+    }
+    animateCpuStep(best.seq, 0);
+  }, 700);
+}
+
+function animateCpuStep(seq, idx) {
+  if (game.phase !== 'move' || idx >= seq.length) {
+    aiBusy = false;
+    const outcome = checkGameOutcome(game);
+    if (outcome) { handleGameOver(outcome); return; }
+    setTimeout(() => { if (game.phase === 'move') finishTurn(); }, 340);
+    return;
+  }
+  const mv = seq[idx];
+  const next = applyStep(game, game.turn, mv);
+  restoreCore(game, next);
+  const ri = game.rem.indexOf(mv.die);
+  if (ri >= 0) game.rem.splice(ri, 1);
+
+  if (mv.hit) playHitSound();
+  else if (mv.to === offTo(game.turn)) playBearOffSound();
+  else playWoodTap(0.95 + Math.random() * 0.14, 0.52);
+
+  syncCheckers3D(false);
+  updateHud();
+  setTimeout(() => animateCpuStep(seq, idx + 1), 430);
+}
+
+// ========================================================================
+// FIM DE JOGO, MATCH, LIÇÕES E DESAFIOS
+// ========================================================================
+function checkLessonResult() {
+  const L = activeLesson;
+  if (L.validate(game)) {
+    progress.lessons[L.id] = true;
+    saveStats();
+    playChime(true);
+    const actions = [];
+    const nextIdx = LESSONS.findIndex(x => x.id === L.id) + 1;
+    if (nextIdx < LESSONS.length) {
+      actions.push({ label: 'Próxima lição →', cls: 'bt gold sm', fn: () => startLesson(LESSONS[nextIdx]) });
+    }
+    actions.push({ label: 'Voltar ao Menu', cls: 'bt sm', fn: () => openMenu('learn') });
+    didacticFeedback = { cls: 'ok', html: `<p class="good"><strong>✓ Lição concluída!</strong> ${L.success}</p>`, actions };
+    game.phase = 'over';
+    renderDidacticLists();
+  } else {
+    playWoodTap(0.6, 0.55);
+    didacticFeedback = {
+      cls: 'warn',
+      html: `<p class="warn">Quase lá! Essa jogada não atingiu o objetivo da lição. Tente novamente.</p><p class="mute">Dica: ${L.hint}</p>`,
+      actions: [{ label: '↺ Tentar de novo', cls: 'bt gold sm', fn: () => startLesson(L) }]
+    };
+  }
+  updateHud();
+}
+
+function checkPuzzleResult() {
+  const P = activePuzzle;
+  if (P.validate(game)) {
+    progress.puzzles[P.id] = true;
+    saveStats();
+    playChime(true);
+    const actions = [];
+    const nextIdx = PUZZLES.findIndex(x => x.id === P.id) + 1;
+    if (nextIdx < PUZZLES.length) {
+      actions.push({ label: 'Próximo desafio →', cls: 'bt gold sm', fn: () => startPuzzle(PUZZLES[nextIdx]) });
+    }
+    actions.push({ label: 'Voltar ao Menu', cls: 'bt sm', fn: () => openMenu('puzzles') });
+    didacticFeedback = { cls: 'ok', html: `<p class="good"><strong>✓ Desafio resolvido!</strong> Jogada de mestre.</p>`, actions };
+    game.phase = 'over';
+    renderDidacticLists();
+  } else {
+    playWoodTap(0.6, 0.55);
+    didacticFeedback = {
+      cls: 'warn',
+      html: `<p class="warn">Ainda não foi a melhor jogada para este desafio. Tente outra linha!</p><p class="mute">Dica: ${P.hint}</p>`,
+      actions: [{ label: '↺ Tentar de novo', cls: 'bt gold sm', fn: () => startPuzzle(P) }]
+    };
+  }
+  updateHud();
+}
+
+function handleGameOver(outcome) {
+  game.phase = 'over';
+  aiBusy = false;
+  const ptsWon = outcome.mult * game.cube;
+  game.matchScore[outcome.winner] += ptsWon;
+
+  const matchOver = game.matchScore[outcome.winner] >= game.matchTarget;
+  if (matchOver && sessionMode === 'cpu' && !trainMode) {
+    if (outcome.winner === humanColor) progress.wins++;
+    else progress.losses++;
+    saveStats();
+  }
+  if (matchOver) store.del('partida');
+  else saveOngoingMatch();
+
+  const humanWon = sessionMode === 'pvp' || outcome.winner === humanColor;
+  playChime(humanWon);
+
+  $('res-title').textContent = matchOver
+    ? (sessionMode === 'cpu' ? (humanWon ? 'Você venceu a partida!' : 'CPU venceu a partida') : `${colorName(outcome.winner)} venceu a partida!`)
+    : `${colorName(outcome.winner)} venceu o jogo (+${ptsWon} pt${ptsWon > 1 ? 's' : ''})`;
+  $('res-sub').textContent = `${outcome.label} · Cubo ${game.cube}× · Total ganho: ${ptsWon} ponto${ptsWon > 1 ? 's' : ''}.`;
+
+  $('res-grid').innerHTML = `
+    <div class="score-box ${outcome.winner === WHITE ? 'win' : ''}">
+      <h3><span class="stone-dot w"></span>Marfim</h3>
+      <div class="big">${game.matchScore[WHITE]}${game.matchTarget > 1 ? ' / ' + game.matchTarget : ''}</div>
+      <div class="det">Retiradas: ${game.off[WHITE]}/15<br>Pips finais: ${pipCount(game, WHITE)}</div>
+    </div>
+    <div class="score-box ${outcome.winner === BLACK ? 'win' : ''}">
+      <h3><span class="stone-dot b"></span>Ébano</h3>
+      <div class="big">${game.matchScore[BLACK]}${game.matchTarget > 1 ? ' / ' + game.matchTarget : ''}</div>
+      <div class="det">Retiradas: ${game.off[BLACK]}/15<br>Pips finais: ${pipCount(game, BLACK)}</div>
+    </div>
+  `;
+
+  $('bt-res-next').textContent = matchOver ? 'Jogar novamente' : 'Próximo jogo do Match';
+  $('bt-res-next').onclick = () => {
+    $('result-overlay').hidden = true;
+    if (matchOver) {
+      startNewMatch(sessionMode);
+    } else {
+      // Verifica regra de Crawford (um jogador a 1 ponto de vencer, primeira vez)
+      const oneAway = (game.matchScore[WHITE] === game.matchTarget - 1) || (game.matchScore[BLACK] === game.matchTarget - 1);
+      const isCrawford = game.useCube && game.matchTarget > 1 && oneAway && !game.crawfordUsed;
+      game = createInitialState({
+        useCube: game.useCube,
+        matchTarget: game.matchTarget,
+        matchScore: game.matchScore,
+        crawford: isCrawford,
+        crawfordUsed: game.crawfordUsed || isCrawford
+      });
+      beginGameOpening();
+    }
+  };
+
+  $('result-overlay').hidden = false;
+  updateHud();
+}
+
+function beginGameOpening() {
+  // Sorteio oficial de abertura: cada lado joga 1 dado (desempata até saírem diferentes)
+  let dW = rollDie(), dB = rollDie();
+  while (dW === dB) { dW = rollDie(); dB = rollDie(); }
+  game.turn = dW > dB ? WHITE : BLACK;
+  syncCheckers3D(true);
+  updateHud();
+  if (game.crawford) showToast('Jogo Crawford: Cubo de Dobra desativado nesta rodada!', 3200);
+  else showToast(`Abertura: Marfim tirou ${dW}, Ébano tirou ${dB}. Começa ${colorName(game.turn)}!`, 2800);
+  setTimeout(() => {
+    if (game.phase === 'roll') startTurnRoll([dW, dB]);
+  }, 550);
+}
+
+function startNewMatch(mode) {
+  sessionMode = mode;
+  activeLesson = null; activePuzzle = null;
+  aiBusy = false;
+  if (mode === 'cpu') {
+    humanColor = cfg.cpuColor === 0 ? (Math.random() < 0.5 ? WHITE : BLACK) : cfg.cpuColor;
+    cpuLevel = cfg.cpuLevel;
+    trainMode = !!cfg.cpuTrain;
+    game = createInitialState({ useCube: !!cfg.cpuCube, matchTarget: cfg.cpuMatch });
+  } else {
+    humanColor = WHITE;
+    trainMode = !!cfg.pvpTrain;
+    game = createInitialState({ useCube: !!cfg.pvpCube, matchTarget: cfg.pvpMatch });
+  }
+  baseYaw = (mode === 'cpu' && humanColor === BLACK) ? Math.PI : 0;
+  $('menu-overlay').hidden = true;
+  $('result-overlay').hidden = true;
+  $('pause-overlay').hidden = true;
+  $('hud').hidden = false;
+  resetCamera(false);
+  beginGameOpening();
+}
+
+function startLesson(L) {
+  sessionMode = 'lesson';
+  activeLesson = L; activePuzzle = null; didacticFeedback = null;
+  humanColor = WHITE; trainMode = true; baseYaw = 0;
+  aiBusy = false;
+  game = createInitialState({ useCube: false, matchTarget: 1 });
+  restoreCore(game, L.setup());
+  game.turn = WHITE;
+  $('menu-overlay').hidden = true;
+  $('result-overlay').hidden = true;
+  $('hud').hidden = false;
+  syncCheckers3D(true);
+  resetCamera(false);
+  startTurnRoll(L.dice.slice(0, 2));
+}
+
+function startPuzzle(P) {
+  sessionMode = 'puzzle';
+  activePuzzle = P; activeLesson = null; didacticFeedback = null;
+  humanColor = WHITE; trainMode = true; baseYaw = 0;
+  aiBusy = false;
+  game = createInitialState({ useCube: false, matchTarget: 1 });
+  restoreCore(game, P.setup());
+  game.turn = WHITE;
+  $('menu-overlay').hidden = true;
+  $('result-overlay').hidden = true;
+  $('hud').hidden = false;
+  syncCheckers3D(true);
+  resetCamera(false);
+  startTurnRoll(P.dice.slice(0, 2));
+}
+
+function resumeSavedMatch() {
+  const saved = store.get('partida', null);
+  if (!saved || !saved.state) return;
+  sessionMode = saved.sessionMode;
+  humanColor = saved.humanColor;
+  cpuLevel = saved.cpuLevel;
+  trainMode = saved.trainMode;
+  activeLesson = null; activePuzzle = null;
+  game = createInitialState({
+    useCube: saved.state.useCube,
+    matchTarget: saved.state.matchTarget,
+    matchScore: saved.state.matchScore,
+    crawford: saved.state.crawford,
+    crawfordUsed: saved.state.crawfordUsed
+  });
+  restoreCore(game, saved.state);
+  game.turn = saved.state.turn;
+  game.dice = saved.state.dice.slice();
+  game.rem = saved.state.rem.slice();
+  game.phase = saved.state.phase === 'double_resp' ? 'roll' : saved.state.phase;
+  game.cube = saved.state.cube;
+  game.cubeOwner = saved.state.cubeOwner;
+  game.turnStartSnap = snapState(game);
+
+  baseYaw = (sessionMode === 'cpu' && humanColor === BLACK) ? Math.PI : 0;
+  $('menu-overlay').hidden = true;
+  $('hud').hidden = false;
+  syncCheckers3D(true);
+  if (game.dice.length) showDice3D(game.dice[0], game.dice[1], game.turn, false);
+  legalMap = computeHumanLegalTargets(game, game.turn, game.rem);
+  resetCamera(false);
+  updateHud();
+
+  if (!isHumanTurn() && sessionMode === 'cpu') {
+    if (game.phase === 'roll') scheduleCpuRollOrDouble();
+    else if (game.phase === 'move') scheduleCpuMove();
+  }
+}
+
+// ========================================================================
+// INTERAÇÃO POR PONTEIRO (CLIQUE, CLIQUE DUPLO, ÓRBITA 3D, PINÇA E ZOOM)
+// ========================================================================
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+const ptrs = new Map();
+let dragMode = null; // 'orbit' | 'pan' | null
+let downPos = { x: 0, y: 0, moved: false };
+let lastClick = { pt: null, time: 0 };
+let pinchDist0 = 0, pinchCamDist0 = 0;
+
+function pickBoardTarget(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+  ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(ndc, camera);
+  const hits = raycaster.intersectObjects(pickMeshes, false);
+  return hits.length ? hits[0].object.userData : null;
+}
+
+function handleBoardClick(hit) {
+  if (!hit || !isHumanTurn() || performance.now() < animLockUntil) return;
+  ensureAudio();
+
+  if (hit.kind === 'cube') {
+    if (canOfferDouble()) offerDouble(game.turn);
+    return;
+  }
+
+  if (game.phase === 'roll') {
+    startTurnRoll();
+    return;
+  }
+  if (game.phase !== 'move') return;
+
+  const pt = hit.point;
+  // 1) Se há origem selecionada e clicou num destino válido -> move!
+  if (selectedFrom !== null) {
+    const destMap = legalMap.byFrom.get(selectedFrom);
+    if (destMap && destMap.has(pt)) {
+      executeHumanSequence(destMap.get(pt));
+      return;
+    }
+  }
+
+  // 2) Se clicou numa origem com jogadas legais
+  if (legalMap.byFrom.has(pt)) {
+    const now = performance.now();
+    const isDoubleClick = (lastClick.pt === pt && now - lastClick.time < 340);
+    lastClick = { pt, time: now };
+
+    if (isDoubleClick) {
+      // Clique duplo: joga o primeiro dado disponível (preferindo o maior) com essa peça
+      const destMap = legalMap.byFrom.get(pt);
+      let bestSeq = null, bestDie = -1;
+      for (const seq of destMap.values()) {
+        if (seq.length === 1 && seq[0].die > bestDie) { bestDie = seq[0].die; bestSeq = seq; }
+      }
+      if (!bestSeq) bestSeq = destMap.values().next().value;
+      if (bestSeq) { executeHumanSequence(bestSeq); return; }
+    }
+
+    selectedFrom = (selectedFrom === pt) ? null : pt;
+    playWoodTap(1.35, 0.22);
+    refreshMarkers();
+    return;
+  }
+
+  // Clicou fora de destinos/origens -> limpa seleção
+  if (selectedFrom !== null) {
+    selectedFrom = null;
+    refreshMarkers();
+  }
+}
+
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+canvas.addEventListener('pointerdown', e => {
+  if (!$('menu-overlay').hidden || !$('pause-overlay').hidden || !$('result-overlay').hidden) return;
+  canvas.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, btn: e.button });
+  if (ptrs.size === 1) {
+    downPos = { x: e.clientX, y: e.clientY, moved: false };
+    if (e.button === 2) { dragMode = 'orbit'; canvas.classList.add('grabbing'); }
+    else if (e.button === 1 || e.shiftKey) { dragMode = 'pan'; canvas.classList.add('grabbing'); }
+    else dragMode = null;
+  } else if (ptrs.size === 2) {
+    const arr = Array.from(ptrs.values());
+    pinchDist0 = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+    pinchCamDist0 = camState.tDist;
+    dragMode = 'orbit';
+  }
+});
+
+canvas.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return;
+  const prev = ptrs.get(e.pointerId);
+  const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+  prev.x = e.clientX; prev.y = e.clientY;
+
+  if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 9) downPos.moved = true;
+
+  if (ptrs.size === 2) {
+    const arr = Array.from(ptrs.values());
+    const d = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+    if (pinchDist0 > 10) {
+      autoFit = false;
+      camState.tDist = Math.max(1.8, Math.min(7.5, pinchCamDist0 * (pinchDist0 / d)));
+    }
+    camState.tYaw -= dx * 0.004;
+    camState.tPitch = Math.max(0.42, Math.min(PITCH_TOP, camState.tPitch + dy * 0.004));
+    return;
+  }
+
+  // Arrastar fora do tabuleiro com botão esquerdo também gira a câmera suavemente
+  if (!dragMode && downPos.moved && prev.btn === 0) {
+    const hit = pickBoardTarget(downPos.x, downPos.y);
+    if (!hit) { dragMode = 'orbit'; canvas.classList.add('grabbing'); }
+  }
+
+  if (dragMode === 'orbit') {
+    camState.topMode = false;
+    $('bt-view').classList.remove('active');
+    camState.tYaw -= dx * 0.006;
+    camState.tPitch = Math.max(0.42, Math.min(PITCH_TOP, camState.tPitch + dy * 0.005));
+  } else if (dragMode === 'pan') {
+    autoFit = false;
+    const s = camState.dist * 0.0014;
+    const cy = Math.cos(camState.yaw), sy = Math.sin(camState.yaw);
+    camState.tTx = Math.max(-1.2, Math.min(1.2, camState.tTx - (dx * cy + dy * sy) * s));
+    camState.tTz = Math.max(-1.0, Math.min(1.0, camState.tTz - (dy * cy - dx * sy) * s));
+  }
+});
+
+canvas.addEventListener('pointerup', e => {
+  const wasMoved = downPos.moved;
+  const wasBtn = ptrs.get(e.pointerId)?.btn;
+  ptrs.delete(e.pointerId);
+  if (ptrs.size === 0) {
+    dragMode = null;
+    canvas.classList.remove('grabbing');
+    if (!wasMoved && wasBtn === 0) {
+      handleBoardClick(pickBoardTarget(e.clientX, e.clientY));
+    }
+  }
+});
+canvas.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); if (!ptrs.size) { dragMode = null; canvas.classList.remove('grabbing'); } });
+
+canvas.addEventListener('wheel', e => {
+  if (!$('menu-overlay').hidden) return;
+  e.preventDefault();
+  autoFit = false;
+  camState.tDist = Math.max(1.75, Math.min(7.8, camState.tDist * (1 + Math.sign(e.deltaY) * 0.09)));
+}, { passive: false });
+
+// Tela cheia no toque (requisito PWA do repositório)
+let askedFs = false;
+window.addEventListener('touchend', () => {
+  if (askedFs || document.fullscreenElement) return;
+  askedFs = true;
+  const el = document.documentElement;
+  const r = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' })
+    : (el.webkitRequestFullscreen && el.webkitRequestFullscreen());
+  if (r && r.catch) r.catch(() => {});
+}, { passive: true });
+
+// ========================================================================
+// MENUS, OPÇÕES E ATALHOS DE TECLADO
+// ========================================================================
+function bindOptGroup(id, key) {
+  const box = $(id), btns = box.querySelectorAll('.opt');
+  const sync = () => btns.forEach(b => b.classList.toggle('sel', String(b.dataset.val) === String(cfg[key])));
+  sync();
+  btns.forEach(b => b.addEventListener('click', () => {
+    cfg[key] = Number(b.dataset.val);
+    saveCfg(); sync();
+  }));
+}
+bindOptGroup('cpu-match', 'cpuMatch');
+bindOptGroup('cpu-level', 'cpuLevel');
+bindOptGroup('cpu-color', 'cpuColor');
+bindOptGroup('cpu-train', 'cpuTrain');
+bindOptGroup('cpu-cube', 'cpuCube');
+bindOptGroup('pvp-match', 'pvpMatch');
+bindOptGroup('pvp-cube', 'pvpCube');
+bindOptGroup('pvp-train', 'pvpTrain');
+
+function renderDidacticLists() {
+  const lDone = LESSONS.filter(l => progress.lessons[l.id]).length;
+  $('learn-prog').textContent = `${lDone}/${LESSONS.length}`;
+  const ll = $('lesson-list'); ll.innerHTML = '';
+  for (const L of LESSONS) {
+    const done = !!progress.lessons[L.id];
+    const b = document.createElement('button');
+    b.className = 'list-item' + (done ? ' done' : '');
+    b.innerHTML = `<span class="list-num">${done ? '✓' : L.num}</span><div class="list-body"><strong>${L.title}</strong><span>${L.sub}</span></div><span class="tag ${done ? 'ok' : ''}">${done ? 'Feita' : 'Praticar'}</span>`;
+    b.onclick = () => startLesson(L);
+    ll.appendChild(b);
+  }
+
+  const pDone = PUZZLES.filter(p => progress.puzzles[p.id]).length;
+  $('puzzle-prog').textContent = `${pDone}/${PUZZLES.length}`;
+  const pl = $('puzzle-list'); pl.innerHTML = '';
+  for (const P of PUZZLES) {
+    const done = !!progress.puzzles[P.id];
+    const b = document.createElement('button');
+    b.className = 'list-item' + (done ? ' done' : '');
+    b.innerHTML = `<span class="list-num">${done ? '✓' : P.num}</span><div class="list-body"><strong>${P.title}</strong><span>${P.sub}</span></div><span class="tag ${done ? 'ok' : ''}">${done ? 'Resolvido' : 'Resolver'}</span>`;
+    b.onclick = () => startPuzzle(P);
+    pl.appendChild(b);
+  }
+}
+
+function selectMenuTab(tabName) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('sel', t.dataset.tab === tabName));
+  for (const k of ['cpu', 'pvp', 'learn', 'puzzles']) $('tab-' + k).hidden = (k !== tabName);
+}
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => selectMenuTab(t.dataset.tab)));
+
+function refreshResumeBar() {
+  const saved = store.get('partida', null);
+  const bar = $('resume-bar');
+  if (saved && saved.state && saved.state.phase !== 'over') {
+    bar.hidden = false;
+    const modeTxt = saved.sessionMode === 'cpu' ? `Contra CPU (nível ${saved.cpuLevel})` : '2 Jogadores';
+    const sc = saved.state.matchTarget > 1 ? ` · Placar ${saved.state.matchScore[1]}×${saved.state.matchScore[2]} (até ${saved.state.matchTarget})` : '';
+    $('resume-desc').textContent = `${modeTxt}${sc} · Vez de ${colorName(saved.state.turn)}`;
+  } else {
+    bar.hidden = true;
+  }
+}
+
+function openMenu(tab = null) {
+  aiBusy = false;
+  $('pause-overlay').hidden = true;
+  $('result-overlay').hidden = true;
+  $('double-overlay').hidden = true;
+  $('hud').hidden = true;
+  $('menu-overlay').hidden = false;
+  if (tab) selectMenuTab(tab);
+  refreshResumeBar();
+  renderDidacticLists();
+  requestLayout();
+}
+
+function syncSettingsUI() {
+  const fMap = { wood: 'Nogueira', tatami: 'Tatame', slate: 'Ardósia' };
+  $('cfg-floor').textContent = fMap[cfg.floor] || 'Nogueira';
+  $('cfg-coords').textContent = cfg.coords ? 'Ligado' : 'Desligado';
+  $('cfg-confirm').textContent = cfg.confirmTurn ? 'Manual' : 'Automático';
+  $('cfg-pips').textContent = cfg.showPips ? 'Ligado' : 'Desligado';
+  $('cfg-sound').textContent = cfg.sound ? 'Ligado' : 'Mudo';
+  $('bt-sound').textContent = cfg.sound ? '🔊' : '🔇';
+}
+
+function openPause(fromMenu = false) {
+  $('pause-title').textContent = fromMenu ? 'Opções do Salão' : 'Pausa & Opções';
+  $('pause-game-btns').hidden = fromMenu;
+  syncSettingsUI();
+  $('pause-overlay').hidden = false;
+}
+
+$('cfg-floor').addEventListener('click', () => {
+  const ord = ['wood', 'tatami', 'slate'];
+  cfg.floor = ord[(ord.indexOf(cfg.floor) + 1) % ord.length];
+  saveCfg(); applyFloorStyle(); syncSettingsUI();
+});
+$('cfg-coords').addEventListener('click', () => {
+  cfg.coords = !cfg.coords;
+  coordMeshes.forEach(m => m.visible = cfg.coords);
+  saveCfg(); syncSettingsUI();
+});
+$('cfg-confirm').addEventListener('click', () => { cfg.confirmTurn = !cfg.confirmTurn; saveCfg(); syncSettingsUI(); });
+$('cfg-pips').addEventListener('click', () => { cfg.showPips = !cfg.showPips; saveCfg(); syncSettingsUI(); updateHud(); });
+$('cfg-sound').addEventListener('click', () => { cfg.sound = !cfg.sound; saveCfg(); syncSettingsUI(); });
+
+$('bt-home').addEventListener('click', () => location.href = '../');
+$('bt-pause-home').addEventListener('click', () => location.href = '../');
+$('bt-pause-menu').addEventListener('click', () => openMenu());
+$('bt-pause-resume').addEventListener('click', () => $('pause-overlay').hidden = true);
+$('bt-pause-close').addEventListener('click', () => $('pause-overlay').hidden = true);
+$('bt-open-cfg').addEventListener('click', () => openPause(true));
+
+$('bt-start-cpu').addEventListener('click', () => startNewMatch('cpu'));
+$('bt-start-pvp').addEventListener('click', () => startNewMatch('pvp'));
+$('bt-resume').addEventListener('click', () => resumeSavedMatch());
+$('bt-discard').addEventListener('click', () => { store.del('partida'); refreshResumeBar(); });
+$('bt-res-menu').addEventListener('click', () => openMenu());
+
+$('bt-view').addEventListener('click', toggleTopView);
+$('bt-resetcam').addEventListener('click', () => resetCamera(false));
+$('bt-sound').addEventListener('click', () => { cfg.sound = !cfg.sound; saveCfg(); syncSettingsUI(); });
+$('bt-pause').addEventListener('click', () => openPause(false));
+
+$('bt-roll').addEventListener('click', () => { if (isHumanTurn() && game.phase === 'roll') startTurnRoll(); });
+$('bt-double').addEventListener('click', () => { if (isHumanTurn() && canOfferDouble()) offerDouble(game.turn); });
+$('bt-confirm').addEventListener('click', () => { if (isHumanTurn() && game.phase === 'confirm') finishTurn(); });
+$('bt-swap').addEventListener('click', swapDiceOrder);
+$('bt-hint').addEventListener('click', requestHint);
+$('bt-undo').addEventListener('click', undoMove);
+$('bt-resign').addEventListener('click', () => {
+  if (game.phase === 'over') return;
+  const loser = sessionMode === 'cpu' ? humanColor : game.turn;
+  handleGameOver({ winner: opp(loser), loser, mult: 1, label: 'Desistência' });
+});
+
+window.addEventListener('keydown', e => {
+  if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  const k = e.key.toLowerCase();
+  if (k === 'escape') {
+    if (!$('pause-overlay').hidden) $('pause-overlay').hidden = true;
+    else if ($('menu-overlay').hidden && $('result-overlay').hidden && $('double-overlay').hidden) openPause(false);
+    return;
+  }
+  if (!$('menu-overlay').hidden || !$('pause-overlay').hidden || !$('result-overlay').hidden) return;
+  if (k === 'v') toggleTopView();
+  else if (k === 'r') resetCamera(false);
+  else if (k === 'm') { cfg.sound = !cfg.sound; saveCfg(); syncSettingsUI(); }
+  else if (k === 'h') requestHint();
+  else if (k === 'z') undoMove();
+  else if (k === 's') swapDiceOrder();
+  else if (k === 'd' && isHumanTurn() && canOfferDouble()) offerDouble(game.turn);
+  else if (k === ' ') {
+    e.preventDefault();
+    if (isHumanTurn() && game.phase === 'roll') startTurnRoll();
+    else if (isHumanTurn() && game.phase === 'confirm') finishTurn();
+  }
+});
+
+// ========================================================================
+// LOOP PRINCIPAL DE RENDERIZAÇÃO E ANIMAÇÃO (60 FPS)
+// ========================================================================
+let prevTime = performance.now();
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now - prevTime) / 1000);
+  prevTime = now;
+
+  // Câmera: órbita zen lenta enquanto estiver no menu inicial
+  if (!$('menu-overlay').hidden) {
+    camState.tYaw += dt * 0.14;
+    camState.tPitch = 0.86;
+    camState.tDist = fitCameraDistance(false) * 1.02;
+    camState.tTx = 0; camState.tTz = 0;
+  }
+  if (layoutDirty) updateLayout();
+
+  const k = 1 - Math.exp(-dt * 10);
+  viewShift.x += (viewShift.tx - viewShift.x) * k;
+  viewShift.y += (viewShift.ty - viewShift.y) * k;
+  const vw = canvas.clientWidth || 1, vh = canvas.clientHeight || 1;
+  camera.setViewOffset(vw, vh, viewShift.x, viewShift.y, vw, vh);
+
+  camState.yaw += (camState.tYaw - camState.yaw) * k;
+  camState.pitch += (camState.tPitch - camState.pitch) * k;
+  camState.dist += (camState.tDist - camState.dist) * k;
+  camState.tx += (camState.tTx - camState.tx) * k;
+  camState.tz += (camState.tTz - camState.tz) * k;
+
+  const rH = camState.dist * Math.cos(camState.pitch);
+  camera.position.set(
+    camState.tx + rH * Math.sin(camState.yaw),
+    camState.dist * Math.sin(camState.pitch),
+    camState.tz + rH * Math.cos(camState.yaw)
+  );
+  camera.lookAt(camState.tx, 0.02, camState.tz);
+
+  // Animação suave das peças em arco parabólico
+  for (const color of [WHITE, BLACK]) {
+    for (const c of checkerPool[color]) {
+      if (c.animT < 1) {
+        c.animT = Math.min(1, c.animT + dt / c.animDur);
+        const ease = 1 - Math.pow(1 - c.animT, 3);
+        const arc = Math.sin(c.animT * Math.PI) * c.arcH;
+        c.mesh.position.set(
+          c.sx + (c.tx - c.sx) * ease,
+          c.sy + (c.ty - c.sy) * ease + arc,
+          c.sz + (c.tz - c.sz) * ease
+        );
+        const targetRx = c.upright ? Math.PI / 2 : 0;
+        c.mesh.rotation.x += (targetRx - c.mesh.rotation.x) * Math.min(1, dt * 14);
+      }
+    }
+  }
+
+  // Animação física dos dados 3D (salto + giro + assentamento)
+  for (let i = 0; i < 2; i++) {
+    const a = diceAnim[i];
+    if (a.active) {
+      a.t = Math.min(1, a.t + dt / a.dur);
+      const u = a.t;
+      const ease = 1 - Math.pow(1 - u, 3);
+      // Dois quiques amortecidos antes de assentar no tabuleiro
+      const bounce = u < 0.55
+        ? Math.sin((u / 0.55) * Math.PI) * 0.28
+        : (u < 0.84 ? Math.sin(((u - 0.55) / 0.29) * Math.PI) * 0.09 : Math.sin(((u - 0.84) / 0.16) * Math.PI) * 0.025);
+      const m = diceMeshes[i];
+      m.position.set(
+        a.sx + (a.tx - a.sx) * ease,
+        PLAY_Y + DIE_SIZE / 2 + bounce,
+        a.sz + (a.tz - a.sz) * ease
+      );
+      m.rotation.set(
+        a.rx0 + (a.rx1 - a.rx0) * ease,
+        a.ry0 + (a.ry1 - a.ry0) * ease,
+        a.rz0 + (a.rz1 - a.rz0) * ease
+      );
+      if (a.t >= 1) a.active = false;
+    }
+  }
+
+  // Pulso sutil no anel de seleção
+  if (selRing.visible) {
+    const s = 1 + Math.sin(now * 0.007) * 0.06;
+    selRing.scale.setScalar(s);
+  }
+
+  renderer.render(scene, camera);
+}
+
+// ========================================================================
+// INICIALIZAÇÃO FINAL
+// ========================================================================
+setLoad(1.0, 'Pronto!');
+syncCheckers3D(true);
+syncCube3D();
+syncSettingsUI();
+resizeRenderer();
+resetCamera(true);
+$('loading').hidden = true;
+openMenu();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
