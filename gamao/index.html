@@ -535,11 +535,13 @@
       <!-- Tab: CPU -->
       <div id="tab-cpu">
         <div class="sec-label">Duração da partida (pontos)</div>
-        <div class="opt-grid cols4" id="cpu-match">
+        <div class="opt-grid cols3" id="cpu-match">
           <button class="opt sel" data-val="1"><strong>Única</strong><span>1 jogo rápido</span></button>
           <button class="opt" data-val="3"><strong>3 pontos</strong><span>Match curto</span></button>
           <button class="opt" data-val="5"><strong>5 pontos</strong><span>Clube</span></button>
           <button class="opt" data-val="7"><strong>7 pontos</strong><span>Torneio</span></button>
+          <button class="opt" data-val="11"><strong>11 pontos</strong><span>Longo</span></button>
+          <button class="opt" data-val="0"><strong>Livre</strong><span>Sem limite</span></button>
         </div>
 
         <div class="sec-label" style="margin-top:12px">Força da CPU</div>
@@ -587,11 +589,13 @@
       <!-- Tab: 2 Players -->
       <div id="tab-pvp" hidden>
         <div class="sec-label">Duração (2 jogadores no mesmo aparelho)</div>
-        <div class="opt-grid cols4" id="pvp-match">
+        <div class="opt-grid cols3" id="pvp-match">
           <button class="opt sel" data-val="1"><strong>Única</strong><span>1 jogo</span></button>
           <button class="opt" data-val="3"><strong>3 pontos</strong><span>Curto</span></button>
           <button class="opt" data-val="5"><strong>5 pontos</strong><span>Clube</span></button>
           <button class="opt" data-val="7"><strong>7 pontos</strong><span>Torneio</span></button>
+          <button class="opt" data-val="11"><strong>11 pontos</strong><span>Longo</span></button>
+          <button class="opt" data-val="0"><strong>Livre</strong><span>Sem limite</span></button>
         </div>
         <div class="sec-split">
           <div>
@@ -690,7 +694,7 @@
   <div class="overlay" id="resign-overlay" hidden>
     <div class="card narrow">
       <div class="head-row">
-        <h2 style="margin:0;color:var(--gold);font-family:Georgia,serif;flex:1">Desistir da partida?</h2>
+        <h2 style="margin:0;color:var(--gold);font-family:Georgia,serif;flex:1" id="resign-title">Desistir da partida?</h2>
       </div>
       <p id="resign-desc" style="margin:0;color:var(--cream);font-size:14px;line-height:1.5"></p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
@@ -710,6 +714,7 @@
       <div class="score-grid" id="res-grid"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
         <button class="bt gold" id="bt-res-next" style="flex:1">Próximo jogo</button>
+        <button class="bt red" id="bt-res-end" hidden>Encerrar sessão</button>
         <button class="bt" id="bt-res-menu">Menu</button>
       </div>
     </div>
@@ -787,7 +792,7 @@ function createInitialState(opts = {}) {
     cube: 1,
     cubeOwner: 0,
     useCube: opts.useCube !== undefined ? !!opts.useCube : true,
-    matchTarget: opts.matchTarget || 1,
+    matchTarget: opts.matchTarget !== undefined ? opts.matchTarget : 1,
     matchScore: opts.matchScore ? opts.matchScore.slice() : [0, 0, 0],
     crawford: !!opts.crawford,
     crawfordUsed: !!opts.crawfordUsed,
@@ -3415,8 +3420,12 @@ function updateHud() {
   const wPips = pipCount(game, WHITE), bPips = pipCount(game, BLACK);
   const wLabel = sessionMode === 'cpu' ? (humanColor === WHITE ? 'Você' : 'CPU') : 'Marfim';
   const bLabel = sessionMode === 'cpu' ? (humanColor === BLACK ? 'Você' : 'CPU') : 'Ébano';
-  const scoreTxtW = game.matchTarget > 1 ? ` ${game.matchScore[WHITE]}/${game.matchTarget}` : '';
-  const scoreTxtB = game.matchTarget > 1 ? ` ${game.matchScore[BLACK]}/${game.matchTarget}` : '';
+  const scoreTxtW = game.matchTarget > 1
+    ? ` ${game.matchScore[WHITE]}/${game.matchTarget}`
+    : (game.matchTarget === 0 ? ` ${game.matchScore[WHITE]} pts` : '');
+  const scoreTxtB = game.matchTarget > 1
+    ? ` ${game.matchScore[BLACK]}/${game.matchTarget}`
+    : (game.matchTarget === 0 ? ` ${game.matchScore[BLACK]} pts` : '');
 
   const capStr = (pips, off, bar) => {
     const parts = [];
@@ -3615,7 +3624,9 @@ function rollDie() { return 1 + Math.floor(Math.random() * 6); }
 
 function saveOngoingMatch() {
   if (sessionMode !== 'cpu' && sessionMode !== 'pvp') return;
-  if (game.phase === 'over') { store.del('partida'); return; }
+  const matchOver = game.phase === 'over' && game.matchTarget > 0
+    && Math.max(game.matchScore[1], game.matchScore[2]) >= game.matchTarget;
+  if (matchOver) { store.del('partida'); return; }
   store.set('partida', {
     sessionMode, humanColor, cpuLevel, trainMode,
     state: snapState(game)
@@ -4010,13 +4021,45 @@ function checkPuzzleResult() {
   updateHud();
 }
 
+function startNextMatchGame() {
+  // Verifica regra de Crawford (um jogador a 1 ponto de vencer em match finito, primeira vez)
+  const oneAway = game.matchTarget > 1 && (
+    (game.matchScore[WHITE] === game.matchTarget - 1) || (game.matchScore[BLACK] === game.matchTarget - 1)
+  );
+  const isCrawford = game.useCube && game.matchTarget > 1 && oneAway && !game.crawfordUsed;
+  game = createInitialState({
+    useCube: game.useCube,
+    matchTarget: game.matchTarget,
+    matchScore: game.matchScore,
+    crawford: isCrawford,
+    crawfordUsed: game.crawfordUsed || isCrawford
+  });
+  beginGameOpening();
+}
+
+function endFreeSession() {
+  store.del('partida');
+  if (sessionMode === 'cpu' && !trainMode) {
+    const myPts = game.matchScore[humanColor];
+    const cpuPts = game.matchScore[opp(humanColor)];
+    if (myPts > cpuPts) { progress.wins++; saveStats(); }
+    else if (cpuPts > myPts) { progress.losses++; saveStats(); }
+  }
+  const resumo = sessionMode === 'cpu'
+    ? `Você ${game.matchScore[humanColor]} × ${game.matchScore[opp(humanColor)]} CPU`
+    : `Marfim ${game.matchScore[WHITE]} × ${game.matchScore[BLACK]} Ébano`;
+  openMenu();
+  showToast(`Sessão encerrada · Placar final: ${resumo}`, 3800);
+}
+
 function handleGameOver(outcome) {
   game.phase = 'over';
   aiBusy = false;
   const ptsWon = outcome.mult * game.cube;
   game.matchScore[outcome.winner] += ptsWon;
 
-  const matchOver = game.matchScore[outcome.winner] >= game.matchTarget;
+  const isFree = game.matchTarget === 0;
+  const matchOver = !isFree && game.matchScore[outcome.winner] >= game.matchTarget;
   if (matchOver && sessionMode === 'cpu' && !trainMode) {
     if (outcome.winner === humanColor) progress.wins++;
     else progress.losses++;
@@ -4031,7 +4074,7 @@ function handleGameOver(outcome) {
   $('res-title').textContent = matchOver
     ? (sessionMode === 'cpu' ? (humanWon ? 'Você venceu a partida!' : 'CPU venceu a partida') : `${colorName(outcome.winner)} venceu a partida!`)
     : `${colorName(outcome.winner)} venceu o jogo (+${ptsWon} pt${ptsWon > 1 ? 's' : ''})`;
-  $('res-sub').textContent = `${outcome.label} · Cubo ${game.cube}× · Total ganho: ${ptsWon} ponto${ptsWon > 1 ? 's' : ''}.`;
+  $('res-sub').textContent = `${outcome.label} · Cubo ${game.cube}× · Total ganho: ${ptsWon} ponto${ptsWon > 1 ? 's' : ''}${isFree ? ' · Modo Livre' : ''}.`;
 
   $('res-grid').innerHTML = `
     <div class="score-box ${outcome.winner === WHITE ? 'win' : ''}">
@@ -4046,24 +4089,12 @@ function handleGameOver(outcome) {
     </div>
   `;
 
-  $('bt-res-next').textContent = matchOver ? 'Jogar novamente' : 'Próximo jogo do Match';
+  $('bt-res-end').hidden = !isFree;
+  $('bt-res-next').textContent = matchOver ? 'Jogar novamente' : (isFree ? 'Próximo jogo' : 'Próximo jogo do Match');
   $('bt-res-next').onclick = () => {
     $('result-overlay').hidden = true;
-    if (matchOver) {
-      startNewMatch(sessionMode);
-    } else {
-      // Verifica regra de Crawford (um jogador a 1 ponto de vencer, primeira vez)
-      const oneAway = (game.matchScore[WHITE] === game.matchTarget - 1) || (game.matchScore[BLACK] === game.matchTarget - 1);
-      const isCrawford = game.useCube && game.matchTarget > 1 && oneAway && !game.crawfordUsed;
-      game = createInitialState({
-        useCube: game.useCube,
-        matchTarget: game.matchTarget,
-        matchScore: game.matchScore,
-        crawford: isCrawford,
-        crawfordUsed: game.crawfordUsed || isCrawford
-      });
-      beginGameOpening();
-    }
+    if (matchOver) startNewMatch(sessionMode);
+    else startNextMatchGame();
   };
 
   $('result-overlay').hidden = false;
@@ -4167,6 +4198,11 @@ function resumeSavedMatch() {
   baseYaw = (sessionMode === 'cpu' && humanColor === BLACK) ? Math.PI : 0;
   $('menu-overlay').hidden = true;
   $('hud').hidden = false;
+  if (game.phase === 'over') {
+    resetCamera(false);
+    startNextMatchGame();
+    return;
+  }
   syncCheckers3D(true);
   if (game.dice.length) showDice3D(game.dice[0], game.dice[1], game.turn, false);
   legalMap = computeHumanLegalTargets(game, game.turn, game.rem);
@@ -4667,11 +4703,19 @@ document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () =>
 function refreshResumeBar() {
   const saved = store.get('partida', null);
   const bar = $('resume-bar');
-  if (saved && saved.state && saved.state.phase !== 'over') {
+  const canResume = saved && saved.state && (
+    saved.state.phase !== 'over'
+    || saved.state.matchTarget === 0
+    || (saved.state.matchTarget > 1 && Math.max(saved.state.matchScore[1], saved.state.matchScore[2]) < saved.state.matchTarget)
+  );
+  if (canResume) {
     bar.hidden = false;
     const modeTxt = saved.sessionMode === 'cpu' ? `Contra CPU (nível ${saved.cpuLevel})` : '2 Jogadores';
-    const sc = saved.state.matchTarget > 1 ? ` · Placar ${saved.state.matchScore[1]}×${saved.state.matchScore[2]} (até ${saved.state.matchTarget})` : '';
-    $('resume-desc').textContent = `${modeTxt}${sc} · Vez de ${colorName(saved.state.turn)}`;
+    const sc = saved.state.matchTarget > 1
+      ? ` · Placar ${saved.state.matchScore[1]}×${saved.state.matchScore[2]} (até ${saved.state.matchTarget})`
+      : (saved.state.matchTarget === 0 ? ` · Livre (${saved.state.matchScore[1]}×${saved.state.matchScore[2]})` : '');
+    const turnTxt = saved.state.phase === 'over' ? 'Próxima rodada' : `Vez de ${colorName(saved.state.turn)}`;
+    $('resume-desc').textContent = `${modeTxt}${sc} · ${turnTxt}`;
   } else {
     bar.hidden = true;
   }
@@ -4708,6 +4752,7 @@ function openPause(fromMenu = false) {
   $('pause-title').textContent = fromMenu ? 'Opções do Salão' : 'Pausa & Opções';
   $('pause-game-btns').hidden = fromMenu;
   $('bt-resign').hidden = (fromMenu || sessionMode === 'lesson' || sessionMode === 'puzzle' || game.phase === 'over');
+  $('bt-resign').textContent = game.matchTarget === 0 ? 'Desistir da rodada' : 'Desistir da partida';
   syncSettingsUI();
   $('pause-overlay').hidden = false;
 }
@@ -4743,6 +4788,7 @@ $('bt-start-cpu').addEventListener('click', () => startNewMatch('cpu'));
 $('bt-start-pvp').addEventListener('click', () => startNewMatch('pvp'));
 $('bt-resume').addEventListener('click', () => resumeSavedMatch());
 $('bt-discard').addEventListener('click', () => { store.del('partida'); refreshResumeBar(); });
+$('bt-res-end').addEventListener('click', endFreeSession);
 $('bt-res-menu').addEventListener('click', () => openMenu());
 
 $('bt-view').addEventListener('click', toggleTopView);
@@ -4763,6 +4809,7 @@ $('bt-resign').addEventListener('click', () => {
   const winner = opp(loser);
   const pts = game.cube;
   const ptsTxt = `${pts} ponto${pts > 1 ? 's' : ''}`;
+  $('resign-title').textContent = game.matchTarget === 0 ? 'Desistir da rodada?' : 'Desistir da partida?';
   $('resign-desc').textContent = sessionMode === 'cpu'
     ? `Você cederá este jogo para a CPU (${ptsTxt}). Deseja confirmar a desistência?`
     : `${colorName(loser)} cederá este jogo para ${colorName(winner)} (${ptsTxt}). Deseja confirmar a desistência?`;
