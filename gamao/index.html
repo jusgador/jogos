@@ -968,8 +968,9 @@ function computeHumanLegalTargets(core, player, remDice) {
   const endStates = generateLegalEndStates(core, player, remDice);
   if (!endStates.length) return { maxLen: 0, byFrom: new Map() };
   const maxLen = endStates[0].seq.length;
-  const mustUseDie = (maxLen === 1 && remDice.length === 2 && remDice[0] !== remDice[1])
+  const hiDie = (maxLen === 1 && remDice.length === 2 && remDice[0] !== remDice[1])
     ? Math.max(remDice[0], remDice[1]) : 0;
+  const mustUseDie = (hiDie && endStates.some(e => e.seq[0].die === hiDie)) ? hiDie : 0;
 
   // Cache de "quantos dados ainda podem ser jogados a partir de (core, avail)"
   const memoMax = new Map();
@@ -3161,10 +3162,12 @@ function markerTopPos(pt, player, isSource) {
   if (isSource) {
     const p = checkerPosOnPoint(pt, Math.max(0, n - 1));
     return { x: p.x, y: p.y + CHK_H, z: p.z };
+  } else if (oppCount(game, player, pt) === 1) {
+    const p = checkerPosOnPoint(pt, 0);
+    return { x: p.x, y: p.y + CHK_H, z: p.z };
   } else {
-    const slotIdx = n > 0 ? Math.min(n, 4) : 0;
-    const p = checkerPosOnPoint(pt, slotIdx);
-    return { x: p.x, y: PLAY_Y + 0.006, z: p.z };
+    const p = checkerPosOnPoint(pt, n);
+    return { x: p.x, y: p.y + 0.006, z: p.z };
   }
 }
 
@@ -3919,8 +3922,16 @@ function resumeSavedMatch() {
   syncCheckers3D(true);
   if (game.dice.length) showDice3D(game.dice[0], game.dice[1], game.turn, false);
   legalMap = computeHumanLegalTargets(game, game.turn, game.rem);
+  if (game.phase === 'move' && isHumanTurn() && game.bar[game.turn] > 0 && legalMap.maxLen > 0) {
+    selectedFrom = barFrom(game.turn);
+  }
   resetCamera(false);
   updateHud();
+
+  if (game.phase === 'move' && isHumanTurn() && legalMap.maxLen === 0) {
+    finishTurn();
+    return;
+  }
 
   if (!isHumanTurn() && sessionMode === 'cpu') {
     if (game.phase === 'roll') scheduleCpuRollOrDouble();
@@ -3962,6 +3973,14 @@ function handleBoardClick(hit) {
     return;
   }
   if (game.phase !== 'move') return;
+
+  if ((hit.kind === 'bar' || hit.kind === 'off') && hit.player !== game.turn) {
+    if (selectedFrom !== null) {
+      selectedFrom = null;
+      refreshMarkers();
+    }
+    return;
+  }
 
   const pt = hit.point;
   // 1) Se há origem selecionada e clicou num destino válido -> move!
