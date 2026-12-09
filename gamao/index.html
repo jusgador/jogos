@@ -490,7 +490,6 @@
         <button class="bt sm" id="bt-swap" hidden title="Inverter ordem dos dados (S)">⇄ Inverter</button>
         <button class="bt sm" id="bt-hint" hidden title="Pedir dica (H)">💡 Dica</button>
         <button class="bt sm" id="bt-undo" hidden title="Desfazer movimento (Z)">↩ Desfazer</button>
-        <button class="bt sm" id="bt-resign" title="Desistir da partida">Desistir</button>
       </div>
     </div>
   </div>
@@ -682,6 +681,21 @@
         <button class="bt gold" id="bt-pause-resume">Continuar partida</button>
         <button class="bt" id="bt-pause-menu">Menu do Gamão</button>
         <button class="bt" id="bt-pause-home">◀ Voltar aos Jogos</button>
+        <button class="bt red" id="bt-resign" style="margin-top:6px" title="Desistir da partida">Desistir da partida</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Resign Confirmation Modal -->
+  <div class="overlay" id="resign-overlay" hidden>
+    <div class="card narrow">
+      <div class="head-row">
+        <h2 style="margin:0;color:var(--gold);font-family:Georgia,serif;flex:1">Desistir da partida?</h2>
+      </div>
+      <p id="resign-desc" style="margin:0;color:var(--cream);font-size:14px;line-height:1.5"></p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+        <button class="bt" id="bt-resign-cancel" style="flex:1">Cancelar</button>
+        <button class="bt red" id="bt-resign-confirm" style="flex:1">Confirmar desistência</button>
       </div>
     </div>
   </div>
@@ -714,8 +728,7 @@ const colorName = c => (c === WHITE ? 'Marfim' : 'Ébano');
 const barFrom = c => (c === WHITE ? 25 : 0);
 const offTo = c => (c === WHITE ? 0 : 25);
 
-const LOW_END = (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)
-  || /Android|iPhone|iPad/i.test(navigator.userAgent);
+const LOW_END = !!(navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
 
 const store = {
   get(k, def) {
@@ -1914,19 +1927,19 @@ try {
 let renderer;
 try {
   setLoad(0.45, 'Iluminando o salão tradicional...');
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW_END, powerPreference: 'high-performance', precision: 'highp' });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', precision: 'highp' });
 } catch {
   $('loading').hidden = true;
   $('nogl').hidden = false;
   throw new Error('WebGL indisponível');
 }
 
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LOW_END ? 1.75 : 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.04;
+renderer.toneMappingExposure = 1.00;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#17110c');
@@ -2000,59 +2013,62 @@ function heightToNormalTex(heights, w, h, strength = 2.0, wrap = true) {
   }, false);
 }
 
-// Ambiente PMREM procedural (salão quente com painéis luminosos e luminária de teto)
+// Ambiente PMREM procedural (salão quente com painéis laterais e arandelas fora do zênite para evitar reflexo ofuscante na visão de topo)
 {
   const es = new THREE.Scene();
-  es.background = new THREE.Color('#1c140e');
+  es.background = new THREE.Color('#1a120c');
   es.add(new THREE.Mesh(
     new THREE.BoxGeometry(12, 6, 12),
-    new THREE.MeshBasicMaterial({ color: '#2b1f15', side: THREE.BackSide })
+    new THREE.MeshBasicMaterial({ color: '#241911', side: THREE.BackSide })
   ));
-  const panelMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.28, 0.98) });
+  const panelMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.22, 1.04, 0.80) });
   for (const [x, y, z, ry] of [
-    [-5.8, 1.4, 0, Math.PI / 2],
-    [5.8, 1.4, 0, -Math.PI / 2],
-    [0, 1.5, -5.8, 0],
-    [0, 1.4, 5.8, Math.PI]
+    [-5.8, 1.25, 0, Math.PI / 2],
+    [5.8, 1.25, 0, -Math.PI / 2],
+    [0, 1.35, -5.8, 0],
+    [0, 1.25, 5.8, Math.PI]
   ]) {
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 2.7), panelMat);
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.4), panelMat);
     p.position.set(x, y, z); p.rotation.y = ry; es.add(p);
   }
-  const lamp = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.2, 2.6),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(4.2, 3.7, 2.95), side: THREE.DoubleSide })
-  );
-  lamp.position.set(0.2, 2.95, 0.15);
-  lamp.rotation.x = Math.PI / 2;
-  es.add(lamp);
+  const sconceMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.15, 1.85, 1.42), side: THREE.DoubleSide });
+  for (const [x, y, z, rx, ry] of [
+    [-3.6, 2.45, -3.2, 0.65,  0.72],
+    [ 3.6, 2.45,  3.2, -0.65, -0.72]
+  ]) {
+    const sconce = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.4), sconceMat);
+    sconce.position.set(x, y, z);
+    sconce.rotation.set(rx, ry, 0);
+    es.add(sconce);
+  }
 
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const rt = pmrem.fromScene(es, 0.025);
+  const rt = pmrem.fromScene(es, 0.03);
   pmrem.dispose();
   es.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
   scene.environment = rt.texture;
-  scene.environmentIntensity = 0.92;
+  scene.environmentIntensity = 0.74;
 }
 
-// Iluminação quente do salão (mesma paleta do Baduk/Go)
-scene.add(new THREE.HemisphereLight('#fff2dc', '#3a2819', 0.58));
-const keyLight = new THREE.DirectionalLight('#fff4e2', 1.55);
-keyLight.position.set(1.55, 4.1, 1.65);
+// Iluminação quente do salão com ângulo lateral para sombras nítidas sem brilho lavado no topo
+scene.add(new THREE.HemisphereLight('#fff0d6', '#332215', 0.48));
+const keyLight = new THREE.DirectionalLight('#fff2dd', 1.48);
+keyLight.position.set(2.05, 3.65, 1.95);
 keyLight.castShadow = true;
 keyLight.shadow.mapSize.set(LOW_END ? 1024 : 2048, LOW_END ? 1024 : 2048);
-keyLight.shadow.bias = -0.0004;
-keyLight.shadow.normalBias = 0.008;
-keyLight.shadow.radius = 2.5;
-Object.assign(keyLight.shadow.camera, { left: -2.6, right: 2.6, top: 2.4, bottom: -2.4, near: 1.0, far: 9.5 });
+keyLight.shadow.bias = -0.0003;
+keyLight.shadow.normalBias = 0.006;
+keyLight.shadow.radius = 2.0;
+Object.assign(keyLight.shadow.camera, { left: -2.6, right: 2.6, top: 2.4, bottom: -2.4, near: 0.8, far: 10.5 });
 keyLight.shadow.camera.updateProjectionMatrix();
 scene.add(keyLight);
 
-const fillLight = new THREE.DirectionalLight('#f4d2a4', 0.45);
-fillLight.position.set(-2.8, 1.35, 1.4);
+const fillLight = new THREE.DirectionalLight('#f0cca0', 0.36);
+fillLight.position.set(-2.9, 1.35, 1.5);
 scene.add(fillLight);
 
-const rimLight = new THREE.DirectionalLight('#ffd7a2', 0.42);
-rimLight.position.set(-1.6, 1.9, -2.2);
+const rimLight = new THREE.DirectionalLight('#f5c994', 0.34);
+rimLight.position.set(-1.6, 1.85, -2.3);
 scene.add(rimLight);
 
 // ========================================================================
@@ -2334,10 +2350,10 @@ const frameWoodTex = (() => {
 })();
 
 const frameMat = new THREE.MeshPhysicalMaterial({
-  map: frameWoodTex, roughness: 0.38, metalness: 0.04, clearcoat: 0.42, clearcoatRoughness: 0.26
+  map: frameWoodTex, roughness: 0.48, metalness: 0.03, clearcoat: 0.22, clearcoatRoughness: 0.36
 });
 const darkTrimMat = new THREE.MeshPhysicalMaterial({
-  color: '#2c180e', map: frameWoodTex, roughness: 0.42, metalness: 0.04, clearcoat: 0.35, clearcoatRoughness: 0.3
+  color: '#28150c', map: frameWoodTex, roughness: 0.50, metalness: 0.03, clearcoat: 0.18, clearcoatRoughness: 0.38
 });
 const brassMat = new THREE.MeshStandardMaterial({
   color: '#d9b162', roughness: 0.26, metalness: 0.88
@@ -2361,9 +2377,9 @@ function makePlayfieldTex(side) {
         const fine = (n(x * 0.24, y * 0.04) - 0.5) * 10;
         const k = 0.91 + grain * 0.11;
         const o = (y * w + x) * 4;
-        d[o] = Math.max(0, Math.min(255, 208 * k + fine));
-        d[o + 1] = Math.max(0, Math.min(255, 165 * k + fine * 0.8));
-        d[o + 2] = Math.max(0, Math.min(255, 108 * k + fine * 0.55));
+        d[o] = Math.max(0, Math.min(255, 184 * k + fine));
+        d[o + 1] = Math.max(0, Math.min(255, 140 * k + fine * 0.8));
+        d[o + 2] = Math.max(0, Math.min(255, 86 * k + fine * 0.55));
         d[o + 3] = 255;
       }
     }
@@ -2411,21 +2427,21 @@ function drawMarquetryPoint(g, x0, yBase, pw, len, dir, isDark) {
   const grad = g.createLinearGradient(cx, yBase, cx, yTip);
   if (isDark) {
     // Jacarandá / Ébano profundo
-    grad.addColorStop(0, '#3a2216');
-    grad.addColorStop(0.6, '#2d1910');
-    grad.addColorStop(1, '#22120b');
+    grad.addColorStop(0, '#2e1910');
+    grad.addColorStop(0.6, '#22120b');
+    grad.addColorStop(1, '#180c07');
   } else {
     // Mogno carmesim / Terracota nobre
-    grad.addColorStop(0, '#8d3a27');
-    grad.addColorStop(0.65, '#762e1e');
-    grad.addColorStop(1, '#5e2316');
+    grad.addColorStop(0, '#8a3220');
+    grad.addColorStop(0.65, '#702617');
+    grad.addColorStop(1, '#591d11');
   }
   g.fillStyle = grad;
   g.fill();
 
   // Filete dourado fino de marchetaria nas bordas do triângulo
-  g.strokeStyle = isDark ? 'rgba(232,194,126,0.34)' : 'rgba(248,220,166,0.42)';
-  g.lineWidth = 2.6;
+  g.strokeStyle = isDark ? 'rgba(236,198,128,0.42)' : 'rgba(248,222,168,0.48)';
+  g.lineWidth = 2.4;
   g.stroke();
   g.restore();
 }
@@ -2451,7 +2467,7 @@ function drawMarquetryPoint(g, x0, yBase, pw, len, dir, isDark) {
   for (const side of [-1, 1]) {
     const tex = makePlayfieldTex(side);
     const mat = new THREE.MeshPhysicalMaterial({
-      map: tex, roughness: 0.42, metalness: 0.02, clearcoat: 0.25, clearcoatRoughness: 0.34
+      map: tex, roughness: 0.62, metalness: 0.0, clearcoat: 0.08, clearcoatRoughness: 0.45
     });
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W, PLAY_D), mat);
     plane.rotation.x = -Math.PI / 2;
@@ -2536,25 +2552,25 @@ function buildCoordStrips() {
   coordMeshes.length = 0;
 
   for (const isBottom of [true, false]) {
-    const tex = makeCanvasTex(1024, 64, (g, w, h) => {
+    const tex = makeCanvasTex(2048, 64, (g, w, h) => {
       g.clearRect(0, 0, w, h);
-      g.font = '700 32px Georgia, serif';
+      g.font = '700 44px Georgia, serif';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       const totalSpan = PLAY_EDGE_X * 2;
       for (let p = (isBottom ? 1 : 13); p <= (isBottom ? 12 : 24); p++) {
         const { x } = pointGeom(p);
         const u = (x + PLAY_EDGE_X) / totalSpan;
-        g.strokeStyle = 'rgba(20, 10, 4, 0.78)';
-        g.lineWidth = 4;
+        g.strokeStyle = 'rgba(14, 7, 3, 0.92)';
+        g.lineWidth = 6;
         g.strokeText(String(p), u * w, h / 2 + 1);
-        g.fillStyle = '#f8e0a4';
+        g.fillStyle = '#fce5ab';
         g.fillText(String(p), u * w, h / 2 + 1);
       }
     }, true);
     const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(PLAY_EDGE_X * 2, RIM_T * 0.85),
-      new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.88, depthWrite: false })
+      new THREE.PlaneGeometry(PLAY_EDGE_X * 2, RIM_T * 0.88),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.96, depthWrite: false })
     );
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set(0, PLAY_Y + RIM_H + 0.0025, (isBottom ? 1 : -1) * (HALF_D + RIM_T / 2));
@@ -2590,13 +2606,18 @@ const ivoryTex = makeCanvasTex(256, 256, (g, w, h) => {
   const n = makeNoise2(51);
   const img = g.createImageData(w, h), d = img.data;
   for (let y = 0; y < h; y++) {
+    // Em LatheGeometry, v = 1 - y/(h-1) percorre o perfil da base (0) até o centro côncavo do topo (1)
+    const v = 1 - y / (h - 1);
+    const edgeShade = v < 0.56 ? (0.86 + (v / 0.56) * 0.14) : 1.0;
+    const dishShade = v > 0.72 ? (1.0 - Math.sin(Math.min(1, (v - 0.72) / 0.28) * Math.PI * 0.75) * 0.09) : 1.0;
+    const groove = Math.exp(-Math.pow((v - 0.60) / 0.035, 2)) * 0.08;
+    const shade = edgeShade * dishShade * (1 - groove);
     for (let x = 0; x < w; x++) {
-      const r = Math.hypot(x - w / 2, y - h / 2);
-      const ring = Math.sin(r * 0.35 + fbm2(n, x / 40, y / 40, 2) * 3) * 5;
+      const ring = Math.sin(v * 42 + fbm2(n, x / 48, y / 48, 2) * 2.5) * 4;
       const o = (y * w + x) * 4;
-      d[o] = Math.min(255, 243 + ring);
-      d[o + 1] = Math.min(255, 234 + ring * 0.9);
-      d[o + 2] = Math.min(255, 214 + ring * 0.8);
+      d[o] = Math.max(0, Math.min(255, (244 + ring) * shade));
+      d[o + 1] = Math.max(0, Math.min(255, (235 + ring * 0.9) * shade));
+      d[o + 2] = Math.max(0, Math.min(255, (214 + ring * 0.8) * shade));
       d[o + 3] = 255;
     }
   }
@@ -2607,13 +2628,14 @@ const ebonyTex = makeCanvasTex(256, 256, (g, w, h) => {
   const n = makeNoise2(89);
   const img = g.createImageData(w, h), d = img.data;
   for (let y = 0; y < h; y++) {
+    const v = 1 - y / (h - 1);
+    const dishShade = v > 0.74 ? (1.0 - (v - 0.74) * 0.35) : 1.0;
     for (let x = 0; x < w; x++) {
-      const r = Math.hypot(x - w / 2, y - h / 2);
-      const ring = Math.sin(r * 0.38 + fbm2(n, x / 36, y / 36, 2) * 3) * 6;
+      const ring = Math.sin(v * 46 + fbm2(n, x / 40, y / 40, 2) * 2.8) * 5;
       const o = (y * w + x) * 4;
-      d[o] = Math.max(12, 42 + ring);
-      d[o + 1] = Math.max(10, 31 + ring * 0.8);
-      d[o + 2] = Math.max(10, 26 + ring * 0.7);
+      d[o] = Math.max(8, Math.min(255, (28 + ring) * dishShade));
+      d[o + 1] = Math.max(7, Math.min(255, (20 + ring * 0.8) * dishShade));
+      d[o + 2] = Math.max(6, Math.min(255, (17 + ring * 0.7) * dishShade));
       d[o + 3] = 255;
     }
   }
@@ -2621,11 +2643,14 @@ const ebonyTex = makeCanvasTex(256, 256, (g, w, h) => {
 }, true);
 
 const whiteCheckerMat = new THREE.MeshPhysicalMaterial({
-  map: ivoryTex, roughness: 0.24, metalness: 0.02, clearcoat: 0.78, clearcoatRoughness: 0.16
+  map: ivoryTex, roughness: 0.32, metalness: 0.01, clearcoat: 0.34, clearcoatRoughness: 0.28
 });
 const blackCheckerMat = new THREE.MeshPhysicalMaterial({
-  map: ebonyTex, roughness: 0.26, metalness: 0.06, clearcoat: 0.82, clearcoatRoughness: 0.18
+  map: ebonyTex, roughness: 0.34, metalness: 0.03, clearcoat: 0.36, clearcoatRoughness: 0.28
 });
+const blackRimMat = new THREE.MeshStandardMaterial({ color: '#d8ae5e', roughness: 0.34, metalness: 0.70 });
+const whiteOuterRimMat = new THREE.MeshStandardMaterial({ color: '#7a5c3a', roughness: 0.46, metalness: 0.14 });
+const whiteInnerRimMat = new THREE.MeshStandardMaterial({ color: '#c4a168', roughness: 0.42, metalness: 0.25 });
 
 // Pool fixo de 30 peças (15 Marfim + 15 Ébano) para animações suaves sem alocação
 const checkerPool = { [WHITE]: [], [BLACK]: [] };
@@ -2636,15 +2661,30 @@ for (const color of [WHITE, BLACK]) {
   for (let i = 0; i < 15; i++) {
     const mesh = new THREE.Mesh(checkerGeo, color === WHITE ? whiteCheckerMat : blackCheckerMat);
     mesh.castShadow = true; mesh.receiveShadow = true;
-    // Aro sutil dourado em baixo-relevo para contraste nítido das peças escuras
+    // Aros de definição torneados para contraste nítido das peças claras e escuras (inclusive na visão de topo)
     if (color === BLACK) {
       const rim = new THREE.Mesh(
-        new THREE.TorusGeometry(CHK_R * 0.76, 0.0022, 8, 28),
-        new THREE.MeshStandardMaterial({ color: '#c89e55', roughness: 0.35, metalness: 0.75 })
+        new THREE.TorusGeometry(CHK_R * 0.76, 0.0024, 8, 28),
+        blackRimMat
       );
       rim.rotation.x = Math.PI / 2;
       rim.position.y = CHK_H * 0.96;
       mesh.add(rim);
+    } else {
+      const outerRim = new THREE.Mesh(
+        new THREE.TorusGeometry(CHK_R * 0.955, 0.0028, 8, 28),
+        whiteOuterRimMat
+      );
+      outerRim.rotation.x = Math.PI / 2;
+      outerRim.position.y = CHK_H * 0.87;
+      mesh.add(outerRim);
+      const innerRim = new THREE.Mesh(
+        new THREE.TorusGeometry(CHK_R * 0.72, 0.0018, 8, 28),
+        whiteInnerRimMat
+      );
+      innerRim.rotation.x = Math.PI / 2;
+      innerRim.position.y = CHK_H * 0.965;
+      mesh.add(innerRim);
     }
     checkerGroup.add(mesh);
     checkerPool[color].push({
@@ -2701,8 +2741,8 @@ const DIE_TOP_ROT = {
   4: [0, -Math.PI / 2]
 };
 
-const dieMatsWhite = DIE_FACE_VALS.map(v => new THREE.MeshPhysicalMaterial({ map: makeDieFaceTex(v, false), roughness: 0.24, clearcoat: 0.65 }));
-const dieMatsBlack = DIE_FACE_VALS.map(v => new THREE.MeshPhysicalMaterial({ map: makeDieFaceTex(v, true), roughness: 0.26, clearcoat: 0.65 }));
+const dieMatsWhite = DIE_FACE_VALS.map(v => new THREE.MeshPhysicalMaterial({ map: makeDieFaceTex(v, false), roughness: 0.30, clearcoat: 0.35, clearcoatRoughness: 0.26 }));
+const dieMatsBlack = DIE_FACE_VALS.map(v => new THREE.MeshPhysicalMaterial({ map: makeDieFaceTex(v, true), roughness: 0.32, clearcoat: 0.35, clearcoatRoughness: 0.26 }));
 
 const DIE_SIZE = 0.088;
 const diceMeshes = [];
@@ -4062,6 +4102,7 @@ function startNewMatch(mode) {
   $('menu-overlay').hidden = true;
   $('result-overlay').hidden = true;
   $('pause-overlay').hidden = true;
+  $('resign-overlay').hidden = true;
   $('hud').hidden = false;
   resetCamera(false);
   beginGameOpening();
@@ -4294,7 +4335,7 @@ function finishCheckerDrag(clientX, clientY) {
 }
 
 function updateHoverState(clientX, clientY) {
-  if (!$('menu-overlay').hidden || !$('pause-overlay').hidden || !$('result-overlay').hidden || !$('double-overlay').hidden) {
+  if (!$('menu-overlay').hidden || !$('pause-overlay').hidden || !$('result-overlay').hidden || !$('double-overlay').hidden || !$('resign-overlay').hidden) {
     if (hoverFrom !== null) { hoverFrom = null; refreshMarkers(); }
     canvas.classList.remove('can-act');
     return;
@@ -4435,7 +4476,7 @@ function handleBoardClick(hit, button = 0) {
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
 canvas.addEventListener('pointerdown', e => {
-  if (!$('menu-overlay').hidden || !$('pause-overlay').hidden || !$('result-overlay').hidden || !$('double-overlay').hidden) return;
+  if (!$('menu-overlay').hidden || !$('pause-overlay').hidden || !$('result-overlay').hidden || !$('double-overlay').hidden || !$('resign-overlay').hidden) return;
   canvas.setPointerCapture(e.pointerId);
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, btn: e.button });
   if (ptrs.size === 1) {
@@ -4643,6 +4684,7 @@ function openMenu(tab = null) {
   $('pause-overlay').hidden = true;
   $('result-overlay').hidden = true;
   $('double-overlay').hidden = true;
+  $('resign-overlay').hidden = true;
   $('hud').hidden = true;
   $('menu-overlay').hidden = false;
   if (tab) selectMenuTab(tab);
@@ -4665,6 +4707,7 @@ function syncSettingsUI() {
 function openPause(fromMenu = false) {
   $('pause-title').textContent = fromMenu ? 'Opções do Salão' : 'Pausa & Opções';
   $('pause-game-btns').hidden = fromMenu;
+  $('bt-resign').hidden = (fromMenu || sessionMode === 'lesson' || sessionMode === 'puzzle' || game.phase === 'over');
   syncSettingsUI();
   $('pause-overlay').hidden = false;
 }
@@ -4717,6 +4760,22 @@ $('bt-undo').addEventListener('click', undoMove);
 $('bt-resign').addEventListener('click', () => {
   if (game.phase === 'over') return;
   const loser = sessionMode === 'cpu' ? humanColor : game.turn;
+  const winner = opp(loser);
+  const pts = game.cube;
+  const ptsTxt = `${pts} ponto${pts > 1 ? 's' : ''}`;
+  $('resign-desc').textContent = sessionMode === 'cpu'
+    ? `Você cederá este jogo para a CPU (${ptsTxt}). Deseja confirmar a desistência?`
+    : `${colorName(loser)} cederá este jogo para ${colorName(winner)} (${ptsTxt}). Deseja confirmar a desistência?`;
+  $('pause-overlay').hidden = true;
+  $('resign-overlay').hidden = false;
+});
+$('bt-resign-cancel').addEventListener('click', () => {
+  $('resign-overlay').hidden = true;
+});
+$('bt-resign-confirm').addEventListener('click', () => {
+  $('resign-overlay').hidden = true;
+  if (game.phase === 'over') return;
+  const loser = sessionMode === 'cpu' ? humanColor : game.turn;
   handleGameOver({ winner: opp(loser), loser, mult: 1, label: 'Desistência' });
 });
 
@@ -4724,11 +4783,12 @@ window.addEventListener('keydown', e => {
   if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
   const k = e.key.toLowerCase();
   if (k === 'escape') {
-    if (!$('pause-overlay').hidden) $('pause-overlay').hidden = true;
+    if (!$('resign-overlay').hidden) $('resign-overlay').hidden = true;
+    else if (!$('pause-overlay').hidden) $('pause-overlay').hidden = true;
     else if ($('menu-overlay').hidden && $('result-overlay').hidden && $('double-overlay').hidden) openPause(false);
     return;
   }
-  if (!$('menu-overlay').hidden || !$('pause-overlay').hidden || !$('result-overlay').hidden) return;
+  if (!$('menu-overlay').hidden || !$('pause-overlay').hidden || !$('result-overlay').hidden || !$('resign-overlay').hidden) return;
   if (k === 'v') toggleTopView();
   else if (k === 'r') resetCamera(false);
   else if (k === 'm') { cfg.sound = !cfg.sound; saveCfg(); syncSettingsUI(); }
@@ -4781,6 +4841,13 @@ function animate(now) {
     camState.tz + rH * Math.cos(camState.yaw)
   );
   camera.lookAt(camState.tx, 0.02, camState.tz);
+
+  // Mantém a névoa atrás do tabuleiro (evita véu acinzentado em telas retrato/topo) e reduz reflexo zenital
+  const topBlend = Math.max(0, Math.min(1, (camState.pitch - PITCH_3D) / (PITCH_TOP - PITCH_3D)));
+  scene.fog.near = Math.max(7.2, camState.dist + 3.4);
+  scene.fog.far = scene.fog.near + 11.5;
+  scene.environmentIntensity = 0.74 - topBlend * 0.28;
+  renderer.toneMappingExposure = 1.00 - topBlend * 0.08;
 
   // Animação suave das peças em arco parabólico
   for (const color of [WHITE, BLACK]) {
