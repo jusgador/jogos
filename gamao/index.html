@@ -57,8 +57,9 @@
   }
   #canvas {
     position: absolute; inset: 0; width: 100%; height: 100%; display: block;
-    touch-action: none; cursor: pointer;
+    touch-action: none; cursor: default;
   }
+  #canvas.can-act { cursor: pointer; }
   #canvas.grabbing { cursor: grabbing; }
 
   /* Loading / No WebGL */
@@ -310,20 +311,34 @@
     background: var(--panel); border: 1px solid var(--border);
     font-size: 12px; color: var(--muted); backdrop-filter: blur(8px);
     pointer-events: auto; box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+    transition: border-color .15s, background .15s;
   }
+  #dice-pill.swappable { cursor: pointer; }
+  #dice-pill.swappable:hover { border-color: var(--gold); background: rgba(42, 31, 22, 0.94); }
+  #dice-pill.swappable:active { transform: scale(0.98); }
   .die-chip {
     width: 26px; height: 26px; border-radius: 6px;
     display: grid; place-items: center; font-weight: 800; font-size: 14px;
     background: linear-gradient(145deg, #f8f3e6, #ded2ba);
     color: #1c140e; border: 1px solid rgba(0,0,0,0.28);
     box-shadow: 0 2px 5px rgba(0,0,0,0.35);
-    transition: opacity .2s, transform .2s;
+    transition: opacity .2s, transform .2s, box-shadow .2s, border-color .2s;
   }
   .die-chip.black {
     background: linear-gradient(145deg, #3c2b22, #1b130f);
     color: var(--gold); border-color: rgba(230,191,120,0.45);
   }
+  .die-chip.active {
+    border: 2px solid #ffd978;
+    box-shadow: 0 0 0 2px rgba(255, 217, 120, 0.28), 0 3px 10px rgba(230, 191, 120, 0.45);
+    transform: translateY(-2px) scale(1.06);
+  }
+  .die-chip.selectable { cursor: pointer; }
   .die-chip.used { opacity: 0.28; transform: scale(0.86); }
+  .dice-swap-hint {
+    font-size: 12px; color: var(--gold); opacity: 0.85;
+    margin-left: 2px; line-height: 1;
+  }
   #actions-bar {
     display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
     pointer-events: auto;
@@ -646,6 +661,10 @@
           <button class="bt sm" id="cfg-coords">Ligado</button>
         </div>
         <div class="row-inline">
+          <div><strong>Jogada rápida (1 toque)</strong><small>Um toque move pelo dado ativo; clique direito usa o 2º dado; arraste para escolher destino</small></div>
+          <button class="bt sm" id="cfg-quick">1 toque</button>
+        </div>
+        <div class="row-inline">
           <div><strong>Confirmar fim de turno</strong><small>Pede clique em Confirmar após usar todos os dados (permite repensar o turno)</small></div>
           <button class="bt sm" id="cfg-confirm">Automático</button>
         </div>
@@ -715,6 +734,7 @@ const cfg = Object.assign({
   pvpMatch: 1, pvpCube: 1, pvpTrain: 1,
   floor: 'wood',   // 'wood' | 'tatami' | 'slate'
   coords: true,
+  quickMove: true,
   confirmTurn: false,
   showPips: true,
   sound: true
@@ -2686,18 +2706,33 @@ const dieMatsBlack = DIE_FACE_VALS.map(v => new THREE.MeshPhysicalMaterial({ map
 
 const DIE_SIZE = 0.088;
 const diceMeshes = [];
+const diePickMeshes = [];
 const diceAnim = [
   { active: false, t: 1, dur: 0.55, sx: 0, sz: 0, tx: 0.42, tz: 0, rx0: 0, ry0: 0, rz0: 0, rx1: 0, ry1: 0, rz1: 0 },
   { active: false, t: 1, dur: 0.60, sx: 0, sz: 0, tx: 0.64, tz: 0, rx0: 0, ry0: 0, rz0: 0, rx1: 0, ry1: 0, rz1: 0 }
 ];
+const diePickMat = new THREE.MeshBasicMaterial({ visible: false });
 for (let i = 0; i < 2; i++) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(DIE_SIZE, DIE_SIZE, DIE_SIZE), dieMatsWhite);
   m.rotation.order = 'YXZ';
   m.castShadow = true; m.receiveShadow = true;
   m.visible = false;
+  const hitBox = new THREE.Mesh(new THREE.BoxGeometry(DIE_SIZE * 1.55, DIE_SIZE * 1.35, DIE_SIZE * 1.55), diePickMat);
+  hitBox.userData = { kind: 'die', dieIndex: i };
+  m.add(hitBox);
+  diePickMeshes.push(hitBox);
   boardGroup.add(m);
   diceMeshes.push(m);
 }
+
+// Halo dourado sob o dado ativo (indica qual dado será jogado no 1-toque)
+const activeDieRing = new THREE.Mesh(
+  new THREE.RingGeometry(DIE_SIZE * 0.66, DIE_SIZE * 0.86, 32),
+  new THREE.MeshBasicMaterial({ color: '#ffd978', side: THREE.DoubleSide, transparent: true, opacity: 0.88, depthWrite: false })
+);
+activeDieRing.rotation.x = -Math.PI / 2;
+activeDieRing.visible = false;
+boardGroup.add(activeDieRing);
 
 // Cubo de Dobra 3D (na prateleira esquerda)
 const CUBE_SIZE = 0.115;
@@ -2759,9 +2794,39 @@ for (let i = 0; i < 28; i++) {
   destPool.push({ group: g, disc, fill });
 }
 
+// Arco suave de preview (hover no PC e arraste de peça)
+const HOVER_ARC_SEGS = 24;
+const hoverArcPositions = new Float32Array((HOVER_ARC_SEGS + 1) * 3);
+const hoverArcGeo = new THREE.BufferGeometry();
+hoverArcGeo.setAttribute('position', new THREE.BufferAttribute(hoverArcPositions, 3));
+const hoverArcMat = new THREE.LineBasicMaterial({ color: '#8ae895', transparent: true, opacity: 0.88, depthWrite: false });
+const hoverArcLine = new THREE.Line(hoverArcGeo, hoverArcMat);
+hoverArcLine.visible = false;
+markerGroup.add(hoverArcLine);
+
+function showPreviewArc(fromPt, toPt, player, colorHex) {
+  const a = markerTopPos(fromPt, player, true);
+  const b = markerTopPos(toPt, player, false);
+  if (!a || !b) { hoverArcLine.visible = false; return; }
+  const dist = Math.hypot(b.x - a.x, b.z - a.z);
+  const peak = Math.min(0.30, 0.09 + dist * 0.14);
+  const pos = hoverArcGeo.attributes.position;
+  for (let i = 0; i <= HOVER_ARC_SEGS; i++) {
+    const t = i / HOVER_ARC_SEGS;
+    const x = a.x + (b.x - a.x) * t;
+    const z = a.z + (b.z - a.z) * t;
+    const y = a.y + (b.y - a.y) * t + Math.sin(t * Math.PI) * peak + 0.012;
+    pos.setXYZ(i, x, y, z);
+  }
+  pos.needsUpdate = true;
+  hoverArcMat.color.set(colorHex);
+  hoverArcLine.visible = true;
+}
+
 // Zonas invisíveis de clique (24 casas + 2 barras + 2 bandejas de retirada + dados + cubo)
 const pickMeshes = [];
 const pickMat = new THREE.MeshBasicMaterial({ visible: false });
+for (const dm of diePickMeshes) pickMeshes.push(dm);
 
 for (let p = 1; p <= 24; p++) {
   const { x, zSign } = pointGeom(p);
@@ -2952,11 +3017,36 @@ let activePuzzle = null;
 let didacticFeedback = null;
 
 let selectedFrom = null;
+let hoverFrom = null;
+let dragFrom = null;
+let dragHoverTo = null;
+let dragChecker = null;
+let activeDieMeshIdx = -1;
 let legalMap = { maxLen: 0, byFrom: new Map() };
 let hintSeq = null;
 let aiBusy = false;
 let animLockUntil = 0;
 let toastTimer = null;
+
+function canSwapDice() {
+  return isHumanTurn() && game.phase === 'move' && game.rem.length === 2 && game.rem[0] !== game.rem[1];
+}
+
+// Resolve o movimento de 1 clique (dado ativo = rem[0]) ou clique direito (2º dado = rem[1])
+function resolveQuickMove(pt, preferSecond = false) {
+  const destMap = legalMap.byFrom.get(pt);
+  if (!destMap || !destMap.size) return null;
+  const singles = [];
+  for (const seq of destMap.values()) {
+    if (seq.length === 1) singles.push(seq);
+  }
+  const hasTwoDistinct = game.rem.length === 2 && game.rem[0] !== game.rem[1];
+  const wantDie = (preferSecond && hasTwoDistinct) ? game.rem[1] : game.rem[0];
+  let match = singles.find(s => s[0].die === wantDie);
+  if (!match && singles.length) match = singles[0];
+  if (!match) match = destMap.values().next().value;
+  return match || null;
+}
 
 function showToast(msg, ms = 2400) {
   const el = $('toast');
@@ -3091,11 +3181,14 @@ function showDice3D(d0, d1, player, animate = true) {
 }
 
 function updateDiceVisualUsed() {
+  activeDieMeshIdx = -1;
   if (!game.dice.length) {
     diceMeshes[0].visible = false; diceMeshes[1].visible = false;
+    activeDieRing.visible = false;
     return;
   }
   const isDoubles = game.dice[0] === game.dice[1];
+  const showActiveCue = isHumanTurn() && game.phase === 'move' && game.rem.length > 0 && cfg.quickMove;
   for (let i = 0; i < 2; i++) {
     let used = false;
     if (isDoubles) {
@@ -3103,17 +3196,57 @@ function updateDiceVisualUsed() {
     } else {
       used = !game.rem.includes(game.dice[i]);
     }
-    const sc = used ? 0.84 : 1.0;
+    const isActive = showActiveCue && !used && (isDoubles
+      ? (activeDieMeshIdx === -1)
+      : (game.dice[i] === game.rem[0] && activeDieMeshIdx === -1));
+    if (isActive) activeDieMeshIdx = i;
+    const sc = used ? 0.82 : (isActive && canSwapDice() ? 1.07 : (showActiveCue && canSwapDice() ? 0.96 : 1.0));
     diceMeshes[i].scale.setScalar(sc);
+  }
+  if (activeDieMeshIdx >= 0 && canSwapDice() && !diceAnim[activeDieMeshIdx].active) {
+    const dm = diceMeshes[activeDieMeshIdx];
+    activeDieRing.position.set(dm.position.x, PLAY_Y + 0.003, dm.position.z);
+    activeDieRing.visible = true;
+  } else {
+    activeDieRing.visible = false;
   }
 }
 
 function refreshMarkers() {
   selRing.visible = false;
-  for (const d of destPool) d.group.visible = false;
+  hoverArcLine.visible = false;
+  for (const d of destPool) {
+    d.group.visible = false;
+    d.group.scale.setScalar(1);
+  }
   let di = 0;
 
   if (!isHumanTurn() || (game.phase !== 'move' && game.phase !== 'confirm')) return;
+
+  // 1) Se está arrastando uma peça, mostra todos os destinos dela e destaca o alvo sob o cursor
+  if (dragFrom !== null) {
+    const pos = markerTopPos(dragFrom, game.turn, true);
+    if (pos) {
+      selRing.position.set(pos.x, pos.y + 0.004, pos.z);
+      selRing.visible = true;
+    }
+    const destMap = legalMap.byFrom.get(dragFrom);
+    if (destMap) {
+      for (const [to, seq] of destMap.entries()) {
+        if (di >= destPool.length) break;
+        const isHit = seq.some(s => s.hit);
+        const isHover = (to === dragHoverTo);
+        const col = isHit ? '#ff6f5e' : (to === offTo(game.turn) ? '#ffd978' : (isHover ? '#a8ffae' : '#79e084'));
+        const m = destPool[di++];
+        placeMarker(m, to, game.turn, col, false);
+        if (isHover) {
+          m.group.scale.setScalar(1.24);
+          showPreviewArc(dragFrom, to, game.turn, col);
+        }
+      }
+    }
+    return;
+  }
 
   // Se há dica ativa, destaca origem e destinos da dica em dourado
   if (hintSeq && hintSeq.length) {
@@ -3122,7 +3255,7 @@ function refreshMarkers() {
     placeMarker(destPool[di++], first.to, game.turn, '#79e084', false);
   }
 
-  // Se uma casa está selecionada, destaca a peça selecionada e todos os destinos válidos
+  // 2) Se uma casa está selecionada, destaca a peça selecionada e todos os destinos válidos
   if (selectedFrom !== null) {
     const pos = markerTopPos(selectedFrom, game.turn, true);
     if (pos) {
@@ -3136,6 +3269,48 @@ function refreshMarkers() {
         const isHit = seq.some(s => s.hit);
         const col = isHit ? '#ff6f5e' : (to === offTo(game.turn) ? '#ffd978' : '#79e084');
         placeMarker(destPool[di++], to, game.turn, col, false);
+      }
+    }
+  } else if (game.phase === 'move' && hoverFrom !== null && legalMap.byFrom.has(hoverFrom)) {
+    // 3) Preview no hover (PC): mostra origem e para onde o clique (e o botão direito) leva
+    const pos = markerTopPos(hoverFrom, game.turn, true);
+    if (pos) {
+      selRing.position.set(pos.x, pos.y + 0.004, pos.z);
+      selRing.visible = true;
+    }
+    if (cfg.quickMove) {
+      const primary = resolveQuickMove(hoverFrom, false);
+      const secondary = canSwapDice() ? resolveQuickMove(hoverFrom, true) : null;
+      if (primary) {
+        const to = primary[primary.length - 1].to;
+        const isHit = primary.some(s => s.hit);
+        const col = isHit ? '#ff6f5e' : (to === offTo(game.turn) ? '#ffd978' : '#79e084');
+        const m = destPool[di++];
+        placeMarker(m, to, game.turn, col, false);
+        m.group.scale.setScalar(1.12);
+        showPreviewArc(hoverFrom, to, game.turn, col);
+      }
+      if (secondary && (!primary || secondary[secondary.length - 1].to !== primary[primary.length - 1].to)) {
+        const to2 = secondary[secondary.length - 1].to;
+        const isHit2 = secondary.some(s => s.hit);
+        const col2 = isHit2 ? '#ff9b8f' : '#7ec8f2';
+        const m2 = destPool[di++];
+        placeMarker(m2, to2, game.turn, col2, false);
+        m2.disc.material.opacity = 0.72;
+        m2.fill.material.opacity = 0.20;
+      }
+    } else {
+      const destMap = legalMap.byFrom.get(hoverFrom);
+      if (destMap) {
+        for (const [to, seq] of destMap.entries()) {
+          if (di >= destPool.length) break;
+          const isHit = seq.some(s => s.hit);
+          const col = isHit ? '#ff6f5e' : (to === offTo(game.turn) ? '#ffd978' : '#79e084');
+          const m = destPool[di++];
+          placeMarker(m, to, game.turn, col, false);
+          m.disc.material.opacity = 0.65;
+          m.fill.material.opacity = 0.18;
+        }
       }
     }
   } else if (game.phase === 'move') {
@@ -3237,8 +3412,12 @@ function updateHud() {
   }
 
   // Pill de dados
+  const pill = $('dice-pill');
   const chips = $('dice-chips');
   chips.innerHTML = '';
+  const swappable = canSwapDice();
+  pill.classList.toggle('swappable', swappable);
+  pill.title = swappable ? 'Toque para inverter o dado ativo (S)' : '';
   if (!game.dice.length) {
     $('dice-label').textContent = game.phase === 'roll'
       ? `Vez de ${colorName(game.turn)}`
@@ -3248,14 +3427,29 @@ function updateHud() {
     const isDbl = game.dice[0] === game.dice[1];
     const full = isDbl ? [game.dice[0], game.dice[0], game.dice[0], game.dice[0]] : game.dice.slice();
     const remCopy = game.rem.slice();
+    let markedActive = false;
+    const showActive = isHumanTurn() && game.phase === 'move' && game.rem.length > 0 && cfg.quickMove;
     for (const v of full) {
       const idx = remCopy.indexOf(v);
       const isAvail = idx >= 0;
       if (isAvail) remCopy.splice(idx, 1);
+      const isActive = showActive && isAvail && !markedActive && v === game.rem[0];
+      if (isActive) markedActive = true;
       const el = document.createElement('span');
-      el.className = 'die-chip' + (game.turn === BLACK ? ' black' : '') + (isAvail ? '' : ' used');
+      el.className = 'die-chip'
+        + (game.turn === BLACK ? ' black' : '')
+        + (isAvail ? '' : ' used')
+        + (isActive ? ' active' : '')
+        + (swappable && isAvail ? ' selectable' : '');
       el.textContent = String(v);
       chips.appendChild(el);
+    }
+    if (swappable) {
+      const hint = document.createElement('span');
+      hint.className = 'dice-swap-hint';
+      hint.textContent = '⇄';
+      hint.setAttribute('aria-hidden', 'true');
+      chips.appendChild(hint);
     }
   }
 
@@ -3390,10 +3584,13 @@ function saveOngoingMatch() {
 
 function startTurnRoll(forcedDice = null, animateRoll = true) {
   if (game.phase !== 'roll') return;
+  cancelCheckerDrag(false);
   hintSeq = null;
   selectedFrom = null;
-  const d0 = forcedDice ? forcedDice[0] : rollDie();
-  const d1 = forcedDice ? forcedDice[1] : rollDie();
+  hoverFrom = null;
+  let d0 = forcedDice ? forcedDice[0] : rollDie();
+  let d1 = forcedDice ? forcedDice[1] : rollDie();
+  if (d0 < d1) { const tmp = d0; d0 = d1; d1 = tmp; }
   game.dice = [d0, d1];
   game.rem = d0 === d1 ? [d0, d0, d0, d0] : [d0, d1];
   game.turnMoves = [];
@@ -3432,6 +3629,10 @@ function executeHumanSequence(seq) {
   if (!seq || !seq.length) return;
   hintSeq = null;
   selectedFrom = null;
+  hoverFrom = null;
+  dragFrom = null;
+  dragHoverTo = null;
+  dragChecker = null;
   let hitPt = null, hadOff = false;
   const lastTo = seq[seq.length - 1].to;
 
@@ -3490,11 +3691,13 @@ function executeHumanSequence(seq) {
 
 function finishTurn() {
   if (game.phase === 'over') return;
+  cancelCheckerDrag(false);
   if (game.turnStartSnap) {
     game.history.push(game.turnStartSnap);
     if (game.history.length > 40) game.history.shift();
   }
   selectedFrom = null;
+  hoverFrom = null;
   hintSeq = null;
   game.turn = opp(game.turn);
   game.dice = [];
@@ -3511,6 +3714,7 @@ function finishTurn() {
 
 function undoMove() {
   if (!isHumanTurn() || aiBusy) return;
+  cancelCheckerDrag(false);
   // Desfaz movimentos do turno atual primeiro
   if (game.turnMoves.length > 0 && game.turnStartSnap) {
     const keep = game.turnMoves.slice(0, -1);
@@ -3526,7 +3730,9 @@ function undoMove() {
       game.turnMoves.push(mv);
     }
     game.phase = 'move';
-    selectedFrom = null; hintSeq = null;
+    selectedFrom = game.bar[game.turn] > 0 ? barFrom(game.turn) : null;
+    hoverFrom = null; hintSeq = null;
+    if (game.dice.length === 2) showDice3D(game.dice[0], game.dice[1], game.turn, false);
     legalMap = computeHumanLegalTargets(game, game.turn, game.rem);
     syncCheckers3D(false);
     playSoftTick(-0.2, 0.42);
@@ -3562,13 +3768,14 @@ function undoMove() {
 }
 
 function swapDiceOrder() {
-  if (!isHumanTurn() || game.phase !== 'move' || game.rem.length !== 2 || game.rem[0] === game.rem[1]) return;
+  if (!canSwapDice()) return;
   game.rem.reverse();
   if (game.dice.length === 2) game.dice.reverse();
   playSoftTick(game.turn === WHITE ? 0.35 : -0.35, 0.34);
   showDice3D(game.dice[0], game.dice[1], game.turn, false);
   legalMap = computeHumanLegalTargets(game, game.turn, game.rem);
   updateHud();
+  refreshMarkers();
 }
 
 function requestHint() {
@@ -3940,42 +4147,213 @@ function resumeSavedMatch() {
 }
 
 // ========================================================================
-// INTERAÇÃO POR PONTEIRO (CLIQUE, CLIQUE DUPLO, ÓRBITA 3D, PINÇA E ZOOM)
+// INTERAÇÃO POR PONTEIRO (1-TOQUE, CLIQUE DIREITO, ARRASTAR PEÇA, HOVER, ÓRBITA 3D)
 // ========================================================================
 const raycaster = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
+const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(PLAY_Y + 0.085));
+const dragPlaneHit = new THREE.Vector3();
 const ptrs = new Map();
-let dragMode = null; // 'orbit' | 'pan' | null
+let dragMode = null; // 'checker' | 'orbit' | 'pan' | null
+let dragCandidate = null;
 let downPos = { x: 0, y: 0, moved: false };
 let lastClick = { pt: null, time: 0 };
 let pinchDist0 = 0, pinchCamDist0 = 0;
 
-function pickBoardTarget(clientX, clientY) {
+function pickBoardTarget(clientX, clientY, opts = {}) {
   const rect = canvas.getBoundingClientRect();
   ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
   ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
   raycaster.setFromCamera(ndc, camera);
   const hits = raycaster.intersectObjects(pickMeshes, false);
-  return hits.length ? hits[0].object.userData : null;
+  for (const h of hits) {
+    const ud = h.object.userData;
+    if (ud.kind === 'die') {
+      if (opts.forDrop || !canSwapDice() || !diceMeshes[ud.dieIndex].visible) continue;
+    }
+    if (opts.forDrop && ud.kind === 'cube') continue;
+    return ud;
+  }
+  return null;
 }
 
-function handleBoardClick(hit) {
+function findTopCheckerForPoint(pt, color) {
+  let targetPos = null;
+  if (pt === barFrom(color)) {
+    const idx = Math.max(0, game.bar[color] - 1);
+    targetPos = checkerPosOnBar(color, idx);
+  } else if (pt >= 1 && pt <= 24) {
+    const n = ownCount(game, color, pt);
+    if (n <= 0) return null;
+    targetPos = checkerPosOnPoint(pt, n - 1);
+  }
+  if (!targetPos) return null;
+  let best = null, bestD = 1e9;
+  for (const c of checkerPool[color]) {
+    if (!c.mesh.visible) continue;
+    const d = Math.hypot(c.tx - targetPos.x, c.tz - targetPos.z, (c.ty - targetPos.y) * 2);
+    if (d < bestD) { bestD = d; best = c; }
+  }
+  return bestD < 0.12 ? best : null;
+}
+
+function resolveDropTarget(fromPt, clientX, clientY, worldPt) {
+  const destMap = legalMap.byFrom.get(fromPt);
+  if (!destMap) return null;
+  const hit = pickBoardTarget(clientX, clientY, { forDrop: true });
+  if (hit) {
+    const wrongSide = (hit.kind === 'bar' || hit.kind === 'off') && hit.player !== game.turn;
+    if (!wrongSide && destMap.has(hit.point)) return hit.point;
+  }
+  // Tolerância de proximidade (ajuda muito no toque em tela pequena)
+  if (worldPt) {
+    let bestTo = null, bestD = 0.16;
+    for (const to of destMap.keys()) {
+      const p = markerTopPos(to, game.turn, false);
+      if (!p) continue;
+      const d = Math.hypot(worldPt.x - p.x, worldPt.z - p.z);
+      if (d < bestD) { bestD = d; bestTo = to; }
+    }
+    if (bestTo !== null) return bestTo;
+  }
+  return null;
+}
+
+function startCheckerDrag(pt, clientX, clientY) {
+  const c = findTopCheckerForPoint(pt, game.turn);
+  if (!c) return false;
+  dragMode = 'checker';
+  dragFrom = pt;
+  dragChecker = c;
+  dragHoverTo = null;
+  hoverFrom = null;
+  c.animT = 1;
+  canvas.classList.add('grabbing');
+  canvas.classList.remove('can-act');
+  playSelectSound(pt);
+  updateCheckerDrag(clientX, clientY);
+  refreshMarkers();
+  return true;
+}
+
+function updateCheckerDrag(clientX, clientY) {
+  if (!dragChecker || dragFrom === null) return;
+  const rect = canvas.getBoundingClientRect();
+  ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+  ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(ndc, camera);
+  let worldPt = null;
+  if (raycaster.ray.intersectPlane(dragPlane, dragPlaneHit)) {
+    const cx = Math.max(-TOTAL_W * 0.56, Math.min(TOTAL_W * 0.56, dragPlaneHit.x));
+    const cz = Math.max(-TOTAL_D * 0.56, Math.min(TOTAL_D * 0.56, dragPlaneHit.z));
+    dragChecker.mesh.position.set(cx, PLAY_Y + 0.085, cz);
+    worldPt = dragPlaneHit;
+  }
+  const nextTo = resolveDropTarget(dragFrom, clientX, clientY, worldPt);
+  if (nextTo !== dragHoverTo) {
+    dragHoverTo = nextTo;
+    refreshMarkers();
+  }
+}
+
+function cancelCheckerDrag(animateBack = true) {
+  if (dragChecker) {
+    const c = dragChecker;
+    if (animateBack) {
+      c.sx = c.mesh.position.x; c.sy = c.mesh.position.y; c.sz = c.mesh.position.z;
+      c.animT = 0; c.animDur = 0.18; c.arcH = 0.04;
+    } else {
+      c.mesh.position.set(c.tx, c.ty, c.tz);
+      c.animT = 1;
+    }
+  }
+  const wasDragging = dragFrom !== null;
+  dragChecker = null;
+  dragFrom = null;
+  dragHoverTo = null;
+  if (dragMode === 'checker') dragMode = null;
+  canvas.classList.remove('grabbing');
+  if (wasDragging) refreshMarkers();
+}
+
+function finishCheckerDrag(clientX, clientY) {
+  const from = dragFrom;
+  const targetTo = resolveDropTarget(from, clientX, clientY, dragPlaneHit);
+  const destMap = from !== null ? legalMap.byFrom.get(from) : null;
+  if (targetTo !== null && destMap && destMap.has(targetTo)) {
+    const seq = destMap.get(targetTo);
+    dragChecker = null;
+    dragFrom = null;
+    dragHoverTo = null;
+    dragMode = null;
+    canvas.classList.remove('grabbing');
+    executeHumanSequence(seq);
+    return;
+  }
+  cancelCheckerDrag(true);
+}
+
+function updateHoverState(clientX, clientY) {
+  if (!$('menu-overlay').hidden || !$('pause-overlay').hidden || !$('result-overlay').hidden || !$('double-overlay').hidden) {
+    if (hoverFrom !== null) { hoverFrom = null; refreshMarkers(); }
+    canvas.classList.remove('can-act');
+    return;
+  }
+  if (!isHumanTurn() || performance.now() < animLockUntil) {
+    if (hoverFrom !== null) { hoverFrom = null; refreshMarkers(); }
+    canvas.classList.remove('can-act');
+    return;
+  }
+  const hit = pickBoardTarget(clientX, clientY);
+  let canAct = false;
+  let nextHover = null;
+  if (hit) {
+    if (hit.kind === 'cube' && canOfferDouble()) canAct = true;
+    else if (game.phase === 'roll') canAct = true;
+    else if (game.phase === 'move') {
+      if (hit.kind === 'die' && canSwapDice()) canAct = true;
+      else if (!((hit.kind === 'bar' || hit.kind === 'off') && hit.player !== game.turn)) {
+        const pt = hit.point;
+        if (selectedFrom !== null) {
+          const dm = legalMap.byFrom.get(selectedFrom);
+          if (dm && dm.has(pt)) canAct = true;
+        }
+        if (legalMap.byFrom.has(pt)) {
+          canAct = true;
+          if (selectedFrom === null) nextHover = pt;
+        }
+      }
+    }
+  }
+  canvas.classList.toggle('can-act', canAct);
+  if (nextHover !== hoverFrom) {
+    hoverFrom = nextHover;
+    refreshMarkers();
+  }
+}
+
+function handleBoardClick(hit, button = 0) {
   if (!hit || !isHumanTurn() || performance.now() < animLockUntil) return;
   ensureAudio();
 
+  if (hit.kind === 'die') {
+    if (button === 0 || button === 2) swapDiceOrder();
+    return;
+  }
+
   if (hit.kind === 'cube') {
-    if (canOfferDouble()) offerDouble(game.turn);
+    if (button === 0 && canOfferDouble()) offerDouble(game.turn);
     return;
   }
 
   if (game.phase === 'roll') {
-    startTurnRoll();
+    if (button === 0) startTurnRoll();
     return;
   }
   if (game.phase !== 'move') return;
 
   if ((hit.kind === 'bar' || hit.kind === 'off') && hit.player !== game.turn) {
-    if (selectedFrom !== null) {
+    if (button === 0 && selectedFrom !== null) {
       selectedFrom = null;
       refreshMarkers();
     }
@@ -3983,6 +4361,44 @@ function handleBoardClick(hit) {
   }
 
   const pt = hit.point;
+
+  // Modo 1 toque (rápido): clique esquerdo usa dado ativo; clique direito curto usa o 2º dado
+  if (cfg.quickMove) {
+    if (button === 2) {
+      if (legalMap.byFrom.has(pt)) {
+        const seq = resolveQuickMove(pt, true);
+        if (seq) executeHumanSequence(seq);
+      }
+      return;
+    }
+    if (button !== 0) return;
+
+    // Se há seleção ativa (ex.: peça na barra ou dica) e clicou num destino válido -> move direto
+    if (selectedFrom !== null) {
+      const destMap = legalMap.byFrom.get(selectedFrom);
+      if (destMap && destMap.has(pt)) {
+        executeHumanSequence(destMap.get(pt));
+        return;
+      }
+    }
+
+    // 1 toque numa peça jogável -> move imediatamente pelo dado ativo (ou único dado legal)
+    if (legalMap.byFrom.has(pt)) {
+      const seq = resolveQuickMove(pt, false);
+      if (seq) executeHumanSequence(seq);
+      return;
+    }
+
+    if (selectedFrom !== null && game.bar[game.turn] === 0) {
+      selectedFrom = null;
+      refreshMarkers();
+    }
+    return;
+  }
+
+  // Modo clássico (2 toques): seleciona origem -> clica destino (clique duplo usa dado ativo)
+  if (button !== 0) return;
+
   // 1) Se há origem selecionada e clicou num destino válido -> move!
   if (selectedFrom !== null) {
     const destMap = legalMap.byFrom.get(selectedFrom);
@@ -3999,14 +4415,8 @@ function handleBoardClick(hit) {
     lastClick = { pt, time: now };
 
     if (isDoubleClick) {
-      // Clique duplo: joga o primeiro dado disponível (preferindo o maior) com essa peça
-      const destMap = legalMap.byFrom.get(pt);
-      let bestSeq = null, bestDie = -1;
-      for (const seq of destMap.values()) {
-        if (seq.length === 1 && seq[0].die > bestDie) { bestDie = seq[0].die; bestSeq = seq; }
-      }
-      if (!bestSeq) bestSeq = destMap.values().next().value;
-      if (bestSeq) { executeHumanSequence(bestSeq); return; }
+      const seq = resolveQuickMove(pt, false);
+      if (seq) { executeHumanSequence(seq); return; }
     }
 
     selectedFrom = (selectedFrom === pt) ? null : pt;
@@ -4025,15 +4435,26 @@ function handleBoardClick(hit) {
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
 canvas.addEventListener('pointerdown', e => {
-  if (!$('menu-overlay').hidden || !$('pause-overlay').hidden || !$('result-overlay').hidden) return;
+  if (!$('menu-overlay').hidden || !$('pause-overlay').hidden || !$('result-overlay').hidden || !$('double-overlay').hidden) return;
   canvas.setPointerCapture(e.pointerId);
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, btn: e.button });
   if (ptrs.size === 1) {
     downPos = { x: e.clientX, y: e.clientY, moved: false };
-    if (e.button === 2) { dragMode = 'orbit'; canvas.classList.add('grabbing'); }
+    dragCandidate = null;
+    if (e.button === 2) { dragMode = 'orbit'; }
     else if (e.button === 1 || e.shiftKey) { dragMode = 'pan'; canvas.classList.add('grabbing'); }
-    else dragMode = null;
+    else {
+      dragMode = null;
+      if (isHumanTurn() && game.phase === 'move' && performance.now() >= animLockUntil) {
+        const hit = pickBoardTarget(e.clientX, e.clientY);
+        if (hit && (hit.kind === 'point' || (hit.kind === 'bar' && hit.player === game.turn)) && legalMap.byFrom.has(hit.point)) {
+          dragCandidate = hit.point;
+        }
+      }
+    }
   } else if (ptrs.size === 2) {
+    cancelCheckerDrag(true);
+    dragCandidate = null;
     const arr = Array.from(ptrs.values());
     pinchDist0 = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
     pinchCamDist0 = camState.tDist;
@@ -4042,7 +4463,10 @@ canvas.addEventListener('pointerdown', e => {
 });
 
 canvas.addEventListener('pointermove', e => {
-  if (!ptrs.has(e.pointerId)) return;
+  if (!ptrs.has(e.pointerId)) {
+    if (e.pointerType === 'mouse' && ptrs.size === 0) updateHoverState(e.clientX, e.clientY);
+    return;
+  }
   const prev = ptrs.get(e.pointerId);
   const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
   prev.x = e.clientX; prev.y = e.clientY;
@@ -4061,13 +4485,23 @@ canvas.addEventListener('pointermove', e => {
     return;
   }
 
-  // Arrastar fora do tabuleiro com botão esquerdo também gira a câmera suavemente
+  // Arrastar uma peça jogável (PC e celular)
+  if (dragMode === 'checker') {
+    updateCheckerDrag(e.clientX, e.clientY);
+    return;
+  }
   if (!dragMode && downPos.moved && prev.btn === 0) {
+    if (dragCandidate !== null && startCheckerDrag(dragCandidate, e.clientX, e.clientY)) {
+      return;
+    }
+    // Arrastar fora do tabuleiro com botão esquerdo também gira a câmera suavemente
     const hit = pickBoardTarget(downPos.x, downPos.y);
     if (!hit) { dragMode = 'orbit'; canvas.classList.add('grabbing'); }
   }
 
   if (dragMode === 'orbit') {
+    if (!downPos.moved) return;
+    canvas.classList.add('grabbing');
     camState.topMode = false;
     $('bt-view').classList.remove('active');
     camState.tYaw -= dx * 0.006;
@@ -4084,16 +4518,39 @@ canvas.addEventListener('pointermove', e => {
 canvas.addEventListener('pointerup', e => {
   const wasMoved = downPos.moved;
   const wasBtn = ptrs.get(e.pointerId)?.btn;
+  const wasMode = dragMode;
   ptrs.delete(e.pointerId);
   if (ptrs.size === 0) {
+    dragCandidate = null;
+    if (wasMode === 'checker') {
+      finishCheckerDrag(e.clientX, e.clientY);
+      if (e.pointerType === 'mouse') updateHoverState(e.clientX, e.clientY);
+      return;
+    }
     dragMode = null;
     canvas.classList.remove('grabbing');
-    if (!wasMoved && wasBtn === 0) {
-      handleBoardClick(pickBoardTarget(e.clientX, e.clientY));
+    if (!wasMoved && (wasBtn === 0 || wasBtn === 2)) {
+      handleBoardClick(pickBoardTarget(e.clientX, e.clientY), wasBtn);
     }
+    if (e.pointerType === 'mouse') updateHoverState(e.clientX, e.clientY);
   }
 });
-canvas.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); if (!ptrs.size) { dragMode = null; canvas.classList.remove('grabbing'); } });
+canvas.addEventListener('pointercancel', e => {
+  ptrs.delete(e.pointerId);
+  if (!ptrs.size) {
+    dragCandidate = null;
+    cancelCheckerDrag(true);
+    dragMode = null;
+    canvas.classList.remove('grabbing');
+  }
+});
+canvas.addEventListener('pointerleave', () => {
+  if (hoverFrom !== null) {
+    hoverFrom = null;
+    refreshMarkers();
+  }
+  canvas.classList.remove('can-act');
+});
 
 canvas.addEventListener('wheel', e => {
   if (!$('menu-overlay').hidden) return;
@@ -4181,6 +4638,8 @@ function refreshResumeBar() {
 
 function openMenu(tab = null) {
   aiBusy = false;
+  cancelCheckerDrag(false);
+  hoverFrom = null;
   $('pause-overlay').hidden = true;
   $('result-overlay').hidden = true;
   $('double-overlay').hidden = true;
@@ -4196,6 +4655,7 @@ function syncSettingsUI() {
   const fMap = { wood: 'Nogueira', tatami: 'Tatame', slate: 'Ardósia' };
   $('cfg-floor').textContent = fMap[cfg.floor] || 'Nogueira';
   $('cfg-coords').textContent = cfg.coords ? 'Ligado' : 'Desligado';
+  $('cfg-quick').textContent = cfg.quickMove ? '1 toque' : '2 toques';
   $('cfg-confirm').textContent = cfg.confirmTurn ? 'Manual' : 'Automático';
   $('cfg-pips').textContent = cfg.showPips ? 'Ligado' : 'Desligado';
   $('cfg-sound').textContent = cfg.sound ? 'Ligado' : 'Mudo';
@@ -4218,6 +4678,12 @@ $('cfg-coords').addEventListener('click', () => {
   cfg.coords = !cfg.coords;
   coordMeshes.forEach(m => m.visible = cfg.coords);
   saveCfg(); syncSettingsUI();
+});
+$('cfg-quick').addEventListener('click', () => {
+  cfg.quickMove = !cfg.quickMove;
+  selectedFrom = (game.phase === 'move' && isHumanTurn() && game.bar[game.turn] > 0) ? barFrom(game.turn) : null;
+  hoverFrom = null;
+  saveCfg(); syncSettingsUI(); updateHud(); refreshMarkers();
 });
 $('cfg-confirm').addEventListener('click', () => { cfg.confirmTurn = !cfg.confirmTurn; saveCfg(); syncSettingsUI(); });
 $('cfg-pips').addEventListener('click', () => { cfg.showPips = !cfg.showPips; saveCfg(); syncSettingsUI(); updateHud(); });
@@ -4245,6 +4711,7 @@ $('bt-roll').addEventListener('click', () => { if (isHumanTurn() && game.phase =
 $('bt-double').addEventListener('click', () => { if (isHumanTurn() && canOfferDouble()) offerDouble(game.turn); });
 $('bt-confirm').addEventListener('click', () => { if (isHumanTurn() && game.phase === 'confirm') finishTurn(); });
 $('bt-swap').addEventListener('click', swapDiceOrder);
+$('dice-pill').addEventListener('click', () => { if (canSwapDice()) swapDiceOrder(); });
 $('bt-hint').addEventListener('click', requestHint);
 $('bt-undo').addEventListener('click', undoMove);
 $('bt-resign').addEventListener('click', () => {
@@ -4318,6 +4785,7 @@ function animate(now) {
   // Animação suave das peças em arco parabólico
   for (const color of [WHITE, BLACK]) {
     for (const c of checkerPool[color]) {
+      if (c === dragChecker) continue;
       if (c.animT < 1) {
         c.animT = Math.min(1, c.animT + dt / c.animDur);
         const ease = 1 - Math.pow(1 - c.animT, 3);
@@ -4334,6 +4802,7 @@ function animate(now) {
   }
 
   // Animação física dos dados 3D (salto + giro + assentamento)
+  let anyDieSettled = false;
   for (let i = 0; i < 2; i++) {
     const a = diceAnim[i];
     if (a.active) {
@@ -4355,14 +4824,21 @@ function animate(now) {
         a.ry0 + (a.ry1 - a.ry0) * ease,
         a.rz0 + (a.rz1 - a.rz0) * ease
       );
-      if (a.t >= 1) a.active = false;
+      if (a.t >= 1) { a.active = false; anyDieSettled = true; }
     }
   }
+  if (anyDieSettled) updateDiceVisualUsed();
 
-  // Pulso sutil no anel de seleção
+  // Pulso sutil no anel de seleção e no halo do dado ativo
   if (selRing.visible) {
     const s = 1 + Math.sin(now * 0.007) * 0.06;
     selRing.scale.setScalar(s);
+  }
+  if (activeDieRing.visible && activeDieMeshIdx >= 0) {
+    const dm = diceMeshes[activeDieMeshIdx];
+    activeDieRing.position.set(dm.position.x, PLAY_Y + 0.003, dm.position.z);
+    const s = 1 + Math.sin(now * 0.006) * 0.07;
+    activeDieRing.scale.setScalar(s);
   }
 
   renderer.render(scene, camera);

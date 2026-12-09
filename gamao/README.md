@@ -19,8 +19,8 @@ Jogo de **Gamão (Backgammon)** em 3D no estilo de salão tradicional, num únic
 
 ## Controles
 
-- **Jogar:** clique em **Jogar dados** (ou `Espaço`), selecione uma casa destacada e clique no destino desejado (inclusive movimentos combinados de 2 a 4 dados com a mesma peça ou na bandeja lateral de retirada). Clique duplo numa peça joga o dado maior automaticamente.
-- **Câmera 3D:** botão direito do mouse (ou arrastar fora do tabuleiro / 2 dedos) gira ao redor da caixa; `Shift` + arrastar desloca a câmera; roda do mouse ou pinça controla o zoom.
+- **Jogar (1 toque — padrão):** clique em **Jogar dados** (ou toque na mesa / `Espaço`). Um único clique/toque numa peça move pelo **dado ativo** (destacado em ouro). No computador, **clique curto com o botão direito** joga o 2º dado diretamente; no celular ou PC, toque nos **dados 3D** ou nos chips de dado no rodapé (ou `S` / `⇄ Inverter`) para alternar o dado ativo. Você também pode **arrastar e soltar** qualquer peça jogável diretamente para o destino desejado (incluindo movimentos combinados de 2 a 4 dados). Quem preferir pode alternar para o modo clássico **2 toques** em **Opções**.
+- **Câmera 3D:** arrastar com o botão direito do mouse (ou arrastar fora do tabuleiro / 2 dedos) gira ao redor da caixa; `Shift` + arrastar desloca a câmera; roda do mouse ou pinça controla o zoom.
 - **Atalhos no teclado:** `Espaço` rola dados / confirma turno, `V` alterna vista 3D / vista de cima, `R` centraliza a câmera, `S` inverte a ordem dos dados, `D` oferece dobra, `H` pede dica, `Z` desfaz lance, `M` liga/desliga o som e `Esc` abre pausa/opções.
 
 ## Dados salvos
