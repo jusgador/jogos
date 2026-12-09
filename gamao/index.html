@@ -1458,9 +1458,13 @@ for (const L of LESSONS) {
 }
 
 // ========================================================================
-// SÍNTESE DE ÁUDIO PROCEDURAL (SALÃO DE MADEIRA, DADOS E PEÇAS)
+// SÍNTESE ACÚSTICA FÍSICA (MADEIRA, PEÇAS TORNEADAS E DADOS EM RESSONÂNCIA)
+// Modelo físico sem ondas senoidais musicais: transiente de contato seco +
+// bandas de ruído filtrado com perda material (η) + leve corpo da caixa.
 // ========================================================================
 let actx = null, audioIn = null;
+const rnd = (a, b) => a + Math.random() * (b - a);
+
 function ensureAudio() {
   if (!cfg.sound) return null;
   if (!actx) {
@@ -1473,7 +1477,7 @@ function ensureAudio() {
 }
 
 function makeRoomIR(ctx) {
-  const sr = ctx.sampleRate, len = Math.floor(sr * 0.36);
+  const sr = ctx.sampleRate, len = Math.floor(sr * 0.34);
   const ir = ctx.createBuffer(2, len, sr);
   for (let ch = 0; ch < 2; ch++) {
     const d = ir.getChannelData(ch);
@@ -1482,7 +1486,8 @@ function makeRoomIR(ctx) {
       const t = i / sr;
       const a = Math.min(0.92, 0.36 + t * 3.1);
       lp += (1 - a) * ((Math.random() * 2 - 1) - lp);
-      d[i] = lp * 0.48 * Math.exp(-t / 0.044);
+      const early = 1 + 1.4 * Math.exp(-((t - 0.011) ** 2) / 0.00003);
+      d[i] = lp * 0.46 * early * Math.exp(-t / 0.042);
       e += d[i] * d[i];
     }
     const g = 1 / Math.sqrt(e || 1);
@@ -1495,56 +1500,354 @@ function audioBus(ctx) {
   if (audioIn) return audioIn;
   audioIn = ctx.createGain();
   const comp = ctx.createDynamicsCompressor();
-  comp.threshold.value = -9; comp.knee.value = 8; comp.ratio.value = 4;
+  comp.threshold.value = -8; comp.knee.value = 8; comp.ratio.value = 4;
+  comp.attack.value = 0.001; comp.release.value = 0.085;
   const conv = ctx.createConvolver();
   conv.buffer = makeRoomIR(ctx);
   const wet = ctx.createGain();
-  wet.gain.value = 0.14;
+  wet.gain.value = 0.13;
   audioIn.connect(comp);
   audioIn.connect(conv).connect(wet).connect(comp);
   comp.connect(ctx.destination);
   return audioIn;
 }
 
-function playWoodTap(pitch = 1, gain = 0.5, delay = 0) {
-  const ctx = ensureAudio();
-  if (!ctx) return;
-  const sr = ctx.sampleRate, len = Math.floor(sr * 0.11);
-  const buf = ctx.createBuffer(1, len, sr);
-  const d = buf.getChannelData(0);
-  const f1 = 420 * pitch, f2 = 1150 * pitch, f3 = 2350 * pitch;
-  for (let i = 0; i < len; i++) {
-    const t = i / sr;
-    const click = (Math.random() * 2 - 1) * Math.exp(-t / 0.0022) * 0.55;
-    const body = Math.sin(2 * Math.PI * f1 * t) * Math.exp(-t / 0.016) * 0.42
-      + Math.sin(2 * Math.PI * f2 * t) * Math.exp(-t / 0.010) * 0.30
-      + Math.sin(2 * Math.PI * f3 * t) * Math.exp(-t / 0.005) * 0.18;
-    d[i] = (click + body) * gain;
+function normalizeBuf(d, peak) {
+  let m = 0;
+  for (let i = 0; i < d.length; i++) if (Math.abs(d[i]) > m) m = Math.abs(d[i]);
+  if (m > 0) for (let i = 0; i < d.length; i++) d[i] *= peak / m;
+}
+
+function addClick(d, sr, start, amp, tau) {
+  let prev = 0;
+  const end = Math.min(d.length, start + Math.ceil(tau * sr * 9));
+  for (let i = start; i < end; i++) {
+    const x = (Math.random() * 2 - 1) * Math.exp(-(i - start) / (tau * sr));
+    d[i] += (x - prev * 0.58) * amp;
+    prev = x;
   }
+}
+
+// Madeira/marfim/resina: bandas filtradas com decaimento físico τ = 1 / (π·fc·η)
+function addWoodBands(d, sr, start, bands, eta, q, maxTau) {
+  for (const [fc, amp] of bands) {
+    if (fc >= sr * 0.45 || amp <= 0) continue;
+    const w0 = 2 * Math.PI * fc / sr;
+    const al = Math.sin(w0) / (2 * q), cw = Math.cos(w0), a0 = 1 + al;
+    const b0 = al / a0, b2 = -al / a0, a1 = -2 * cw / a0, a2 = (1 - al) / a0;
+    const tau = Math.min(maxTau, 1 / (Math.PI * fc * eta));
+    const k = Math.exp(-1 / (tau * sr));
+    const end = Math.min(d.length, start + Math.ceil(tau * sr * 8));
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0, env = amp;
+    for (let i = start; i < end; i++) {
+      const x = (Math.random() * 2 - 1) * env;
+      const y = b0 * x + b2 * x2 - a1 * y1 - a2 * y2;
+      x2 = x1; x1 = x; y2 = y1; y1 = y;
+      d[i] += y;
+      env *= k;
+    }
+  }
+}
+
+function addModes(d, sr, start, modes) {
+  for (const [f, amp, tau] of modes) {
+    if (f >= sr * 0.45) continue;
+    const w = 2 * Math.PI * f / sr;
+    const c = Math.cos(w), s = Math.sin(w);
+    const k = Math.exp(-1 / (tau * sr));
+    let re = 1, im = 0, env = amp;
+    const end = Math.min(d.length, start + Math.ceil(tau * sr * 7));
+    for (let i = start; i < end; i++) {
+      d[i] += im * env;
+      const nr = re * c - im * s;
+      im = re * s + im * c;
+      re = nr;
+      env *= k;
+    }
+  }
+}
+
+function addSlideBrush(d, sr, start, dur, amp, fc) {
+  const len = Math.min(d.length - start, Math.floor(dur * sr));
+  if (len <= 4) return;
+  const w0 = 2 * Math.PI * fc / sr;
+  const al = Math.sin(w0) / 3.2, cw = Math.cos(w0), a0 = 1 + al;
+  const b0 = al / a0, b2 = -al / a0, a1 = -2 * cw / a0, a2 = (1 - al) / a0;
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < len; i++) {
+    const u = i / len;
+    const env = Math.sin(u * Math.PI) * amp;
+    const x = (Math.random() * 2 - 1) * env;
+    const y = b0 * x + b2 * x2 - a1 * y1 - a2 * y2;
+    x2 = x1; x1 = x; y2 = y1; y1 = y;
+    d[start + i] += y;
+  }
+}
+
+function playBuffer(ctx, buf, when, pan = 0, gain = 1) {
   const src = ctx.createBufferSource();
   src.buffer = buf;
-  src.connect(audioBus(ctx));
-  src.start(ctx.currentTime + delay);
+  const g = ctx.createGain();
+  g.gain.value = gain;
+  let node = src.connect(g);
+  if (ctx.createStereoPanner) {
+    const p = ctx.createStereoPanner();
+    p.pan.value = Math.max(-1, Math.min(1, pan));
+    node = node.connect(p);
+  }
+  node.connect(audioBus(ctx));
+  src.start(when);
 }
 
-function playDiceRollSound() {
-  if (!cfg.sound) return;
-  const times = [0, 0.065, 0.14, 0.23, 0.31, 0.41, 0.49];
-  times.forEach((t, idx) => {
-    const p = 1.45 + Math.random() * 0.55;
-    const g = Math.max(0.12, 0.42 - idx * 0.045);
-    playWoodTap(p, g, t + Math.random() * 0.018);
-  });
+function panForPoint(pt) {
+  if (pt === 0 || pt === 25) return 0;
+  if (pt >= 1 && pt <= 24) return Math.max(-0.72, Math.min(0.72, pointGeom(pt).x / 1.25));
+  return 0;
 }
 
-function playHitSound() {
-  playWoodTap(0.76, 0.72, 0);
-  playWoodTap(1.18, 0.36, 0.055);
+// 1. Peça torneada assentando na marchetaria de madeira da caixa de gamão
+function synthCheckerPlace(ctx, color, stacked, distCenter) {
+  const sr = ctx.sampleRate;
+  const buf = ctx.createBuffer(1, Math.floor(sr * 0.16), sr);
+  const d = buf.getChannelData(0);
+  const center = 1 - Math.min(1, distCenter);
+  const bright = color === WHITE ? 1.12 : 0.96; // marfim ligeiramente mais vivo que ébano
+  const lo = 0.65 + 0.50 * center;
+  const hi = (0.88 + 0.28 * distCenter) * bright;
+
+  // Transiente seco de contato peça-madeira
+  addClick(d, sr, 0, 1.15, 0.00014);
+  // Resposta de caixa oca de madeira + marchetaria (sem "cantar" nota musical)
+  addWoodBands(d, sr, 0, [
+    [195, 0.16 * lo],
+    [285, 0.24 * lo],
+    [410, 0.34 * lo],
+    [590, 0.38],
+    [840, 0.56],
+    [1180, 1.05 * hi],
+    [1620, 1.32 * hi],
+    [2250, 1.55 * hi],
+    [3100, 1.48 * hi],
+    [4300, 1.02 * hi],
+    [5900, 0.52 * hi]
+  ].map(([f, a]) => [f * rnd(0.95, 1.05), a * rnd(0.86, 1.14)]), 0.028, 2.3, 0.036);
+
+  // Leve "toc" grave da cavidade da caixa
+  addModes(d, sr, 0, [
+    [rnd(178, 212), 0.028 * lo, 0.022],
+    [rnd(355, 415), 0.022 * lo, 0.013]
+  ]);
+
+  // Se encosta/empilha em outra peça: micro-estalo seco de peça com peça
+  if (stacked) {
+    const i = Math.floor(rnd(0.013, 0.025) * sr);
+    addClick(d, sr, i, 0.42, 0.00011);
+    addWoodBands(d, sr, i, [
+      [1750, 0.24 * bright], [2650, 0.34 * bright], [3900, 0.30 * bright], [5400, 0.18 * bright]
+    ].map(([f, a]) => [f * rnd(0.94, 1.06), a]), 0.036, 2.5, 0.009);
+  } else if (Math.random() < 0.4) {
+    // Micro-acomodação sutil do disco plano na madeira
+    const i = Math.floor(rnd(0.019, 0.031) * sr);
+    addClick(d, sr, i, 0.08, 0.00012);
+    addWoodBands(d, sr, i, [[1650, 0.07], [2850, 0.06]], 0.035, 2.4, 0.008);
+  }
+
+  normalizeBuf(d, rnd(0.76, 0.90));
+  return buf;
 }
 
-function playBearOffSound() {
-  playWoodTap(1.38, 0.46, 0);
-  playWoodTap(1.75, 0.25, 0.045);
+// 2. Sutil deslizar/pegar a peça na madeira
+function playSelectSound(pt) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const sr = ctx.sampleRate;
+  const buf = ctx.createBuffer(1, Math.floor(sr * 0.055), sr);
+  const d = buf.getChannelData(0);
+  addSlideBrush(d, sr, 0, 0.032, 0.20, rnd(1350, 1750));
+  addClick(d, sr, Math.floor(0.005 * sr), 0.36, 0.00012);
+  addWoodBands(d, sr, Math.floor(0.005 * sr), [[1300, 0.22], [2300, 0.28], [3600, 0.18]], 0.042, 2.2, 0.009);
+  normalizeBuf(d, 0.26);
+  playBuffer(ctx, buf, ctx.currentTime + 0.004, panForPoint(pt), 0.85);
+}
+
+// 3. Movimento completo de peça (leve atrito ao levantar + estalo físico sincronizado ao pousar)
+function playCheckerMoveSound(toPt, color, stacked, delay = 0.22) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime + 0.005;
+  const pan = panForPoint(toPt);
+  const distC = (toPt >= 1 && toPt <= 24) ? Math.abs(pointGeom(toPt).x) / 1.1 : 0.5;
+  // Breve fricção de deslize antes do impacto
+  const sr = ctx.sampleRate;
+  const slideBuf = ctx.createBuffer(1, Math.floor(sr * 0.06), sr);
+  addSlideBrush(slideBuf.getChannelData(0), sr, 0, 0.045, 0.14, rnd(1100, 1550));
+  normalizeBuf(slideBuf.getChannelData(0), 0.14);
+  playBuffer(ctx, slideBuf, now, pan * 0.7, 0.7);
+  // Pouso exato na madeira
+  playBuffer(ctx, synthCheckerPlace(ctx, color, stacked, distC), now + delay, pan, 0.92);
+}
+
+// 4. Captura (blot): estalo seco peça-com-peça no ponto atingido + batida firme na barra central
+function playHitSound(hitPt, color, hitDelay = 0.22) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const sr = ctx.sampleRate;
+  const now = ctx.currentTime + 0.005;
+
+  // Impacto peça-com-peça no ponto
+  const hitBuf = ctx.createBuffer(1, Math.floor(sr * 0.14), sr);
+  const d = hitBuf.getChannelData(0);
+  addClick(d, sr, 0, 1.35, 0.00011);
+  addWoodBands(d, sr, 0, [
+    [320, 0.25], [640, 0.42], [1250, 1.15], [1950, 1.65], [2950, 1.85], [4300, 1.35], [6100, 0.72]
+  ].map(([f, a]) => [f * rnd(0.95, 1.05), a]), 0.024, 2.6, 0.028);
+  addModes(d, sr, 0, [[rnd(210, 250), 0.032, 0.018]]);
+  normalizeBuf(d, 0.95);
+  playBuffer(ctx, hitBuf, now + hitDelay, panForPoint(hitPt), 0.98);
+
+  // Peça capturada caindo na barra central de madeira maciça (~140 ms depois)
+  const barBuf = ctx.createBuffer(1, Math.floor(sr * 0.15), sr);
+  const b = barBuf.getChannelData(0);
+  addClick(b, sr, 0, 0.85, 0.00016);
+  addWoodBands(b, sr, 0, [
+    [165, 0.28], [250, 0.42], [380, 0.52], [580, 0.55], [980, 0.85], [1520, 0.82], [2400, 0.58], [3600, 0.30]
+  ].map(([f, a]) => [f * rnd(0.95, 1.05), a]), 0.026, 2.2, 0.038);
+  addModes(b, sr, 0, [[rnd(160, 195), 0.04, 0.024]]);
+  normalizeBuf(b, 0.82);
+  playBuffer(ctx, barBuf, now + hitDelay + 0.145, 0, 0.88);
+}
+
+// 5. Retirada (bear-off) para a bandeja lateral forrada de feltro + encosto na pilha
+function playBearOffSound(offCount = 1, delay = 0.24) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const sr = ctx.sampleRate;
+  const now = ctx.currentTime + 0.005;
+  const buf = ctx.createBuffer(1, Math.floor(sr * 0.14), sr);
+  const d = buf.getChannelData(0);
+
+  // Toque macio no fundo forrado de feltro + parede de madeira da bandeja
+  addClick(d, sr, 0, 0.42, 0.00024);
+  addWoodBands(d, sr, 0, [
+    [220, 0.32], [360, 0.46], [580, 0.52], [920, 0.55], [1480, 0.42], [2300, 0.22]
+  ].map(([f, a]) => [f * rnd(0.94, 1.06), a]), 0.036, 2.0, 0.028);
+
+  // Se já há peças na bandeja, estalo curto e seco de marfim/ébano encostando na fila
+  if (offCount > 1) {
+    const i = Math.floor(rnd(0.016, 0.028) * sr);
+    addClick(d, sr, i, 0.55, 0.00011);
+    addWoodBands(d, sr, i, [
+      [1850, 0.38], [2850, 0.52], [4150, 0.44], [5800, 0.24]
+    ].map(([f, a]) => [f * rnd(0.95, 1.05), a]), 0.032, 2.5, 0.011);
+  }
+  normalizeBuf(d, 0.72);
+  playBuffer(ctx, buf, now + delay, 0.72, 0.88);
+}
+
+// 6. Dados de resina/osso rolando na marchetaria: 2 trajetórias independentes de quiques
+// com intervalos encurtando fisicamente + chocalho inicial + colisão dado-com-dado!
+function synthDieBounce(ctx, energy, dryClick = false) {
+  const sr = ctx.sampleRate;
+  const buf = ctx.createBuffer(1, Math.floor(sr * 0.085), sr);
+  const d = buf.getChannelData(0);
+  const e = Math.max(0.08, Math.min(1.0, energy));
+  const woodBody = dryClick ? 0.12 : Math.pow(e, 1.25);
+
+  // Contato duro de resina/osso (mais agudo e mais seco que madeira)
+  addClick(d, sr, 0, 1.15 * e, dryClick ? 0.00009 : 0.00011);
+
+  // Modos internos do cubo pequeno + impacto na tábua de madeira
+  addWoodBands(d, sr, 0, [
+    [250, 0.18 * woodBody],
+    [410, 0.28 * woodBody],
+    [680, 0.36 * woodBody],
+    [1150, 0.52 * e],
+    [1850, 0.95 * e],
+    [2750, 1.38 * e],
+    [3950, 1.52 * e],
+    [5400, 1.22 * e],
+    [7100, 0.68 * e]
+  ].map(([f, a]) => [f * rnd(0.93, 1.07), a * rnd(0.85, 1.15)]), dryClick ? 0.022 : 0.032, dryClick ? 2.8 : 2.3, dryClick ? 0.010 : 0.020);
+
+  if (!dryClick && e > 0.35) {
+    addModes(d, sr, 0, [[rnd(215, 275), 0.020 * woodBody, 0.015]]);
+  }
+  normalizeBuf(d, Math.min(0.92, 0.26 + 0.66 * e));
+  return buf;
+}
+
+function playDiceRollSound(player = WHITE) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime + 0.005;
+  const side = player === WHITE ? 1 : -1;
+
+  // Fase 1: 2 estalos curtinhos de saída do copo / mão
+  for (let c = 0; c < 2; c++) {
+    const t = c * rnd(0.038, 0.055);
+    playBuffer(ctx, synthDieBounce(ctx, 0.32 + c * 0.12, true), now + t, side * 0.72, 0.55);
+  }
+
+  // Fase 2: Dois dados quicando independentemente (física de bola quicando: dt_k = dt_0 * r^k)
+  for (let dieIdx = 0; dieIdx < 2; dieIdx++) {
+    let t = (dieIdx === 0 ? 0.105 : 0.145) + rnd(-0.01, 0.012);
+    let dt = rnd(0.105, 0.132);
+    let energy = rnd(0.82, 0.98);
+    const ratio = rnd(0.58, 0.66);
+    const bounces = 5 + (Math.random() < 0.5 ? 1 : 0);
+    const panStart = side * (dieIdx === 0 ? 0.62 : 0.74);
+    const panEnd = side * (dieIdx === 0 ? 0.24 : 0.48);
+
+    for (let b = 0; b < bounces; b++) {
+      const frac = b / Math.max(1, bounces - 1);
+      const pan = panStart + (panEnd - panStart) * frac;
+      const isFinalSettle = (b >= bounces - 2);
+      playBuffer(ctx, synthDieBounce(ctx, energy, isFinalSettle && Math.random() < 0.45), now + t, pan, 0.86);
+      t += dt * rnd(0.90, 1.10);
+      dt *= ratio;
+      energy *= rnd(0.62, 0.72);
+    }
+  }
+
+  // Fase 3: Colisão característica dado-com-dado no meio da rolagem (85% das vezes)
+  if (Math.random() < 0.85) {
+    const tKiss = rnd(0.18, 0.30);
+    playBuffer(ctx, synthDieBounce(ctx, rnd(0.62, 0.82), true), now + tKiss, side * 0.42, 0.82);
+  }
+}
+
+// 7. Cubo de dobra de madeira pesada na borda esquerda
+function playCubeSound(doubleTap = false) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const sr = ctx.sampleRate;
+  const now = ctx.currentTime + 0.005;
+  const makeThud = (vol) => {
+    const buf = ctx.createBuffer(1, Math.floor(sr * 0.16), sr);
+    const d = buf.getChannelData(0);
+    addClick(d, sr, 0, 0.95, 0.00018);
+    addWoodBands(d, sr, 0, [
+      [155, 0.42], [235, 0.58], [355, 0.62], [540, 0.56], [920, 0.72], [1500, 0.64], [2400, 0.36]
+    ].map(([f, a]) => [f * rnd(0.95, 1.05), a]), 0.024, 2.1, 0.044);
+    addModes(d, sr, 0, [[rnd(145, 175), 0.045, 0.028]]);
+    normalizeBuf(d, vol);
+    return buf;
+  };
+  playBuffer(ctx, makeThud(0.88), now, -0.65, 0.95);
+  if (doubleTap) playBuffer(ctx, makeThud(0.62), now + 0.095, -0.65, 0.85);
+}
+
+// 8. Toque sutil para desfazer / inverter / dica (madeira discreta, sem bipe)
+function playSoftTick(pan = 0, gain = 0.42) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const sr = ctx.sampleRate;
+  const buf = ctx.createBuffer(1, Math.floor(sr * 0.065), sr);
+  const d = buf.getChannelData(0);
+  addClick(d, sr, 0, 0.55, 0.00013);
+  addWoodBands(d, sr, 0, [[950, 0.28], [1750, 0.36], [2950, 0.26]], 0.038, 2.2, 0.011);
+  normalizeBuf(d, gain);
+  playBuffer(ctx, buf, ctx.currentTime + 0.004, pan, 0.9);
 }
 
 function playChime(win = true) {
@@ -1554,15 +1857,15 @@ function playChime(win = true) {
   notes.forEach((freq, i) => {
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
-    osc.type = 'triangle';
+    osc.type = 'sine';
     osc.frequency.value = freq;
     const t0 = ctx.currentTime + i * 0.095;
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(0.14, t0 + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.45);
+    g.gain.exponentialRampToValueAtTime(0.10, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.42);
     osc.connect(g).connect(audioBus(ctx));
     osc.start(t0);
-    osc.stop(t0 + 0.48);
+    osc.stop(t0 + 0.45);
   });
 }
 
@@ -2669,6 +2972,7 @@ function isHumanTurn() {
 }
 
 function syncCheckers3D(instant = false) {
+  let maxAnimDur = 0.24;
   for (const color of [WHITE, BLACK]) {
     const targets = [];
     // Casas 1..24
@@ -2740,9 +3044,11 @@ function syncCheckers3D(instant = false) {
         c.animT = 0;
         c.animDur = Math.min(0.42, 0.22 + dist * 0.11);
         c.arcH = Math.min(0.32, 0.10 + dist * 0.13);
+        if (c.animDur > maxAnimDur) maxAnimDur = c.animDur;
       }
     }
   }
+  return maxAnimDur;
 }
 
 function syncCube3D() {
@@ -3079,7 +3385,7 @@ function saveOngoingMatch() {
   });
 }
 
-function startTurnRoll(forcedDice = null) {
+function startTurnRoll(forcedDice = null, animateRoll = true) {
   if (game.phase !== 'roll') return;
   hintSeq = null;
   selectedFrom = null;
@@ -3091,9 +3397,9 @@ function startTurnRoll(forcedDice = null) {
   game.turnStartSnap = snapState(game);
   game.phase = 'move';
 
-  showDice3D(d0, d1, game.turn, !forcedDice);
-  if (!forcedDice) playDiceRollSound();
-  animLockUntil = performance.now() + (forcedDice ? 100 : 540);
+  showDice3D(d0, d1, game.turn, animateRoll);
+  if (animateRoll) playDiceRollSound(game.turn);
+  animLockUntil = performance.now() + (animateRoll ? 540 : 100);
 
   legalMap = computeHumanLegalTargets(game, game.turn, game.rem);
   updateHud();
@@ -3123,7 +3429,8 @@ function executeHumanSequence(seq) {
   if (!seq || !seq.length) return;
   hintSeq = null;
   selectedFrom = null;
-  let hadHit = false, hadOff = false;
+  let hitPt = null, hadOff = false;
+  const lastTo = seq[seq.length - 1].to;
 
   for (const mv of seq) {
     const next = applyStep(game, game.turn, mv);
@@ -3131,15 +3438,16 @@ function executeHumanSequence(seq) {
     const idx = game.rem.indexOf(mv.die);
     if (idx >= 0) game.rem.splice(idx, 1);
     game.turnMoves.push(mv);
-    if (mv.hit) hadHit = true;
+    if (mv.hit) hitPt = mv.to;
     if (mv.to === offTo(game.turn)) hadOff = true;
   }
 
-  if (hadHit) playHitSound();
-  else if (hadOff) playBearOffSound();
-  else playWoodTap(1.05 + Math.random() * 0.14, 0.56);
+  const dur = syncCheckers3D(false);
+  const landDelay = dur * 0.84;
 
-  syncCheckers3D(false);
+  if (hitPt !== null) playHitSound(hitPt, game.turn, landDelay);
+  else if (hadOff) playBearOffSound(game.off[game.turn], landDelay);
+  else playCheckerMoveSound(lastTo, game.turn, ownCount(game, game.turn, lastTo) > 1, landDelay);
 
   // Verifica vitória imediata (15 retiradas)
   const outcome = checkGameOutcome(game);
@@ -3218,7 +3526,7 @@ function undoMove() {
     selectedFrom = null; hintSeq = null;
     legalMap = computeHumanLegalTargets(game, game.turn, game.rem);
     syncCheckers3D(false);
-    playWoodTap(0.9, 0.35);
+    playSoftTick(-0.2, 0.42);
     updateHud();
     return;
   }
@@ -3243,7 +3551,7 @@ function undoMove() {
     showDice3D(game.dice[0], game.dice[1], game.turn, false);
     legalMap = computeHumanLegalTargets(game, game.turn, game.rem);
     syncCheckers3D(false);
-    playWoodTap(0.85, 0.35);
+    playSoftTick(-0.2, 0.42);
     showToast('Turno anterior restaurado');
     updateHud();
     saveOngoingMatch();
@@ -3254,7 +3562,7 @@ function swapDiceOrder() {
   if (!isHumanTurn() || game.phase !== 'move' || game.rem.length !== 2 || game.rem[0] === game.rem[1]) return;
   game.rem.reverse();
   if (game.dice.length === 2) game.dice.reverse();
-  playWoodTap(1.3, 0.25);
+  playSoftTick(game.turn === WHITE ? 0.35 : -0.35, 0.34);
   showDice3D(game.dice[0], game.dice[1], game.turn, false);
   legalMap = computeHumanLegalTargets(game, game.turn, game.rem);
   updateHud();
@@ -3280,7 +3588,7 @@ function requestHint() {
   note.hidden = false;
   note.textContent = `💡 Dica: ${pathTxt} — ${reason}`;
   refreshMarkers();
-  playWoodTap(1.5, 0.28);
+  playSoftTick(0, 0.30);
 }
 
 // ========================================================================
@@ -3289,7 +3597,7 @@ function requestHint() {
 function offerDouble(byPlayer) {
   if (!canOfferDouble() || byPlayer !== game.turn) return;
   const nextVal = game.cube * 2;
-  playWoodTap(0.88, 0.55); playWoodTap(1.12, 0.45, 0.08);
+  playCubeSound(true);
 
   if (sessionMode === 'cpu' && byPlayer === humanColor) {
     // CPU decide aceitar ou recusar
@@ -3322,7 +3630,7 @@ $('bt-dbl-take').addEventListener('click', () => {
   game.cube *= 2;
   game.cubeOwner = opp(game.turn);
   game.phase = 'roll';
-  playWoodTap(1.15, 0.45);
+  playCubeSound(false);
   showToast(`Dobra aceita! Cubo em ${game.cube}× com ${colorName(game.cubeOwner)}.`);
   updateHud();
   saveOngoingMatch();
@@ -3387,11 +3695,12 @@ function animateCpuStep(seq, idx) {
   const ri = game.rem.indexOf(mv.die);
   if (ri >= 0) game.rem.splice(ri, 1);
 
-  if (mv.hit) playHitSound();
-  else if (mv.to === offTo(game.turn)) playBearOffSound();
-  else playWoodTap(0.95 + Math.random() * 0.14, 0.52);
+  const dur = syncCheckers3D(false);
+  const landDelay = dur * 0.84;
+  if (mv.hit) playHitSound(mv.to, game.turn, landDelay);
+  else if (mv.to === offTo(game.turn)) playBearOffSound(game.off[game.turn], landDelay);
+  else playCheckerMoveSound(mv.to, game.turn, ownCount(game, game.turn, mv.to) > 1, landDelay);
 
-  syncCheckers3D(false);
   updateHud();
   setTimeout(() => animateCpuStep(seq, idx + 1), 430);
 }
@@ -3415,7 +3724,7 @@ function checkLessonResult() {
     game.phase = 'over';
     renderDidacticLists();
   } else {
-    playWoodTap(0.6, 0.55);
+    playSoftTick(0, 0.55);
     didacticFeedback = {
       cls: 'warn',
       html: `<p class="warn">Quase lá! Essa jogada não atingiu o objetivo da lição. Tente novamente.</p><p class="mute">Dica: ${L.hint}</p>`,
@@ -3441,7 +3750,7 @@ function checkPuzzleResult() {
     game.phase = 'over';
     renderDidacticLists();
   } else {
-    playWoodTap(0.6, 0.55);
+    playSoftTick(0, 0.55);
     didacticFeedback = {
       cls: 'warn',
       html: `<p class="warn">Ainda não foi a melhor jogada para este desafio. Tente outra linha!</p><p class="mute">Dica: ${P.hint}</p>`,
@@ -3561,7 +3870,7 @@ function startLesson(L) {
   $('hud').hidden = false;
   syncCheckers3D(true);
   resetCamera(false);
-  startTurnRoll(L.dice.slice(0, 2));
+  startTurnRoll(L.dice.slice(0, 2), false);
 }
 
 function startPuzzle(P) {
@@ -3577,7 +3886,7 @@ function startPuzzle(P) {
   $('hud').hidden = false;
   syncCheckers3D(true);
   resetCamera(false);
-  startTurnRoll(P.dice.slice(0, 2));
+  startTurnRoll(P.dice.slice(0, 2), false);
 }
 
 function resumeSavedMatch() {
@@ -3682,7 +3991,7 @@ function handleBoardClick(hit) {
     }
 
     selectedFrom = (selectedFrom === pt) ? null : pt;
-    playWoodTap(1.35, 0.22);
+    playSelectSound(pt);
     refreshMarkers();
     return;
   }
