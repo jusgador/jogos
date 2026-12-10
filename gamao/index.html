@@ -316,6 +316,9 @@
   #dice-pill.swappable { cursor: pointer; }
   #dice-pill.swappable:hover { border-color: var(--gold); background: rgba(42, 31, 22, 0.94); }
   #dice-pill.swappable:active { transform: scale(0.98); }
+  #dice-pill.confirmable { cursor: pointer; border-color: rgba(121, 196, 124, 0.65); }
+  #dice-pill.confirmable:hover { border-color: var(--green); background: rgba(34, 48, 34, 0.94); }
+  #dice-pill.confirmable:active { transform: scale(0.98); }
   .die-chip {
     width: 26px; height: 26px; border-radius: 6px;
     display: grid; place-items: center; font-weight: 800; font-size: 14px;
@@ -337,6 +340,10 @@
   .die-chip.used { opacity: 0.28; transform: scale(0.86); }
   .dice-swap-hint {
     font-size: 12px; color: var(--gold); opacity: 0.85;
+    margin-left: 2px; line-height: 1;
+  }
+  .dice-confirm-hint {
+    font-size: 12px; color: var(--green); font-weight: 800;
     margin-left: 2px; line-height: 1;
   }
   #actions-bar {
@@ -486,7 +493,7 @@
       <div id="actions-bar">
         <button class="bt gold" id="bt-roll" hidden title="Jogar dados (Espaço)">🎲 Jogar dados</button>
         <button class="bt sm" id="bt-double" hidden title="Oferecer dobra (D)">×2 Dobrar</button>
-        <button class="bt green" id="bt-confirm" hidden title="Finalizar turno (Espaço)">✓ Confirmar</button>
+        <button class="bt green" id="bt-confirm" hidden title="Finalizar turno (ou clique nos dados / Espaço)">✓ Confirmar</button>
         <button class="bt sm" id="bt-swap" hidden title="Inverter ordem dos dados (S)">⇄ Inverter</button>
         <button class="bt sm" id="bt-hint" hidden title="Pedir dica (H)">💡 Dica</button>
         <button class="bt sm" id="bt-undo" hidden title="Desfazer movimento (Z)">↩ Desfazer</button>
@@ -668,7 +675,7 @@
           <button class="bt sm" id="cfg-quick">1 toque</button>
         </div>
         <div class="row-inline">
-          <div><strong>Confirmar fim de turno</strong><small>Pede clique em Confirmar após usar todos os dados (permite repensar o turno)</small></div>
+          <div><strong>Confirmar fim de turno</strong><small>Após usar todos os dados, clique nos dados no tabuleiro ou em Confirmar (permite repensar o turno)</small></div>
           <button class="bt sm" id="cfg-confirm">Automático</button>
         </div>
         <div class="row-inline">
@@ -2779,6 +2786,34 @@ activeDieRing.rotation.x = -Math.PI / 2;
 activeDieRing.visible = false;
 boardGroup.add(activeDieRing);
 
+// Halos verdes sob os dados 3D quando prontos para recolher (confirmar fim de turno)
+const confirmDieRings = [];
+for (let i = 0; i < 2; i++) {
+  const g = new THREE.Group();
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(DIE_SIZE * 0.66, DIE_SIZE * 0.88, 32),
+    new THREE.MeshBasicMaterial({ color: '#79e084', side: THREE.DoubleSide, transparent: true, opacity: 0.88, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  const fill = new THREE.Mesh(
+    new THREE.CircleGeometry(DIE_SIZE * 0.66, 32),
+    new THREE.MeshBasicMaterial({ color: '#79e084', side: THREE.DoubleSide, transparent: true, opacity: 0.16, depthWrite: false })
+  );
+  fill.rotation.x = -Math.PI / 2;
+  g.add(ring, fill);
+  g.visible = false;
+  boardGroup.add(g);
+  confirmDieRings.push({ group: g, ring, fill });
+}
+
+// Zona unificada de clique sobre o par de dados na fase de confirmação (evita errar no vão entre os dois)
+const diceConfirmPick = new THREE.Mesh(
+  new THREE.BoxGeometry(0.42, 0.12, 0.19),
+  diePickMat
+);
+diceConfirmPick.userData = { kind: 'diceConfirm' };
+boardGroup.add(diceConfirmPick);
+
 // Cubo de Dobra 3D (na prateleira esquerda)
 const CUBE_SIZE = 0.115;
 const CUBE_FACE_VALS = [4, 16, 2, 64, 8, 32];
@@ -2872,6 +2907,7 @@ function showPreviewArc(fromPt, toPt, player, colorHex) {
 const pickMeshes = [];
 const pickMat = new THREE.MeshBasicMaterial({ visible: false });
 for (const dm of diePickMeshes) pickMeshes.push(dm);
+pickMeshes.push(diceConfirmPick);
 
 for (let p = 1; p <= 24; p++) {
   const { x, zSign } = pointGeom(p);
@@ -3067,6 +3103,7 @@ let dragFrom = null;
 let dragHoverTo = null;
 let dragChecker = null;
 let activeDieMeshIdx = -1;
+let confirmDiceHover = false;
 let legalMap = { maxLen: 0, byFrom: new Map() };
 let hintSeq = null;
 let aiBusy = false;
@@ -3075,6 +3112,10 @@ let toastTimer = null;
 
 function canSwapDice() {
   return isHumanTurn() && game.phase === 'move' && game.rem.length === 2 && game.rem[0] !== game.rem[1];
+}
+
+function canConfirmByDice() {
+  return isHumanTurn() && game.phase === 'confirm' && game.dice.length === 2;
 }
 
 // Resolve o movimento de 1 clique (dado ativo = rem[0]) ou clique direito (2º dado = rem[1])
@@ -3230,10 +3271,14 @@ function updateDiceVisualUsed() {
   if (!game.dice.length) {
     diceMeshes[0].visible = false; diceMeshes[1].visible = false;
     activeDieRing.visible = false;
+    confirmDieRings[0].group.visible = false;
+    confirmDieRings[1].group.visible = false;
     return;
   }
   const isDoubles = game.dice[0] === game.dice[1];
   const showActiveCue = isHumanTurn() && game.phase === 'move' && game.rem.length > 0 && cfg.quickMove;
+  const showConfirmCue = canConfirmByDice();
+  const diceSettled = !diceAnim[0].active && !diceAnim[1].active;
   for (let i = 0; i < 2; i++) {
     let used = false;
     if (isDoubles) {
@@ -3245,8 +3290,28 @@ function updateDiceVisualUsed() {
       ? (activeDieMeshIdx === -1)
       : (game.dice[i] === game.rem[0] && activeDieMeshIdx === -1));
     if (isActive) activeDieMeshIdx = i;
-    const sc = used ? 0.82 : (isActive && canSwapDice() ? 1.07 : (showActiveCue && canSwapDice() ? 0.96 : 1.0));
+    const sc = showConfirmCue
+      ? (confirmDiceHover ? 1.10 : 1.03)
+      : (used ? 0.82 : (isActive && canSwapDice() ? 1.07 : (showActiveCue && canSwapDice() ? 0.96 : 1.0)));
     diceMeshes[i].scale.setScalar(sc);
+
+    const cr = confirmDieRings[i];
+    if (showConfirmCue && diceSettled) {
+      const dm = diceMeshes[i];
+      cr.group.position.set(dm.position.x, PLAY_Y + 0.003, dm.position.z);
+      cr.ring.material.opacity = confirmDiceHover ? 0.98 : 0.84;
+      cr.fill.material.opacity = confirmDiceHover ? 0.28 : 0.14;
+      cr.group.visible = true;
+    } else {
+      cr.group.visible = false;
+    }
+  }
+  if (diceMeshes[0].visible && diceMeshes[1].visible) {
+    diceConfirmPick.position.set(
+      (diceMeshes[0].position.x + diceMeshes[1].position.x) * 0.5,
+      PLAY_Y + 0.06,
+      (diceMeshes[0].position.z + diceMeshes[1].position.z) * 0.5
+    );
   }
   if (activeDieMeshIdx >= 0 && canSwapDice() && !diceAnim[activeDieMeshIdx].active) {
     const dm = diceMeshes[activeDieMeshIdx];
@@ -3465,14 +3530,18 @@ function updateHud() {
   const chips = $('dice-chips');
   chips.innerHTML = '';
   const swappable = canSwapDice();
+  const confirmable = canConfirmByDice();
   pill.classList.toggle('swappable', swappable);
-  pill.title = swappable ? 'Toque para inverter o dado ativo (S)' : '';
+  pill.classList.toggle('confirmable', confirmable);
+  pill.title = swappable
+    ? 'Toque para inverter o dado ativo (S)'
+    : (confirmable ? 'Toque para recolher os dados e confirmar o turno (Espaço)' : '');
   if (!game.dice.length) {
     $('dice-label').textContent = game.phase === 'roll'
       ? `Vez de ${colorName(game.turn)}`
       : (game.phase === 'over' ? 'Fim de jogo' : 'Preparando...');
   } else {
-    $('dice-label').textContent = `Dados (${colorName(game.turn)}):`;
+    $('dice-label').textContent = confirmable ? 'Recolher dados:' : `Dados (${colorName(game.turn)}):`;
     const isDbl = game.dice[0] === game.dice[1];
     const full = isDbl ? [game.dice[0], game.dice[0], game.dice[0], game.dice[0]] : game.dice.slice();
     const remCopy = game.rem.slice();
@@ -3497,6 +3566,12 @@ function updateHud() {
       const hint = document.createElement('span');
       hint.className = 'dice-swap-hint';
       hint.textContent = '⇄';
+      hint.setAttribute('aria-hidden', 'true');
+      chips.appendChild(hint);
+    } else if (confirmable) {
+      const hint = document.createElement('span');
+      hint.className = 'dice-confirm-hint';
+      hint.textContent = '✓';
       hint.setAttribute('aria-hidden', 'true');
       chips.appendChild(hint);
     }
@@ -3610,7 +3685,7 @@ function updateCoachBanner() {
   } else if (game.phase === 'move' && isHumanTurn()) {
     lines.push(`<p class="mute">Clique numa peça destacada e escolha o destino. Clique duplo joga o dado maior automaticamente.</p>`);
   } else if (game.phase === 'confirm' && isHumanTurn()) {
-    lines.push(`<p class="good">Todos os dados usados! Clique em <strong>Confirmar</strong> ou <strong>Desfazer</strong> para testar outra jogada.</p>`);
+    lines.push(`<p class="good">Todos os dados usados! Clique nos <strong>dados no tabuleiro</strong> (ou em <strong>Confirmar</strong>) para passar a vez, ou em <strong>Desfazer</strong> para repensar.</p>`);
   }
 
   if (!lines.length) lines.push('<p class="mute">Posição equilibrada. Busque fechar a casa 5 e manter boa distribuição.</p>');
@@ -3639,6 +3714,7 @@ function startTurnRoll(forcedDice = null, animateRoll = true) {
   hintSeq = null;
   selectedFrom = null;
   hoverFrom = null;
+  confirmDiceHover = false;
   let d0 = forcedDice ? forcedDice[0] : rollDie();
   let d1 = forcedDice ? forcedDice[1] : rollDie();
   if (d0 < d1) { const tmp = d0; d0 = d1; d1 = tmp; }
@@ -3726,6 +3802,8 @@ function executeHumanSequence(seq) {
 
     if (cfg.confirmTurn) {
       game.phase = 'confirm';
+      confirmDiceHover = false;
+      animLockUntil = Math.max(animLockUntil, performance.now() + 220);
       updateHud();
     } else {
       updateHud();
@@ -3740,6 +3818,13 @@ function executeHumanSequence(seq) {
   }
 }
 
+function confirmCurrentTurn() {
+  if (!isHumanTurn() || game.phase !== 'confirm') return;
+  ensureAudio();
+  playSoftTick(game.turn === WHITE ? 0.25 : -0.25, 0.48);
+  finishTurn();
+}
+
 function finishTurn() {
   if (game.phase === 'over') return;
   cancelCheckerDrag(false);
@@ -3749,6 +3834,7 @@ function finishTurn() {
   }
   selectedFrom = null;
   hoverFrom = null;
+  confirmDiceHover = false;
   hintSeq = null;
   game.turn = opp(game.turn);
   game.dice = [];
@@ -3782,7 +3868,7 @@ function undoMove() {
     }
     game.phase = 'move';
     selectedFrom = game.bar[game.turn] > 0 ? barFrom(game.turn) : null;
-    hoverFrom = null; hintSeq = null;
+    hoverFrom = null; confirmDiceHover = false; hintSeq = null;
     if (game.dice.length === 2) showDice3D(game.dice[0], game.dice[1], game.turn, false);
     legalMap = computeHumanLegalTargets(game, game.turn, game.rem);
     syncCheckers3D(false);
@@ -4246,7 +4332,10 @@ function pickBoardTarget(clientX, clientY, opts = {}) {
   for (const h of hits) {
     const ud = h.object.userData;
     if (ud.kind === 'die') {
-      if (opts.forDrop || !canSwapDice() || !diceMeshes[ud.dieIndex].visible) continue;
+      if (opts.forDrop || (!canSwapDice() && !canConfirmByDice()) || !diceMeshes[ud.dieIndex].visible) continue;
+    }
+    if (ud.kind === 'diceConfirm') {
+      if (opts.forDrop || !canConfirmByDice() || !diceMeshes[0].visible || !diceMeshes[1].visible) continue;
     }
     if (opts.forDrop && ud.kind === 'cube') continue;
     return ud;
@@ -4373,21 +4462,29 @@ function finishCheckerDrag(clientX, clientY) {
 function updateHoverState(clientX, clientY) {
   if (!$('menu-overlay').hidden || !$('pause-overlay').hidden || !$('result-overlay').hidden || !$('double-overlay').hidden || !$('resign-overlay').hidden) {
     if (hoverFrom !== null) { hoverFrom = null; refreshMarkers(); }
+    if (confirmDiceHover) { confirmDiceHover = false; updateDiceVisualUsed(); }
     canvas.classList.remove('can-act');
     return;
   }
   if (!isHumanTurn() || performance.now() < animLockUntil) {
     if (hoverFrom !== null) { hoverFrom = null; refreshMarkers(); }
+    if (confirmDiceHover) { confirmDiceHover = false; updateDiceVisualUsed(); }
     canvas.classList.remove('can-act');
     return;
   }
   const hit = pickBoardTarget(clientX, clientY);
   let canAct = false;
   let nextHover = null;
+  let nextConfirmHover = false;
   if (hit) {
     if (hit.kind === 'cube' && canOfferDouble()) canAct = true;
     else if (game.phase === 'roll') canAct = true;
-    else if (game.phase === 'move') {
+    else if (game.phase === 'confirm') {
+      if ((hit.kind === 'die' || hit.kind === 'diceConfirm') && canConfirmByDice()) {
+        canAct = true;
+        nextConfirmHover = true;
+      }
+    } else if (game.phase === 'move') {
       if (hit.kind === 'die' && canSwapDice()) canAct = true;
       else if (!((hit.kind === 'bar' || hit.kind === 'off') && hit.player !== game.turn)) {
         const pt = hit.point;
@@ -4403,6 +4500,10 @@ function updateHoverState(clientX, clientY) {
     }
   }
   canvas.classList.toggle('can-act', canAct);
+  if (nextConfirmHover !== confirmDiceHover) {
+    confirmDiceHover = nextConfirmHover;
+    updateDiceVisualUsed();
+  }
   if (nextHover !== hoverFrom) {
     hoverFrom = nextHover;
     refreshMarkers();
@@ -4413,8 +4514,12 @@ function handleBoardClick(hit, button = 0) {
   if (!hit || !isHumanTurn() || performance.now() < animLockUntil) return;
   ensureAudio();
 
-  if (hit.kind === 'die') {
-    if (button === 0 || button === 2) swapDiceOrder();
+  if (hit.kind === 'die' || hit.kind === 'diceConfirm') {
+    if (canConfirmByDice()) {
+      if (button === 0) confirmCurrentTurn();
+    } else if (hit.kind === 'die' && (button === 0 || button === 2)) {
+      swapDiceOrder();
+    }
     return;
   }
 
@@ -4626,6 +4731,10 @@ canvas.addEventListener('pointerleave', () => {
     hoverFrom = null;
     refreshMarkers();
   }
+  if (confirmDiceHover) {
+    confirmDiceHover = false;
+    updateDiceVisualUsed();
+  }
   canvas.classList.remove('can-act');
 });
 
@@ -4725,6 +4834,7 @@ function openMenu(tab = null) {
   aiBusy = false;
   cancelCheckerDrag(false);
   hoverFrom = null;
+  confirmDiceHover = false;
   $('pause-overlay').hidden = true;
   $('result-overlay').hidden = true;
   $('double-overlay').hidden = true;
@@ -4773,7 +4883,7 @@ $('cfg-quick').addEventListener('click', () => {
   hoverFrom = null;
   saveCfg(); syncSettingsUI(); updateHud(); refreshMarkers();
 });
-$('cfg-confirm').addEventListener('click', () => { cfg.confirmTurn = !cfg.confirmTurn; saveCfg(); syncSettingsUI(); });
+$('cfg-confirm').addEventListener('click', () => { cfg.confirmTurn = !cfg.confirmTurn; saveCfg(); syncSettingsUI(); updateHud(); });
 $('cfg-pips').addEventListener('click', () => { cfg.showPips = !cfg.showPips; saveCfg(); syncSettingsUI(); updateHud(); });
 $('cfg-sound').addEventListener('click', () => { cfg.sound = !cfg.sound; saveCfg(); syncSettingsUI(); });
 
@@ -4798,9 +4908,12 @@ $('bt-pause').addEventListener('click', () => openPause(false));
 
 $('bt-roll').addEventListener('click', () => { if (isHumanTurn() && game.phase === 'roll') startTurnRoll(); });
 $('bt-double').addEventListener('click', () => { if (isHumanTurn() && canOfferDouble()) offerDouble(game.turn); });
-$('bt-confirm').addEventListener('click', () => { if (isHumanTurn() && game.phase === 'confirm') finishTurn(); });
+$('bt-confirm').addEventListener('click', confirmCurrentTurn);
 $('bt-swap').addEventListener('click', swapDiceOrder);
-$('dice-pill').addEventListener('click', () => { if (canSwapDice()) swapDiceOrder(); });
+$('dice-pill').addEventListener('click', () => {
+  if (canSwapDice()) swapDiceOrder();
+  else if (canConfirmByDice()) confirmCurrentTurn();
+});
 $('bt-hint').addEventListener('click', requestHint);
 $('bt-undo').addEventListener('click', undoMove);
 $('bt-resign').addEventListener('click', () => {
@@ -4846,7 +4959,7 @@ window.addEventListener('keydown', e => {
   else if (k === ' ') {
     e.preventDefault();
     if (isHumanTurn() && game.phase === 'roll') startTurnRoll();
-    else if (isHumanTurn() && game.phase === 'confirm') finishTurn();
+    else if (isHumanTurn() && game.phase === 'confirm') confirmCurrentTurn();
   }
 });
 
@@ -4953,6 +5066,16 @@ function animate(now) {
     activeDieRing.position.set(dm.position.x, PLAY_Y + 0.003, dm.position.z);
     const s = 1 + Math.sin(now * 0.006) * 0.07;
     activeDieRing.scale.setScalar(s);
+  }
+  for (let i = 0; i < 2; i++) {
+    const cr = confirmDieRings[i];
+    if (cr.group.visible) {
+      const dm = diceMeshes[i];
+      cr.group.position.set(dm.position.x, PLAY_Y + 0.003, dm.position.z);
+      const base = confirmDiceHover ? 1.07 : 1.0;
+      const s = base + Math.sin(now * 0.0065) * 0.07;
+      cr.group.scale.setScalar(s);
+    }
   }
 
   renderer.render(scene, camera);
