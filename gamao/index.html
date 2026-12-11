@@ -365,15 +365,53 @@
   #toast.show { opacity: 1; transform: translate(-50%, 0); }
 
   /* Modal summary & double offer */
+  @keyframes resCardIn {
+    from { opacity: 0; transform: translateY(10px) scale(0.97); }
+    to { opacity: 1; transform: none; }
+  }
+  #result-overlay:not([hidden]) .card { animation: resCardIn .22s ease-out; }
+  #result-card.match-over {
+    border-color: rgba(230, 191, 120, 0.72);
+    background: radial-gradient(circle at 50% 0%, rgba(230, 191, 120, 0.16), transparent 58%), var(--panel);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(230, 191, 120, 0.28);
+  }
+  .res-badge {
+    display: inline-flex; align-items: center; gap: 6px; width: fit-content;
+    padding: 4px 10px; border-radius: 99px;
+    font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+  }
+  .res-badge.match {
+    background: rgba(230, 191, 120, 0.20); color: var(--gold);
+    border: 1px solid rgba(230, 191, 120, 0.55);
+  }
+  .res-badge.round {
+    background: rgba(255, 255, 255, 0.07); color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .res-note {
+    font-size: 13px; color: var(--gold); line-height: 1.4;
+    padding: 8px 10px; border-radius: 10px;
+    background: rgba(230, 191, 120, 0.10); border: 1px solid rgba(230, 191, 120, 0.28);
+  }
+  .res-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  #result-overlay.guard .res-actions { pointer-events: none; }
   .score-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .score-box {
     min-width: 0;
+    display: flex; flex-direction: column;
     padding: 12px; border-radius: 12px;
     background: rgba(255,255,255,0.04); border: 1px solid var(--border);
   }
   .score-box.win { border-color: var(--gold); background: rgba(230,191,120,0.13); }
-  .score-box h3 { margin: 0 0 6px; display: flex; align-items: center; gap: 8px; font-size: 15px; }
-  .score-box .big { font: 700 28px/1.1 Georgia, serif; color: var(--gold); }
+  .score-box h3 { margin: 0 0 8px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; }
+  .score-box .role { font-size: 11px; color: var(--muted); font-weight: 500; }
+  .score-box .win-tag {
+    margin-left: auto; font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 99px;
+    background: rgba(230,191,120,0.22); color: var(--gold); border: 1px solid rgba(230,191,120,0.45);
+    white-space: nowrap;
+  }
+  .score-box .big { font: 700 28px/1.1 Georgia, serif; color: var(--gold); margin-top: auto; }
+  .score-box .big small { font-size: 15px; color: var(--muted); font-weight: 600; }
   .score-box .det { font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.5; }
 
   .row-inline { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.07); }
@@ -497,6 +535,7 @@
         <button class="bt sm" id="bt-swap" hidden title="Inverter ordem dos dados (S)">⇄ Inverter</button>
         <button class="bt sm" id="bt-hint" hidden title="Pedir dica (H)">💡 Dica</button>
         <button class="bt sm" id="bt-undo" hidden title="Desfazer movimento (Z)">↩ Desfazer</button>
+        <button class="bt gold" id="bt-show-result" hidden title="Mostrar resultado da partida">🏆 Ver resultado</button>
       </div>
     </div>
   </div>
@@ -713,15 +752,18 @@
 
   <!-- Game Over / Round Result Modal -->
   <div class="overlay" id="result-overlay" hidden>
-    <div class="card narrow">
+    <div class="card narrow" id="result-card">
+      <span class="res-badge" id="res-badge"></span>
       <div class="head-row">
         <h2 style="margin:0;color:var(--gold);font-family:Georgia,serif;flex:1" id="res-title">Fim de Jogo</h2>
       </div>
-      <p id="res-sub" style="margin:0;color:var(--muted);font-size:14px"></p>
+      <p id="res-sub" style="margin:0;color:var(--cream);font-size:14px;line-height:1.45"></p>
+      <div class="res-note" id="res-note" hidden></div>
       <div class="score-grid" id="res-grid"></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
-        <button class="bt gold" id="bt-res-next" style="flex:1">Próximo jogo</button>
+      <div class="res-actions">
+        <button class="bt gold" id="bt-res-next" style="flex:1">Próxima rodada</button>
         <button class="bt red" id="bt-res-end" hidden>Encerrar sessão</button>
+        <button class="bt" id="bt-res-board">Ver tabuleiro</button>
         <button class="bt" id="bt-res-menu">Menu</button>
       </div>
     </div>
@@ -3109,6 +3151,10 @@ let hintSeq = null;
 let aiBusy = false;
 let animLockUntil = 0;
 let toastTimer = null;
+let gameGen = 0;
+let lastGameResult = null;
+let resultGuardUntil = 0;
+let resultGuardTimer = null;
 
 function canSwapDice() {
   return isHumanTurn() && game.phase === 'move' && game.rem.length === 2 && game.rem[0] !== game.rem[1];
@@ -3536,10 +3582,14 @@ function updateHud() {
   pill.title = swappable
     ? 'Toque para inverter o dado ativo (S)'
     : (confirmable ? 'Toque para recolher os dados e confirmar o turno (Espaço)' : '');
-  if (!game.dice.length) {
+  if (game.phase === 'over') {
+    $('dice-label').textContent = (lastGameResult && lastGameResult.matchOver)
+      ? 'Partida encerrada'
+      : (sessionMode === 'lesson' ? 'Lição concluída' : (sessionMode === 'puzzle' ? 'Desafio resolvido' : 'Rodada encerrada'));
+  } else if (!game.dice.length) {
     $('dice-label').textContent = game.phase === 'roll'
       ? `Vez de ${colorName(game.turn)}`
-      : (game.phase === 'over' ? 'Fim de jogo' : 'Preparando...');
+      : 'Preparando...';
   } else {
     $('dice-label').textContent = confirmable ? 'Recolher dados:' : `Dados (${colorName(game.turn)}):`;
     const isDbl = game.dice[0] === game.dice[1];
@@ -3585,7 +3635,8 @@ function updateHud() {
   $('bt-confirm').hidden = !(myTurn && game.phase === 'confirm');
   $('bt-swap').hidden = !(myTurn && game.phase === 'move' && game.rem.length === 2 && game.rem[0] !== game.rem[1]);
   $('bt-hint').hidden = !(myTurn && game.phase === 'move' && (trainMode || sessionMode === 'lesson' || sessionMode === 'puzzle'));
-  $('bt-undo').hidden = !(myTurn && (game.turnMoves.length > 0 || (trainMode && game.history.length > 0 && sessionMode !== 'lesson' && sessionMode !== 'puzzle')));
+  $('bt-undo').hidden = !(myTurn && game.phase !== 'over' && (game.turnMoves.length > 0 || (trainMode && game.history.length > 0 && sessionMode !== 'lesson' && sessionMode !== 'puzzle')));
+  $('bt-show-result').hidden = !(game.phase === 'over' && lastGameResult && lastGameResult.shown && (sessionMode === 'cpu' || sessionMode === 'pvp') && $('result-overlay').hidden);
   $('bt-resign').hidden = (sessionMode === 'lesson' || sessionMode === 'puzzle' || game.phase === 'over');
 
   updateCoachBanner();
@@ -3644,7 +3695,7 @@ function updateCoachBanner() {
     return;
   }
 
-  if (!trainMode) {
+  if (!trainMode || game.phase === 'over') {
     banner.hidden = true;
     return;
   }
@@ -3733,8 +3784,9 @@ function startTurnRoll(forcedDice = null, animateRoll = true) {
   saveOngoingMatch();
 
   if (legalMap.maxLen === 0) {
+    const gen = gameGen;
     setTimeout(() => {
-      if (game.phase !== 'move') return;
+      if (gen !== gameGen || game.phase !== 'move') return;
       showToast(`${colorName(game.turn)} tirou ${d0}-${d1}: sem lances possíveis!`);
       finishTurn();
     }, forcedDice ? 650 : 950);
@@ -3783,7 +3835,8 @@ function executeHumanSequence(seq) {
   // Verifica vitória imediata (15 retiradas)
   const outcome = checkGameOutcome(game);
   if (outcome) {
-    handleGameOver(outcome);
+    // Aguarda a peça pousar na bandeja de retirada antes de abrir o modal (evita clique fantasma no celular)
+    handleGameOver(outcome, { delayMs: Math.max(520, Math.round(dur * 1000) + 200) });
     return;
   }
 
@@ -3807,8 +3860,9 @@ function executeHumanSequence(seq) {
       updateHud();
     } else {
       updateHud();
+      const gen = gameGen;
       setTimeout(() => {
-        if (game.phase === 'move' && legalMap.maxLen === 0) finishTurn();
+        if (gen === gameGen && game.phase === 'move' && legalMap.maxLen === 0) finishTurn();
       }, 360);
     }
   } else {
@@ -3850,7 +3904,7 @@ function finishTurn() {
 }
 
 function undoMove() {
-  if (!isHumanTurn() || aiBusy) return;
+  if (!isHumanTurn() || aiBusy || game.phase === 'over') return;
   cancelCheckerDrag(false);
   // Desfaz movimentos do turno atual primeiro
   if (game.turnMoves.length > 0 && game.turnStartSnap) {
@@ -3957,8 +4011,8 @@ function offerDouble(byPlayer) {
       updateHud();
       saveOngoingMatch();
     } else {
-      showToast(`CPU recusou a dobra para ${nextVal}×! Você venceu este jogo.`);
-      handleGameOver({ winner: humanColor, loser: opp(humanColor), mult: 1, label: 'Dobra recusada' });
+      showToast(`CPU recusou a dobra para ${nextVal}×! Você venceu esta rodada.`);
+      handleGameOver({ winner: humanColor, loser: opp(humanColor), mult: 1, label: 'Dobra recusada' }, { delayMs: 360 });
     }
     return;
   }
@@ -3982,7 +4036,8 @@ $('bt-dbl-take').addEventListener('click', () => {
   updateHud();
   saveOngoingMatch();
   if (!isHumanTurn() && sessionMode === 'cpu') {
-    setTimeout(() => startTurnRoll(), 450);
+    const gen = gameGen;
+    setTimeout(() => { if (gen === gameGen) startTurnRoll(); }, 450);
   }
 });
 
@@ -3998,7 +4053,9 @@ $('bt-dbl-drop').addEventListener('click', () => {
 function scheduleCpuRollOrDouble() {
   if (aiBusy || game.phase !== 'roll' || isHumanTurn()) return;
   aiBusy = true;
+  const gen = gameGen;
   setTimeout(() => {
+    if (gen !== gameGen) return;
     aiBusy = false;
     if (game.phase !== 'roll' || isHumanTurn()) return;
     // Avalia se CPU oferece dobra
@@ -4016,7 +4073,9 @@ function scheduleCpuRollOrDouble() {
 function scheduleCpuMove() {
   if (aiBusy || game.phase !== 'move' || isHumanTurn()) return;
   aiBusy = true;
+  const gen = gameGen;
   setTimeout(() => {
+    if (gen !== gameGen) return;
     if (game.phase !== 'move' || isHumanTurn()) { aiBusy = false; return; }
     const best = chooseBestTurn(game, game.turn, game.rem, cpuLevel);
     if (!best || !best.seq.length) {
@@ -4024,16 +4083,17 @@ function scheduleCpuMove() {
       finishTurn();
       return;
     }
-    animateCpuStep(best.seq, 0);
+    animateCpuStep(best.seq, 0, gen);
   }, 700);
 }
 
-function animateCpuStep(seq, idx) {
-  if (game.phase !== 'move' || idx >= seq.length) {
+function animateCpuStep(seq, idx, gen = gameGen) {
+  if (gen !== gameGen || game.phase !== 'move') return;
+  if (idx >= seq.length) {
     aiBusy = false;
     const outcome = checkGameOutcome(game);
-    if (outcome) { handleGameOver(outcome); return; }
-    setTimeout(() => { if (game.phase === 'move') finishTurn(); }, 340);
+    if (outcome) { handleGameOver(outcome, { delayMs: 220 }); return; }
+    setTimeout(() => { if (gen === gameGen && game.phase === 'move') finishTurn(); }, 340);
     return;
   }
   const mv = seq[idx];
@@ -4049,7 +4109,7 @@ function animateCpuStep(seq, idx) {
   else playCheckerMoveSound(mv.to, game.turn, ownCount(game, game.turn, mv.to) > 1, landDelay);
 
   updateHud();
-  setTimeout(() => animateCpuStep(seq, idx + 1), 430);
+  setTimeout(() => animateCpuStep(seq, idx + 1, gen), 430);
 }
 
 // ========================================================================
@@ -4108,6 +4168,10 @@ function checkPuzzleResult() {
 }
 
 function startNextMatchGame() {
+  gameGen++;
+  lastGameResult = null;
+  if (resultGuardTimer) { clearTimeout(resultGuardTimer); resultGuardTimer = null; }
+  $('result-overlay').classList.remove('guard');
   // Verifica regra de Crawford (um jogador a 1 ponto de vencer em match finito, primeira vez)
   const oneAway = game.matchTarget > 1 && (
     (game.matchScore[WHITE] === game.matchTarget - 1) || (game.matchScore[BLACK] === game.matchTarget - 1)
@@ -4138,9 +4202,120 @@ function endFreeSession() {
   showToast(`Sessão encerrada · Placar final: ${resumo}`, 3800);
 }
 
-function handleGameOver(outcome) {
+function openResultOverlay(res, guardMs = 480) {
+  if (!res) return;
+  res.shown = true;
+  const { outcome, ptsWon, isFree, matchOver, humanWon, cubeAtEnd, useCubeAtEnd, nextIsCrawford } = res;
+
+  const card = $('result-card');
+  card.classList.toggle('match-over', matchOver);
+
+  const badge = $('res-badge');
+  badge.className = 'res-badge ' + (matchOver ? 'match' : 'round');
+  if (matchOver) {
+    badge.textContent = game.matchTarget > 1
+      ? `🏆 Fim da partida · Meta de ${game.matchTarget} pts atingida`
+      : '🏆 Fim da partida · Jogo único';
+  } else {
+    badge.textContent = isFree
+      ? 'Rodada encerrada · Modo Livre'
+      : `Rodada encerrada · Partida até ${game.matchTarget} pts`;
+  }
+
+  const winnerName = sessionMode === 'cpu'
+    ? (outcome.winner === humanColor ? 'Você' : 'CPU')
+    : colorName(outcome.winner);
+
+  $('res-title').textContent = matchOver
+    ? (sessionMode === 'cpu'
+        ? (humanWon ? 'Você venceu a partida!' : 'CPU venceu a partida')
+        : `${colorName(outcome.winner)} venceu a partida!`)
+    : `${winnerName} venceu a rodada (+${ptsWon} pt${ptsWon > 1 ? 's' : ''})`;
+
+  const subParts = [outcome.label];
+  if (useCubeAtEnd) subParts.push(`Cubo ${cubeAtEnd}×`);
+  subParts.push(`+${ptsWon} ponto${ptsWon > 1 ? 's' : ''} nesta rodada`);
+  $('res-sub').textContent = subParts.join(' · ') + '.';
+
+  const noteEl = $('res-note');
+  const noteParts = [];
+  if (matchOver && game.matchTarget > 1) {
+    const scoreSummary = sessionMode === 'cpu'
+      ? `Você ${game.matchScore[humanColor]} × ${game.matchScore[opp(humanColor)]} CPU`
+      : `Marfim ${game.matchScore[WHITE]} × ${game.matchScore[BLACK]} Ébano`;
+    noteParts.push(`Placar final da partida: ${scoreSummary}.`);
+  }
+  if (matchOver && sessionMode === 'cpu' && !trainMode) {
+    noteParts.push(`Histórico (Valendo): ${progress.wins} vitória${progress.wins === 1 ? '' : 's'} · ${progress.losses} derrota${progress.losses === 1 ? '' : 's'}.`);
+  }
+  if (!matchOver && nextIsCrawford) {
+    noteParts.push('Próxima rodada: Jogo Crawford (Cubo de Dobra desativado).');
+  }
+  if (noteParts.length) {
+    noteEl.textContent = noteParts.join(' ');
+    noteEl.hidden = false;
+  } else {
+    noteEl.hidden = true;
+  }
+
+  const wTitle = sessionMode === 'cpu' ? (humanColor === WHITE ? 'Você' : 'CPU') : 'Marfim';
+  const bTitle = sessionMode === 'cpu' ? (humanColor === BLACK ? 'Você' : 'CPU') : 'Ébano';
+  const wRole = sessionMode === 'cpu' ? '<span class="role">Marfim</span>' : '';
+  const bRole = sessionMode === 'cpu' ? '<span class="role">Ébano</span>' : '';
+  const winTagTxt = matchOver ? 'Campeão' : `+${ptsWon} pt${ptsWon > 1 ? 's' : ''}`;
+  const bigHtml = (side) => {
+    const sc = game.matchScore[side];
+    if (game.matchTarget > 1) return `${sc} <small>/ ${game.matchTarget}</small>`;
+    if (game.matchTarget === 0) return `${sc} <small>pts</small>`;
+    const gained = side === outcome.winner ? ptsWon : 0;
+    return `${gained > 0 ? '+' + gained : '0'} <small>pt${gained > 1 ? 's' : ''}</small>`;
+  };
+
+  $('res-grid').innerHTML = `
+    <div class="score-box ${outcome.winner === WHITE ? 'win' : ''}">
+      <h3><span class="stone-dot w"></span><span>${wTitle}</span>${wRole}${outcome.winner === WHITE ? `<span class="win-tag">${winTagTxt}</span>` : ''}</h3>
+      <div class="big">${bigHtml(WHITE)}</div>
+      <div class="det">Retiradas: ${game.off[WHITE]}/15<br>Pips finais: ${pipCount(game, WHITE)}</div>
+    </div>
+    <div class="score-box ${outcome.winner === BLACK ? 'win' : ''}">
+      <h3><span class="stone-dot b"></span><span>${bTitle}</span>${bRole}${outcome.winner === BLACK ? `<span class="win-tag">${winTagTxt}</span>` : ''}</h3>
+      <div class="big">${bigHtml(BLACK)}</div>
+      <div class="det">Retiradas: ${game.off[BLACK]}/15<br>Pips finais: ${pipCount(game, BLACK)}</div>
+    </div>
+  `;
+
+  $('bt-res-end').hidden = !isFree;
+  $('bt-res-next').textContent = matchOver ? 'Nova partida' : 'Próxima rodada';
+
+  const overlay = $('result-overlay');
+  if (resultGuardTimer) { clearTimeout(resultGuardTimer); resultGuardTimer = null; }
+  if (guardMs > 0) {
+    resultGuardUntil = performance.now() + guardMs;
+    overlay.classList.add('guard');
+    resultGuardTimer = setTimeout(() => {
+      overlay.classList.remove('guard');
+      resultGuardTimer = null;
+    }, guardMs);
+  } else {
+    resultGuardUntil = 0;
+    overlay.classList.remove('guard');
+  }
+
+  overlay.hidden = false;
+  updateHud();
+}
+
+function handleGameOver(outcome, { delayMs = 0 } = {}) {
+  if (game.phase === 'over') return;
+  const gen = ++gameGen;
   game.phase = 'over';
   aiBusy = false;
+  cancelCheckerDrag(false);
+  selectedFrom = null;
+  hoverFrom = null;
+  confirmDiceHover = false;
+  hintSeq = null;
+
   const ptsWon = outcome.mult * game.cube;
   game.matchScore[outcome.winner] += ptsWon;
 
@@ -4154,37 +4329,28 @@ function handleGameOver(outcome) {
   if (matchOver) store.del('partida');
   else saveOngoingMatch();
 
+  const oneAway = !matchOver && game.matchTarget > 1 && (
+    (game.matchScore[WHITE] === game.matchTarget - 1) || (game.matchScore[BLACK] === game.matchTarget - 1)
+  );
+  const nextIsCrawford = game.useCube && game.matchTarget > 1 && oneAway && !game.crawfordUsed;
   const humanWon = sessionMode === 'pvp' || outcome.winner === humanColor;
-  playChime(humanWon);
 
-  $('res-title').textContent = matchOver
-    ? (sessionMode === 'cpu' ? (humanWon ? 'Você venceu a partida!' : 'CPU venceu a partida') : `${colorName(outcome.winner)} venceu a partida!`)
-    : `${colorName(outcome.winner)} venceu o jogo (+${ptsWon} pt${ptsWon > 1 ? 's' : ''})`;
-  $('res-sub').textContent = `${outcome.label} · Cubo ${game.cube}× · Total ganho: ${ptsWon} ponto${ptsWon > 1 ? 's' : ''}${isFree ? ' · Modo Livre' : ''}.`;
-
-  $('res-grid').innerHTML = `
-    <div class="score-box ${outcome.winner === WHITE ? 'win' : ''}">
-      <h3><span class="stone-dot w"></span>Marfim</h3>
-      <div class="big">${game.matchScore[WHITE]}${game.matchTarget > 1 ? ' / ' + game.matchTarget : ''}</div>
-      <div class="det">Retiradas: ${game.off[WHITE]}/15<br>Pips finais: ${pipCount(game, WHITE)}</div>
-    </div>
-    <div class="score-box ${outcome.winner === BLACK ? 'win' : ''}">
-      <h3><span class="stone-dot b"></span>Ébano</h3>
-      <div class="big">${game.matchScore[BLACK]}${game.matchTarget > 1 ? ' / ' + game.matchTarget : ''}</div>
-      <div class="det">Retiradas: ${game.off[BLACK]}/15<br>Pips finais: ${pipCount(game, BLACK)}</div>
-    </div>
-  `;
-
-  $('bt-res-end').hidden = !isFree;
-  $('bt-res-next').textContent = matchOver ? 'Jogar novamente' : (isFree ? 'Próximo jogo' : 'Próximo jogo do Match');
-  $('bt-res-next').onclick = () => {
-    $('result-overlay').hidden = true;
-    if (matchOver) startNewMatch(sessionMode);
-    else startNextMatchGame();
+  lastGameResult = {
+    outcome, ptsWon, isFree, matchOver, humanWon,
+    cubeAtEnd: game.cube, useCubeAtEnd: game.useCube, nextIsCrawford,
+    shown: false
   };
 
-  $('result-overlay').hidden = false;
   updateHud();
+
+  const present = () => {
+    if (gen !== gameGen || game.phase !== 'over' || !$('menu-overlay').hidden) return;
+    playChime(humanWon);
+    openResultOverlay(lastGameResult, 480);
+  };
+
+  if (delayMs > 0) setTimeout(present, delayMs);
+  else present();
 }
 
 function beginGameOpening() {
@@ -4196,12 +4362,17 @@ function beginGameOpening() {
   updateHud();
   if (game.crawford) showToast('Jogo Crawford: Cubo de Dobra desativado nesta rodada!', 3200);
   else showToast(`Abertura: Marfim tirou ${dW}, Ébano tirou ${dB}. Começa ${colorName(game.turn)}!`, 2800);
+  const gen = gameGen;
   setTimeout(() => {
-    if (game.phase === 'roll') startTurnRoll([dW, dB]);
+    if (gen === gameGen && game.phase === 'roll') startTurnRoll([dW, dB]);
   }, 550);
 }
 
 function startNewMatch(mode) {
+  gameGen++;
+  lastGameResult = null;
+  if (resultGuardTimer) { clearTimeout(resultGuardTimer); resultGuardTimer = null; }
+  $('result-overlay').classList.remove('guard');
   sessionMode = mode;
   activeLesson = null; activePuzzle = null;
   aiBusy = false;
@@ -4226,6 +4397,8 @@ function startNewMatch(mode) {
 }
 
 function startLesson(L) {
+  gameGen++;
+  lastGameResult = null;
   sessionMode = 'lesson';
   activeLesson = L; activePuzzle = null; didacticFeedback = null;
   humanColor = WHITE; trainMode = true; baseYaw = 0;
@@ -4242,6 +4415,8 @@ function startLesson(L) {
 }
 
 function startPuzzle(P) {
+  gameGen++;
+  lastGameResult = null;
   sessionMode = 'puzzle';
   activePuzzle = P; activeLesson = null; didacticFeedback = null;
   humanColor = WHITE; trainMode = true; baseYaw = 0;
@@ -4260,6 +4435,8 @@ function startPuzzle(P) {
 function resumeSavedMatch() {
   const saved = store.get('partida', null);
   if (!saved || !saved.state) return;
+  gameGen++;
+  lastGameResult = null;
   sessionMode = saved.sessionMode;
   humanColor = saved.humanColor;
   cpuLevel = saved.cpuLevel;
@@ -4511,7 +4688,7 @@ function updateHoverState(clientX, clientY) {
 }
 
 function handleBoardClick(hit, button = 0) {
-  if (!hit || !isHumanTurn() || performance.now() < animLockUntil) return;
+  if (!hit || !isHumanTurn() || game.phase === 'over' || performance.now() < animLockUntil) return;
   ensureAudio();
 
   if (hit.kind === 'die' || hit.kind === 'diceConfirm') {
@@ -4676,9 +4853,9 @@ canvas.addEventListener('pointermove', e => {
     if (dragCandidate !== null && startCheckerDrag(dragCandidate, e.clientX, e.clientY)) {
       return;
     }
-    // Arrastar fora do tabuleiro com botão esquerdo também gira a câmera suavemente
+    // Arrastar fora do tabuleiro (ou no fim de jogo para inspecionar) gira a câmera suavemente
     const hit = pickBoardTarget(downPos.x, downPos.y);
-    if (!hit) { dragMode = 'orbit'; canvas.classList.add('grabbing'); }
+    if (!hit || game.phase === 'over') { dragMode = 'orbit'; canvas.classList.add('grabbing'); }
   }
 
   if (dragMode === 'orbit') {
@@ -4831,6 +5008,10 @@ function refreshResumeBar() {
 }
 
 function openMenu(tab = null) {
+  gameGen++;
+  lastGameResult = null;
+  if (resultGuardTimer) { clearTimeout(resultGuardTimer); resultGuardTimer = null; }
+  $('result-overlay').classList.remove('guard');
   aiBusy = false;
   cancelCheckerDrag(false);
   hoverFrom = null;
@@ -4861,6 +5042,7 @@ function syncSettingsUI() {
 function openPause(fromMenu = false) {
   $('pause-title').textContent = fromMenu ? 'Opções do Salão' : 'Pausa & Opções';
   $('pause-game-btns').hidden = fromMenu;
+  $('bt-pause-resume').textContent = game.phase === 'over' ? 'Voltar ao tabuleiro' : 'Continuar partida';
   $('bt-resign').hidden = (fromMenu || sessionMode === 'lesson' || sessionMode === 'puzzle' || game.phase === 'over');
   $('bt-resign').textContent = game.matchTarget === 0 ? 'Desistir da rodada' : 'Desistir da partida';
   syncSettingsUI();
@@ -4898,8 +5080,29 @@ $('bt-start-cpu').addEventListener('click', () => startNewMatch('cpu'));
 $('bt-start-pvp').addEventListener('click', () => startNewMatch('pvp'));
 $('bt-resume').addEventListener('click', () => resumeSavedMatch());
 $('bt-discard').addEventListener('click', () => { store.del('partida'); refreshResumeBar(); });
-$('bt-res-end').addEventListener('click', endFreeSession);
-$('bt-res-menu').addEventListener('click', () => openMenu());
+$('bt-res-next').addEventListener('click', () => {
+  if (performance.now() < resultGuardUntil || !lastGameResult) return;
+  const wasMatchOver = lastGameResult.matchOver;
+  $('result-overlay').hidden = true;
+  if (wasMatchOver) startNewMatch(sessionMode);
+  else startNextMatchGame();
+});
+$('bt-res-end').addEventListener('click', () => {
+  if (performance.now() < resultGuardUntil) return;
+  endFreeSession();
+});
+$('bt-res-board').addEventListener('click', () => {
+  if (performance.now() < resultGuardUntil) return;
+  $('result-overlay').hidden = true;
+  updateHud();
+});
+$('bt-res-menu').addEventListener('click', () => {
+  if (performance.now() < resultGuardUntil) return;
+  openMenu();
+});
+$('bt-show-result').addEventListener('click', () => {
+  if (game.phase === 'over' && lastGameResult) openResultOverlay(lastGameResult, 0);
+});
 
 $('bt-view').addEventListener('click', toggleTopView);
 $('bt-resetcam').addEventListener('click', () => resetCamera(false));
