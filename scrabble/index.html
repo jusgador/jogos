@@ -4134,8 +4134,8 @@ async function abrirModalConferirPalavra() {
     `<div style="display:flex;gap:8px"><input id="inpConf" class="inp" type="text" autocomplete="off" placeholder="${esc(T().conferirPlaceholder)}"><button class="bt ouro" id="btConfGo">${pt ? 'Buscar' : 'Check'}</button></div>` +
     `<div id="resConf" style="font-size:14px;min-height:26px;font-weight:700"></div>` +
     `<p style="margin:0;color:var(--fraco);font-size:12px">${pt
-      ? 'Acentos são ignorados automaticamente (ex.: CAFÉ → CAFE). Bases 100% offline: ~243 mil palavras em PT e ~168 mil em EN.'
-      : 'Accents are stripped automatically (e.g. CAFÉ → CAFE). 100% offline: ~243k Portuguese & ~168k English words.'}</p>`;
+      ? 'Acentos são ignorados automaticamente (ex.: CAFÉ → CAFE). Bases 100% offline: ~250 mil palavras em PT e ~168 mil em EN.'
+      : 'Accents are stripped automatically (e.g. CAFÉ → CAFE). 100% offline: ~250k Portuguese & ~168k English words.'}</p>`;
 
   const checar = () => {
     let raw = $('inpConf').value.trim().toUpperCase();
@@ -4168,7 +4168,7 @@ function abrirModalRegras() {
       <div><b>Objetivo:</b> forme palavras cruzadas no tabuleiro 15×15 usando as 7 letras da sua bandeja e some mais pontos que os adversários.</div>
       <div><b>Três modos de idioma:</b>
         <ul style="margin:4px 0 0 18px;padding:0">
-          <li><b>Português:</b> 120 peças oficiais (com <b>Ç</b> e 3 curingas) e ~243 mil palavras. Acentos são ignorados (<i>café = CAFE</i>).</li>
+          <li><b>Português:</b> 120 peças oficiais (com <b>Ç</b> e 3 curingas) e ~250 mil palavras. Acentos são ignorados (<i>café = CAFE</i>).</li>
           <li><b>Inglês:</b> 100 peças oficiais (com K, W, Y e 2 curingas) e ~168 mil palavras.</li>
           <li><b>Bilíngue (PT + EN):</b> palavras em português e inglês cruzam no mesmo tabuleiro! Com o <i>Bônus Bilíngue</i> ligado, alternar o idioma da jogada anterior dá <b>+5 pontos extras</b>.</li>
         </ul>
@@ -4193,7 +4193,7 @@ function abrirModalRegras() {
       <div><b>Goal:</b> build crossword words on the 15×15 board using your 7-tile rack to outscore your club opponents.</div>
       <div><b>Three language modes:</b>
         <ul style="margin:4px 0 0 18px;padding:0">
-          <li><b>Portuguese:</b> 120 official tiles (including <b>Ç</b> and 3 blanks) &amp; ~243k words. Accents are ignored.</li>
+          <li><b>Portuguese:</b> 120 official tiles (including <b>Ç</b> and 3 blanks) &amp; ~250k words. Accents are ignored.</li>
           <li><b>English:</b> 100 official tiles (K, W, Y &amp; 2 blanks) &amp; ~168k words.</li>
           <li><b>Bilingual (PT + EN):</b> Portuguese and English words cross on the same board! With <i>Bilingual Bonus</i> enabled, switching from the previous turn's language grants <b>+5 bonus points</b>.</li>
         </ul>
