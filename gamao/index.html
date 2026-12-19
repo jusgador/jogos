@@ -2953,8 +2953,8 @@ pickMeshes.push(diceConfirmPick);
 
 for (let p = 1; p <= 24; p++) {
   const { x, zSign } = pointGeom(p);
-  const m = new THREE.Mesh(new THREE.BoxGeometry(PT_W * 0.99, 0.036, HALF_D * 0.98), pickMat);
-  m.position.set(x, PLAY_Y + 0.018, zSign * HALF_D * 0.50);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(PT_W * 0.99, 0.056, HALF_D * 0.98), pickMat);
+  m.position.set(x, PLAY_Y + 0.028, zSign * HALF_D * 0.50);
   m.userData = { kind: 'point', point: p };
   boardGroup.add(m);
   pickMeshes.push(m);
@@ -2973,8 +2973,8 @@ for (const player of [WHITE, BLACK]) {
   boardGroup.add(trayPick);
   pickMeshes.push(trayPick);
 }
-const cubePick = new THREE.Mesh(new THREE.BoxGeometry(BAY_W, 0.18, PLAY_D * 0.9), pickMat);
-cubePick.position.set(-(PLAY_EDGE_X + DIV_W + BAY_W * 0.5), PLAY_Y + 0.09, 0);
+const cubePick = new THREE.Mesh(new THREE.BoxGeometry(BAY_W * 1.05, CUBE_SIZE * 1.25, CUBE_SIZE * 2.1), pickMat);
+cubePick.position.set(-(PLAY_EDGE_X + DIV_W + BAY_W * 0.5), PLAY_Y + CUBE_SIZE * 0.625, 0);
 cubePick.userData = { kind: 'cube' };
 boardGroup.add(cubePick);
 pickMeshes.push(cubePick);
@@ -3281,6 +3281,7 @@ function syncCube3D() {
   cubeMesh.rotation.set(rx, 0, rz);
   const zTarget = game.cubeOwner === WHITE ? HALF_D * 0.62 : (game.cubeOwner === BLACK ? -HALF_D * 0.62 : 0);
   cubeMesh.position.set(-(PLAY_EDGE_X + DIV_W + BAY_W * 0.5), PLAY_Y + CUBE_SIZE / 2, zTarget);
+  cubePick.position.set(-(PLAY_EDGE_X + DIV_W + BAY_W * 0.5), PLAY_Y + CUBE_SIZE * 0.625, zTarget);
 }
 
 function showDice3D(d0, d1, player, animate = true) {
@@ -4493,12 +4494,107 @@ const raycaster = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(PLAY_Y + 0.085));
 const dragPlaneHit = new THREE.Vector3();
+const touchPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(PLAY_Y + CHK_H * 0.6));
+const touchPlaneHit = new THREE.Vector3();
 const ptrs = new Map();
 let dragMode = null; // 'checker' | 'orbit' | 'pan' | null
 let dragCandidate = null;
-let downPos = { x: 0, y: 0, moved: false };
+let downPos = { x: 0, y: 0, moved: false, isTouch: false, hit: null };
 let lastClick = { pt: null, time: 0 };
 let pinchDist0 = 0, pinchCamDist0 = 0;
+
+function isActionableHit(hit) {
+  if (!hit || !isHumanTurn() || game.phase === 'over') return false;
+  if (hit.kind === 'cube') return canOfferDouble();
+  if (game.phase === 'roll') return true;
+  if (game.phase === 'confirm') return (hit.kind === 'die' || hit.kind === 'diceConfirm') && canConfirmByDice();
+  if (game.phase === 'move') {
+    if (hit.kind === 'die') return canSwapDice();
+    if ((hit.kind === 'bar' || hit.kind === 'off') && hit.player !== game.turn) return false;
+    if (selectedFrom !== null) {
+      const dm = legalMap.byFrom.get(selectedFrom);
+      if (dm && dm.has(hit.point)) return true;
+    }
+    return legalMap.byFrom.has(hit.point);
+  }
+  return false;
+}
+
+function pointTouchDistance(pt, player, isSource, wx, wz) {
+  if (pt === barFrom(player)) {
+    const zSign = player === WHITE ? 1 : -1;
+    const n = Math.max(1, game.bar[player]);
+    const z0 = zSign * 0.20;
+    const z1 = zSign * (0.20 + Math.min(n - 1, 2) * (CHK_R * 2.02));
+    const zMin = Math.min(z0, z1), zMax = Math.max(z0, z1);
+    const dz = wz < zMin ? zMin - wz : (wz > zMax ? wz - zMax : 0);
+    return Math.hypot(wx, dz);
+  }
+  if (pt === offTo(player)) {
+    const trayX = PLAY_EDGE_X + DIV_W + BAY_W * 0.5;
+    const zSign = player === WHITE ? 1 : -1;
+    const z0 = zSign * 0.08, z1 = zSign * (HALF_D - 0.06);
+    const zMin = Math.min(z0, z1), zMax = Math.max(z0, z1);
+    const dz = wz < zMin ? zMin - wz : (wz > zMax ? wz - zMax : 0);
+    return Math.hypot(wx - trayX, dz);
+  }
+  if (pt >= 1 && pt <= 24) {
+    const { x, zSign } = pointGeom(pt);
+    let z0, z1;
+    if (isSource) {
+      const n = Math.max(1, ownCount(game, player, pt));
+      z0 = zSign * CHK_EDGE_Z;
+      z1 = zSign * (CHK_EDGE_Z - Math.min(n - 1, 4) * CHK_STEP);
+    } else {
+      z0 = zSign * 0.14;
+      z1 = zSign * CHK_EDGE_Z;
+    }
+    const zMin = Math.min(z0, z1), zMax = Math.max(z0, z1);
+    const dz = wz < zMin ? zMin - wz : (wz > zMax ? wz - zMax : 0);
+    return Math.hypot(wx - x, dz);
+  }
+  return 1e9;
+}
+
+function pickNearestTouchMoveTarget() {
+  if (!isHumanTurn() || game.phase !== 'move') return null;
+  if (!raycaster.ray.intersectPlane(touchPlane, touchPlaneHit)) return null;
+  const wx = touchPlaneHit.x, wz = touchPlaneHit.z;
+  const maxD = 0.175;
+  const candidates = [];
+
+  if (selectedFrom !== null) {
+    const destMap = legalMap.byFrom.get(selectedFrom);
+    if (destMap) {
+      for (const to of destMap.keys()) {
+        const d = pointTouchDistance(to, game.turn, false, wx, wz);
+        if (d <= maxD) {
+          const ud = to === offTo(game.turn)
+            ? { kind: 'off', player: game.turn, point: to }
+            : { kind: 'point', point: to };
+          candidates.push({ d: d - 0.015, rawD: d, ud });
+        }
+      }
+    }
+  }
+  for (const from of legalMap.byFrom.keys()) {
+    const d = pointTouchDistance(from, game.turn, true, wx, wz);
+    if (d <= maxD) {
+      const ud = from === barFrom(game.turn)
+        ? { kind: 'bar', player: game.turn, point: from }
+        : { kind: 'point', point: from };
+      candidates.push({ d, rawD: d, ud });
+    }
+  }
+  if (!candidates.length) return null;
+  candidates.sort((a, b) => a.d - b.d);
+  // Evita adivinhar se duas casas jogáveis distintas estiverem praticamente empatadas
+  if (candidates.length >= 2 && candidates[0].ud.point !== candidates[1].ud.point
+    && (candidates[1].rawD - candidates[0].rawD) < 0.032) {
+    return null;
+  }
+  return candidates[0].ud;
+}
 
 function pickBoardTarget(clientX, clientY, opts = {}) {
   const rect = canvas.getBoundingClientRect();
@@ -4506,6 +4602,7 @@ function pickBoardTarget(clientX, clientY, opts = {}) {
   ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
   raycaster.setFromCamera(ndc, camera);
   const hits = raycaster.intersectObjects(pickMeshes, false);
+  let directHit = null;
   for (const h of hits) {
     const ud = h.object.userData;
     if (ud.kind === 'die') {
@@ -4514,10 +4611,22 @@ function pickBoardTarget(clientX, clientY, opts = {}) {
     if (ud.kind === 'diceConfirm') {
       if (opts.forDrop || !canConfirmByDice() || !diceMeshes[0].visible || !diceMeshes[1].visible) continue;
     }
-    if (opts.forDrop && ud.kind === 'cube') continue;
-    return ud;
+    if (ud.kind === 'cube') {
+      if (opts.forDrop || !cubeMesh.visible || !canOfferDouble()) continue;
+    }
+    if (ud.kind === 'off' && game.phase === 'move') {
+      const canDropOff = opts.forDrop && ud.player === game.turn;
+      const canClickOff = ud.player === game.turn && selectedFrom !== null && legalMap.byFrom.get(selectedFrom)?.has(ud.point);
+      if (!canDropOff && !canClickOff) continue;
+    }
+    directHit = ud;
+    break;
   }
-  return null;
+  if (opts.touch && !opts.forDrop && !isActionableHit(directHit)) {
+    const near = pickNearestTouchMoveTarget();
+    if (near) return near;
+  }
+  return directHit;
 }
 
 function findTopCheckerForPoint(pt, color) {
@@ -4798,15 +4907,17 @@ canvas.addEventListener('pointerdown', e => {
   canvas.setPointerCapture(e.pointerId);
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, btn: e.button });
   if (ptrs.size === 1) {
-    downPos = { x: e.clientX, y: e.clientY, moved: false };
+    const isTouch = e.pointerType === 'touch';
+    downPos = { x: e.clientX, y: e.clientY, moved: false, isTouch, hit: null };
     dragCandidate = null;
     if (e.button === 2) { dragMode = 'orbit'; }
     else if (e.button === 1 || e.shiftKey) { dragMode = 'pan'; canvas.classList.add('grabbing'); }
     else {
       dragMode = null;
-      if (isHumanTurn() && game.phase === 'move' && performance.now() >= animLockUntil) {
-        const hit = pickBoardTarget(e.clientX, e.clientY);
-        if (hit && (hit.kind === 'point' || (hit.kind === 'bar' && hit.player === game.turn)) && legalMap.byFrom.has(hit.point)) {
+      if (isHumanTurn() && performance.now() >= animLockUntil) {
+        const hit = pickBoardTarget(e.clientX, e.clientY, { touch: isTouch });
+        downPos.hit = hit;
+        if (game.phase === 'move' && hit && (hit.kind === 'point' || (hit.kind === 'bar' && hit.player === game.turn)) && legalMap.byFrom.has(hit.point)) {
           dragCandidate = hit.point;
         }
       }
@@ -4814,6 +4925,7 @@ canvas.addEventListener('pointerdown', e => {
   } else if (ptrs.size === 2) {
     cancelCheckerDrag(true);
     dragCandidate = null;
+    downPos.hit = null;
     const arr = Array.from(ptrs.values());
     pinchDist0 = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
     pinchCamDist0 = camState.tDist;
@@ -4830,7 +4942,8 @@ canvas.addEventListener('pointermove', e => {
   const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
   prev.x = e.clientX; prev.y = e.clientY;
 
-  if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 9) downPos.moved = true;
+  const moveThreshold = downPos.isTouch ? 15 : 9;
+  if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > moveThreshold) downPos.moved = true;
 
   if (ptrs.size === 2) {
     const arr = Array.from(ptrs.values());
@@ -4878,9 +4991,11 @@ canvas.addEventListener('pointerup', e => {
   const wasMoved = downPos.moved;
   const wasBtn = ptrs.get(e.pointerId)?.btn;
   const wasMode = dragMode;
+  const wasDownHit = downPos.hit;
   ptrs.delete(e.pointerId);
   if (ptrs.size === 0) {
     dragCandidate = null;
+    downPos.hit = null;
     if (wasMode === 'checker') {
       finishCheckerDrag(e.clientX, e.clientY);
       if (e.pointerType === 'mouse') updateHoverState(e.clientX, e.clientY);
@@ -4889,7 +5004,12 @@ canvas.addEventListener('pointerup', e => {
     dragMode = null;
     canvas.classList.remove('grabbing');
     if (!wasMoved && (wasBtn === 0 || wasBtn === 2)) {
-      handleBoardClick(pickBoardTarget(e.clientX, e.clientY), wasBtn);
+      const isTouch = e.pointerType === 'touch';
+      let hit = pickBoardTarget(e.clientX, e.clientY, { touch: isTouch });
+      if (isTouch && wasDownHit && !isActionableHit(hit) && isActionableHit(wasDownHit)) {
+        hit = wasDownHit;
+      }
+      handleBoardClick(hit, wasBtn);
     }
     if (e.pointerType === 'mouse') updateHoverState(e.clientX, e.clientY);
   }
@@ -4898,6 +5018,7 @@ canvas.addEventListener('pointercancel', e => {
   ptrs.delete(e.pointerId);
   if (!ptrs.size) {
     dragCandidate = null;
+    downPos.hit = null;
     cancelCheckerDrag(true);
     dragMode = null;
     canvas.classList.remove('grabbing');
