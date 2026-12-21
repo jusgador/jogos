@@ -456,6 +456,22 @@
     .bt.icon { width: 34px; height: 34px; }
     #eval-track { width: 84px; }
   }
+  /* Evita re-blur por frame sobre o canvas WebGL em celulares/dispositivos leves */
+  @media (pointer: coarse) {
+    .bt, .overlay, .score-pill, #eval-wrap, #dice-pill, .menu-actions, .menu-actions-pvp {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+    .overlay { background: radial-gradient(circle at 50% 45%, rgba(18, 13, 9, 0.64), rgba(10, 7, 5, 0.88)); }
+    .score-pill, #eval-wrap, #dice-pill { background: rgba(24, 18, 13, 0.95); }
+    .bt { background: rgba(42, 31, 22, 0.95); }
+  }
+  html.low-end .bt, html.low-end .overlay, html.low-end .score-pill,
+  html.low-end #eval-wrap, html.low-end #dice-pill,
+  html.low-end .menu-actions, html.low-end .menu-actions-pvp {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 </style>
 </head>
 <body>
@@ -782,7 +798,9 @@ const colorName = c => (c === WHITE ? 'Marfim' : 'Ébano');
 const barFrom = c => (c === WHITE ? 25 : 0);
 const offTo = c => (c === WHITE ? 0 : 25);
 
-const LOW_END = !!(navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
+const IS_TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+const LOW_END = IS_TOUCH || (navigator.hardwareConcurrency || 8) <= 4;
+if (LOW_END) document.documentElement.classList.add('low-end');
 
 const store = {
   get(k, def) {
@@ -981,9 +999,14 @@ function applyStep(core, player, mv) {
 }
 
 function stateKey(core) {
-  let k = core.bar[1] + ',' + core.bar[2] + ',' + core.off[1] + ',' + core.off[2] + '|';
-  for (let i = 1; i <= 24; i++) k += (core.pts[i] + 20) + '.';
-  return k;
+  const p = core.pts;
+  return String.fromCharCode(
+    core.bar[1] + 80, core.bar[2] + 80, core.off[1] + 80, core.off[2] + 80,
+    p[1] + 80, p[2] + 80, p[3] + 80, p[4] + 80, p[5] + 80, p[6] + 80,
+    p[7] + 80, p[8] + 80, p[9] + 80, p[10] + 80, p[11] + 80, p[12] + 80,
+    p[13] + 80, p[14] + 80, p[15] + 80, p[16] + 80, p[17] + 80, p[18] + 80,
+    p[19] + 80, p[20] + 80, p[21] + 80, p[22] + 80, p[23] + 80, p[24] + 80
+  );
 }
 
 // Gera TODAS as sequências legais maximais respeitando:
@@ -1376,6 +1399,53 @@ function chooseBestTurn(core, player, remDice, level = 3) {
   return bestCand;
 }
 
+// Versão assíncrona para a CPU no nível Mestre: cede a thread entre lotes para não congelar o celular
+async function chooseBestTurnAsync(core, player, remDice, level = 3, isCancelled = null) {
+  if (level < 5) return chooseBestTurn(core, player, remDice, level);
+  const candidates = generateLegalEndStates(core, player, remDice);
+  if (!candidates.length) return null;
+  if (candidates.length === 1) return candidates[0];
+
+  const scored = candidates.map(c => ({
+    cand: c,
+    score: evaluatePosition(c.core, player)
+  }));
+  scored.sort((a, b) => b.score - a.score);
+
+  const topK = scored.slice(0, Math.min(LOW_END ? 4 : 5, scored.length));
+  const enemy = opp(player);
+  let bestCand = topK[0].cand, bestExp = -1e9;
+  const yieldStep = LOW_END ? 5 : 7;
+
+  for (const item of topK) {
+    if (isCancelled && isCancelled()) return null;
+    if (item.cand.core.off[player] >= 15) return item.cand;
+    let total = 0;
+    for (let ri = 0; ri < DISTINCT_ROLLS.length; ri++) {
+      if (ri > 0 && ri % yieldStep === 0) {
+        await new Promise(r => setTimeout(r, 0));
+        if (isCancelled && isCancelled()) return null;
+      }
+      const r = DISTINCT_ROLLS[ri];
+      const oppTurns = generateLegalEndStates(item.cand.core, enemy, r.dice);
+      if (!oppTurns.length) {
+        total += r.weight * evaluatePosition(item.cand.core, player);
+      } else {
+        let worstForMe = 1e9;
+        for (const ot of oppTurns) {
+          const val = evaluatePosition(ot.core, player);
+          if (val < worstForMe) worstForMe = val;
+        }
+        total += r.weight * worstForMe;
+      }
+    }
+    const avg = total / 36;
+    if (avg > bestExp) { bestExp = avg; bestCand = item.cand; }
+    await new Promise(r => setTimeout(r, 0));
+  }
+  return bestCand;
+}
+
 function describeMoveReason(before, after, seq, player) {
   const hits = seq.filter(m => m.hit).length;
   const bears = seq.filter(m => m.to === offTo(player)).length;
@@ -1590,12 +1660,15 @@ function audioBus(ctx) {
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -8; comp.knee.value = 8; comp.ratio.value = 4;
   comp.attack.value = 0.001; comp.release.value = 0.085;
-  const conv = ctx.createConvolver();
-  conv.buffer = makeRoomIR(ctx);
-  const wet = ctx.createGain();
-  wet.gain.value = 0.13;
   audioIn.connect(comp);
-  audioIn.connect(conv).connect(wet).connect(comp);
+  // Convolução estéreo apenas em desktop (no celular consome CPU contínua na thread de áudio)
+  if (!LOW_END) {
+    const conv = ctx.createConvolver();
+    conv.buffer = makeRoomIR(ctx);
+    const wet = ctx.createGain();
+    wet.gain.value = 0.13;
+    audioIn.connect(conv).connect(wet).connect(comp);
+  }
   comp.connect(ctx.destination);
   return audioIn;
 }
@@ -1672,9 +1745,10 @@ function addSlideBrush(d, sr, start, dur, amp, fc) {
   }
 }
 
-function playBuffer(ctx, buf, when, pan = 0, gain = 1) {
+function playBuffer(ctx, buf, when, pan = 0, gain = 1, rate = 1) {
   const src = ctx.createBufferSource();
   src.buffer = buf;
+  if (rate !== 1) src.playbackRate.value = rate;
   const g = ctx.createGain();
   g.gain.value = gain;
   let node = src.connect(g);
@@ -1685,6 +1759,18 @@ function playBuffer(ctx, buf, when, pan = 0, gain = 1) {
   }
   node.connect(audioBus(ctx));
   src.start(when);
+}
+
+// Cache sob demanda dos buffers sintetizados (evita ressintetizar 14+ filtros biquad a cada jogada)
+const sfxCache = {};
+function pickCachedBuf(key, count, buildFn) {
+  let pool = sfxCache[key];
+  if (!pool) {
+    pool = [];
+    for (let i = 0; i < count; i++) pool.push(buildFn(i));
+    sfxCache[key] = pool;
+  }
+  return pool[Math.floor(Math.random() * pool.length)];
 }
 
 function panForPoint(pt) {
@@ -1748,14 +1834,17 @@ function synthCheckerPlace(ctx, color, stacked, distCenter) {
 function playSelectSound(pt) {
   const ctx = ensureAudio();
   if (!ctx) return;
-  const sr = ctx.sampleRate;
-  const buf = ctx.createBuffer(1, Math.floor(sr * 0.055), sr);
-  const d = buf.getChannelData(0);
-  addSlideBrush(d, sr, 0, 0.032, 0.20, rnd(1350, 1750));
-  addClick(d, sr, Math.floor(0.005 * sr), 0.36, 0.00012);
-  addWoodBands(d, sr, Math.floor(0.005 * sr), [[1300, 0.22], [2300, 0.28], [3600, 0.18]], 0.042, 2.2, 0.009);
-  normalizeBuf(d, 0.26);
-  playBuffer(ctx, buf, ctx.currentTime + 0.004, panForPoint(pt), 0.85);
+  const buf = pickCachedBuf('select', 2, () => {
+    const sr = ctx.sampleRate;
+    const b = ctx.createBuffer(1, Math.floor(sr * 0.055), sr);
+    const d = b.getChannelData(0);
+    addSlideBrush(d, sr, 0, 0.032, 0.20, rnd(1350, 1750));
+    addClick(d, sr, Math.floor(0.005 * sr), 0.36, 0.00012);
+    addWoodBands(d, sr, Math.floor(0.005 * sr), [[1300, 0.22], [2300, 0.28], [3600, 0.18]], 0.042, 2.2, 0.009);
+    normalizeBuf(d, 0.26);
+    return b;
+  });
+  playBuffer(ctx, buf, ctx.currentTime + 0.004, panForPoint(pt), 0.85, rnd(0.95, 1.06));
 }
 
 // 3. Movimento completo de peça (leve atrito ao levantar + estalo físico sincronizado ao pousar)
@@ -1765,71 +1854,79 @@ function playCheckerMoveSound(toPt, color, stacked, delay = 0.22) {
   const now = ctx.currentTime + 0.005;
   const pan = panForPoint(toPt);
   const distC = (toPt >= 1 && toPt <= 24) ? Math.abs(pointGeom(toPt).x) / 1.1 : 0.5;
-  // Breve fricção de deslize antes do impacto
-  const sr = ctx.sampleRate;
-  const slideBuf = ctx.createBuffer(1, Math.floor(sr * 0.06), sr);
-  addSlideBrush(slideBuf.getChannelData(0), sr, 0, 0.045, 0.14, rnd(1100, 1550));
-  normalizeBuf(slideBuf.getChannelData(0), 0.14);
-  playBuffer(ctx, slideBuf, now, pan * 0.7, 0.7);
-  // Pouso exato na madeira
-  playBuffer(ctx, synthCheckerPlace(ctx, color, stacked, distC), now + delay, pan, 0.92);
+  const slideBuf = pickCachedBuf('slide', 2, () => {
+    const sr = ctx.sampleRate;
+    const b = ctx.createBuffer(1, Math.floor(sr * 0.06), sr);
+    addSlideBrush(b.getChannelData(0), sr, 0, 0.045, 0.14, rnd(1100, 1550));
+    normalizeBuf(b.getChannelData(0), 0.14);
+    return b;
+  });
+  playBuffer(ctx, slideBuf, now, pan * 0.7, 0.7, rnd(0.94, 1.07));
+  const key = `chk_${color}_${stacked ? 1 : 0}`;
+  const placeBuf = pickCachedBuf(key, 3, (idx) => synthCheckerPlace(ctx, color, stacked, 0.25 + idx * 0.3));
+  playBuffer(ctx, placeBuf, now + delay, pan, 0.88 + distC * 0.08, rnd(0.95, 1.05));
 }
 
 // 4. Captura (blot): estalo seco peça-com-peça no ponto atingido + batida firme na barra central
 function playHitSound(hitPt, color, hitDelay = 0.22) {
   const ctx = ensureAudio();
   if (!ctx) return;
-  const sr = ctx.sampleRate;
   const now = ctx.currentTime + 0.005;
 
-  // Impacto peça-com-peça no ponto
-  const hitBuf = ctx.createBuffer(1, Math.floor(sr * 0.14), sr);
-  const d = hitBuf.getChannelData(0);
-  addClick(d, sr, 0, 1.35, 0.00011);
-  addWoodBands(d, sr, 0, [
-    [320, 0.25], [640, 0.42], [1250, 1.15], [1950, 1.65], [2950, 1.85], [4300, 1.35], [6100, 0.72]
-  ].map(([f, a]) => [f * rnd(0.95, 1.05), a]), 0.024, 2.6, 0.028);
-  addModes(d, sr, 0, [[rnd(210, 250), 0.032, 0.018]]);
-  normalizeBuf(d, 0.95);
-  playBuffer(ctx, hitBuf, now + hitDelay, panForPoint(hitPt), 0.98);
+  const hitBuf = pickCachedBuf('hit', 2, () => {
+    const sr = ctx.sampleRate;
+    const b = ctx.createBuffer(1, Math.floor(sr * 0.14), sr);
+    const d = b.getChannelData(0);
+    addClick(d, sr, 0, 1.35, 0.00011);
+    addWoodBands(d, sr, 0, [
+      [320, 0.25], [640, 0.42], [1250, 1.15], [1950, 1.65], [2950, 1.85], [4300, 1.35], [6100, 0.72]
+    ].map(([f, a]) => [f * rnd(0.95, 1.05), a]), 0.024, 2.6, 0.028);
+    addModes(d, sr, 0, [[rnd(210, 250), 0.032, 0.018]]);
+    normalizeBuf(d, 0.95);
+    return b;
+  });
+  playBuffer(ctx, hitBuf, now + hitDelay, panForPoint(hitPt), 0.98, rnd(0.95, 1.05));
 
-  // Peça capturada caindo na barra central de madeira maciça (~140 ms depois)
-  const barBuf = ctx.createBuffer(1, Math.floor(sr * 0.15), sr);
-  const b = barBuf.getChannelData(0);
-  addClick(b, sr, 0, 0.85, 0.00016);
-  addWoodBands(b, sr, 0, [
-    [165, 0.28], [250, 0.42], [380, 0.52], [580, 0.55], [980, 0.85], [1520, 0.82], [2400, 0.58], [3600, 0.30]
-  ].map(([f, a]) => [f * rnd(0.95, 1.05), a]), 0.026, 2.2, 0.038);
-  addModes(b, sr, 0, [[rnd(160, 195), 0.04, 0.024]]);
-  normalizeBuf(b, 0.82);
-  playBuffer(ctx, barBuf, now + hitDelay + 0.145, 0, 0.88);
+  const barBuf = pickCachedBuf('bar', 2, () => {
+    const sr = ctx.sampleRate;
+    const b = ctx.createBuffer(1, Math.floor(sr * 0.15), sr);
+    const d = b.getChannelData(0);
+    addClick(d, sr, 0, 0.85, 0.00016);
+    addWoodBands(d, sr, 0, [
+      [165, 0.28], [250, 0.42], [380, 0.52], [580, 0.55], [980, 0.85], [1520, 0.82], [2400, 0.58], [3600, 0.30]
+    ].map(([f, a]) => [f * rnd(0.95, 1.05), a]), 0.026, 2.2, 0.038);
+    addModes(d, sr, 0, [[rnd(160, 195), 0.04, 0.024]]);
+    normalizeBuf(d, 0.82);
+    return b;
+  });
+  playBuffer(ctx, barBuf, now + hitDelay + 0.145, 0, 0.88, rnd(0.96, 1.05));
 }
 
 // 5. Retirada (bear-off) para a bandeja lateral forrada de feltro + encosto na pilha
 function playBearOffSound(offCount = 1, delay = 0.24) {
   const ctx = ensureAudio();
   if (!ctx) return;
-  const sr = ctx.sampleRate;
   const now = ctx.currentTime + 0.005;
-  const buf = ctx.createBuffer(1, Math.floor(sr * 0.14), sr);
-  const d = buf.getChannelData(0);
-
-  // Toque macio no fundo forrado de feltro + parede de madeira da bandeja
-  addClick(d, sr, 0, 0.42, 0.00024);
-  addWoodBands(d, sr, 0, [
-    [220, 0.32], [360, 0.46], [580, 0.52], [920, 0.55], [1480, 0.42], [2300, 0.22]
-  ].map(([f, a]) => [f * rnd(0.94, 1.06), a]), 0.036, 2.0, 0.028);
-
-  // Se já há peças na bandeja, estalo curto e seco de marfim/ébano encostando na fila
-  if (offCount > 1) {
-    const i = Math.floor(rnd(0.016, 0.028) * sr);
-    addClick(d, sr, i, 0.55, 0.00011);
-    addWoodBands(d, sr, i, [
-      [1850, 0.38], [2850, 0.52], [4150, 0.44], [5800, 0.24]
-    ].map(([f, a]) => [f * rnd(0.95, 1.05), a]), 0.032, 2.5, 0.011);
-  }
-  normalizeBuf(d, 0.72);
-  playBuffer(ctx, buf, now + delay, 0.72, 0.88);
+  const stacked = offCount > 1 ? 1 : 0;
+  const buf = pickCachedBuf('bear_' + stacked, 2, () => {
+    const sr = ctx.sampleRate;
+    const b = ctx.createBuffer(1, Math.floor(sr * 0.14), sr);
+    const d = b.getChannelData(0);
+    addClick(d, sr, 0, 0.42, 0.00024);
+    addWoodBands(d, sr, 0, [
+      [220, 0.32], [360, 0.46], [580, 0.52], [920, 0.55], [1480, 0.42], [2300, 0.22]
+    ].map(([f, a]) => [f * rnd(0.94, 1.06), a]), 0.036, 2.0, 0.028);
+    if (stacked) {
+      const i = Math.floor(rnd(0.016, 0.028) * sr);
+      addClick(d, sr, i, 0.55, 0.00011);
+      addWoodBands(d, sr, i, [
+        [1850, 0.38], [2850, 0.52], [4150, 0.44], [5800, 0.24]
+      ].map(([f, a]) => [f * rnd(0.95, 1.05), a]), 0.032, 2.5, 0.011);
+    }
+    normalizeBuf(d, 0.72);
+    return b;
+  });
+  playBuffer(ctx, buf, now + delay, 0.72, 0.88, rnd(0.95, 1.05));
 }
 
 // 6. Dados de resina/osso rolando na marchetaria: 2 trajetórias independentes de quiques
@@ -1860,8 +1957,14 @@ function synthDieBounce(ctx, energy, dryClick = false) {
   if (!dryClick && e > 0.35) {
     addModes(d, sr, 0, [[rnd(215, 275), 0.020 * woodBody, 0.015]]);
   }
-  normalizeBuf(d, Math.min(0.92, 0.26 + 0.66 * e));
+  normalizeBuf(d, 0.92);
   return buf;
+}
+
+function getDieBounceBuf(ctx, energy, dryClick) {
+  if (dryClick) return pickCachedBuf('die_dry', 3, () => synthDieBounce(ctx, 0.72, true));
+  if (energy > 0.52) return pickCachedBuf('die_hi', 3, () => synthDieBounce(ctx, 0.90, false));
+  return pickCachedBuf('die_lo', 3, () => synthDieBounce(ctx, 0.36, false));
 }
 
 function playDiceRollSound(player = WHITE) {
@@ -1873,7 +1976,8 @@ function playDiceRollSound(player = WHITE) {
   // Fase 1: 2 estalos curtinhos de saída do copo / mão
   for (let c = 0; c < 2; c++) {
     const t = c * rnd(0.038, 0.055);
-    playBuffer(ctx, synthDieBounce(ctx, 0.32 + c * 0.12, true), now + t, side * 0.72, 0.55);
+    const e = 0.32 + c * 0.12;
+    playBuffer(ctx, getDieBounceBuf(ctx, e, true), now + t, side * 0.72, 0.55 * (0.30 + 0.70 * e), rnd(0.93, 1.09));
   }
 
   // Fase 2: Dois dados quicando independentemente (física de bola quicando: dt_k = dt_0 * r^k)
@@ -1890,7 +1994,9 @@ function playDiceRollSound(player = WHITE) {
       const frac = b / Math.max(1, bounces - 1);
       const pan = panStart + (panEnd - panStart) * frac;
       const isFinalSettle = (b >= bounces - 2);
-      playBuffer(ctx, synthDieBounce(ctx, energy, isFinalSettle && Math.random() < 0.45), now + t, pan, 0.86);
+      const dry = isFinalSettle && Math.random() < 0.45;
+      const g = 0.86 * Math.min(1.0, 0.28 + 0.72 * energy);
+      playBuffer(ctx, getDieBounceBuf(ctx, energy, dry), now + t, pan, g, rnd(0.92, 1.10));
       t += dt * rnd(0.90, 1.10);
       dt *= ratio;
       energy *= rnd(0.62, 0.72);
@@ -1900,7 +2006,8 @@ function playDiceRollSound(player = WHITE) {
   // Fase 3: Colisão característica dado-com-dado no meio da rolagem (85% das vezes)
   if (Math.random() < 0.85) {
     const tKiss = rnd(0.18, 0.30);
-    playBuffer(ctx, synthDieBounce(ctx, rnd(0.62, 0.82), true), now + tKiss, side * 0.42, 0.82);
+    const e = rnd(0.62, 0.82);
+    playBuffer(ctx, getDieBounceBuf(ctx, e, true), now + tKiss, side * 0.42, 0.82 * (0.30 + 0.70 * e), rnd(0.95, 1.08));
   }
 }
 
@@ -1908,34 +2015,37 @@ function playDiceRollSound(player = WHITE) {
 function playCubeSound(doubleTap = false) {
   const ctx = ensureAudio();
   if (!ctx) return;
-  const sr = ctx.sampleRate;
   const now = ctx.currentTime + 0.005;
-  const makeThud = (vol) => {
-    const buf = ctx.createBuffer(1, Math.floor(sr * 0.16), sr);
-    const d = buf.getChannelData(0);
+  const buf = pickCachedBuf('cube', 2, () => {
+    const sr = ctx.sampleRate;
+    const b = ctx.createBuffer(1, Math.floor(sr * 0.16), sr);
+    const d = b.getChannelData(0);
     addClick(d, sr, 0, 0.95, 0.00018);
     addWoodBands(d, sr, 0, [
       [155, 0.42], [235, 0.58], [355, 0.62], [540, 0.56], [920, 0.72], [1500, 0.64], [2400, 0.36]
     ].map(([f, a]) => [f * rnd(0.95, 1.05), a]), 0.024, 2.1, 0.044);
     addModes(d, sr, 0, [[rnd(145, 175), 0.045, 0.028]]);
-    normalizeBuf(d, vol);
-    return buf;
-  };
-  playBuffer(ctx, makeThud(0.88), now, -0.65, 0.95);
-  if (doubleTap) playBuffer(ctx, makeThud(0.62), now + 0.095, -0.65, 0.85);
+    normalizeBuf(d, 0.88);
+    return b;
+  });
+  playBuffer(ctx, buf, now, -0.65, 0.95, rnd(0.96, 1.04));
+  if (doubleTap) playBuffer(ctx, buf, now + 0.095, -0.65, 0.62, rnd(1.01, 1.07));
 }
 
 // 8. Toque sutil para desfazer / inverter / dica (madeira discreta, sem bipe)
 function playSoftTick(pan = 0, gain = 0.42) {
   const ctx = ensureAudio();
   if (!ctx) return;
-  const sr = ctx.sampleRate;
-  const buf = ctx.createBuffer(1, Math.floor(sr * 0.065), sr);
-  const d = buf.getChannelData(0);
-  addClick(d, sr, 0, 0.55, 0.00013);
-  addWoodBands(d, sr, 0, [[950, 0.28], [1750, 0.36], [2950, 0.26]], 0.038, 2.2, 0.011);
-  normalizeBuf(d, gain);
-  playBuffer(ctx, buf, ctx.currentTime + 0.004, pan, 0.9);
+  const buf = pickCachedBuf('tick', 2, () => {
+    const sr = ctx.sampleRate;
+    const b = ctx.createBuffer(1, Math.floor(sr * 0.065), sr);
+    const d = b.getChannelData(0);
+    addClick(d, sr, 0, 0.55, 0.00013);
+    addWoodBands(d, sr, 0, [[950, 0.28], [1750, 0.36], [2950, 0.26]], 0.038, 2.2, 0.011);
+    normalizeBuf(d, 1.0);
+    return b;
+  });
+  playBuffer(ctx, buf, ctx.currentTime + 0.004, pan, gain * 0.9, rnd(0.95, 1.06));
 }
 
 function playChime(win = true) {
@@ -1981,19 +2091,35 @@ try {
 let renderer;
 try {
   setLoad(0.45, 'Iluminando o salão tradicional...');
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', precision: 'highp' });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW_END, powerPreference: 'high-performance', precision: 'highp' });
 } catch {
   $('loading').hidden = true;
   $('nogl').hidden = false;
   throw new Error('WebGL indisponível');
 }
 
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LOW_END ? 1.5 : 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.00;
+
+let shadowsDirty = true;
+let renderDirty = true;
+function markDirty() { renderDirty = true; }
+function markShadowsDirty() { shadowsDirty = true; renderDirty = true; }
+
+function makeSurfaceMat(opts, lowRough = null) {
+  if (!LOW_END) return new THREE.MeshPhysicalMaterial(opts);
+  const m = Object.assign({}, opts);
+  delete m.clearcoat;
+  delete m.clearcoatRoughness;
+  if (lowRough !== null) m.roughness = lowRough;
+  return new THREE.MeshStandardMaterial(m);
+}
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#17110c');
@@ -2011,7 +2137,7 @@ function makeCanvasTex(w, h, draw, srgb = true) {
   draw(ctx2d(c), w, h);
   const t = new THREE.CanvasTexture(c);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  t.anisotropy = Math.min(LOW_END ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
   return t;
 }
 
@@ -2199,24 +2325,30 @@ function checkerPosOnTray(player, idx) {
 setLoad(0.62, 'Entalhando a marchetaria de madeira...');
 
 // ========================================================================
-// TEXTURAS PROCEDURAIS DO SALÃO (NOGUEIRA, TATAME, ARDÓSIA, SHOJI)
+// TEXTURAS PROCEDURAIS DO SALÃO (GERADAS SOB DEMANDA POR PISO ESCOLHIDO)
 // ========================================================================
-const darkPlankAssets = (() => {
-  const w = 512, h = 512;
+const floorGroup = new THREE.Group();
+scene.add(floorGroup);
+const floorNodes = { wood: null, tatami: null, slate: null };
+
+function buildWoodFloor() {
+  const w = LOW_END ? 256 : 512, h = w, sc = 512 / w;
   const n1 = makeNoise2(13), n2 = makeNoise2(59);
   const heights = new Float32Array(w * h);
-  const plankW = 64;
+  const plankW = Math.max(8, Math.round(64 / sc));
   const colorTex = makeCanvasTex(w, h, (g) => {
     const img = g.createImageData(w, h), d = img.data;
     for (let y = 0; y < h; y++) {
+      const gy = y * sc;
       for (let x = 0; x < w; x++) {
+        const gx = x * sc;
         const pl = Math.floor(x / plankW), px = x % plankW;
-        const py = (y + ((pl * 173) % h)) % h;
-        const seam = (px <= 1 || px >= plankW - 1 || py <= 1) ? 1 : 0;
-        const warp = fbm2(n1, (x + pl * 31) / 36, (y + pl * 77) / 140, 3) * 8;
-        const ring = Math.sin((px * 0.42 + warp) * 0.85) * 0.5 + 0.5;
+        const py = (y + ((pl * Math.round(173 / sc)) % h)) % h;
+        const seam = (px <= 0 || px >= plankW - 1 || py <= 0) ? 1 : 0;
+        const warp = fbm2(n1, (gx + pl * 31) / 36, (gy + pl * 77) / 140, 3) * 8;
+        const ring = Math.sin((px * sc * 0.42 + warp) * 0.85) * 0.5 + 0.5;
         const tone = 0.88 + n2(pl * 3.7, 1.3) * 0.24;
-        const streak = (n2(x * 0.22, y * 0.04) - 0.5) * 0.12;
+        const streak = (n2(gx * 0.22, gy * 0.04) - 0.5) * 0.12;
         const k = (0.76 + ring * 0.18 + streak) * tone * (seam ? 0.42 : 1.0);
         const i = y * w + x, o = i * 4;
         d[o] = Math.max(8, Math.min(255, 72 * k));
@@ -2229,32 +2361,42 @@ const darkPlankAssets = (() => {
     g.putImageData(img, 0, 0);
   }, true);
   colorTex.wrapS = colorTex.wrapT = THREE.RepeatWrapping;
+  colorTex.repeat.set(10, 10);
   const normalTex = heightToNormalTex(heights, w, h, 1.7, true);
   normalTex.wrapS = normalTex.wrapT = THREE.RepeatWrapping;
-  return { colorTex, normalTex };
-})();
+  normalTex.repeat.set(10, 10);
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(26, 26),
+    makeSurfaceMat({ map: colorTex, normalMap: normalTex, normalScale: new THREE.Vector2(0.55, 0.55), roughness: 0.54, metalness: 0.03, clearcoat: 0.16, clearcoatRoughness: 0.45 }, 0.48)
+  );
+  m.rotation.x = -Math.PI / 2; m.position.y = FLOOR_Y; m.receiveShadow = true;
+  floorGroup.add(m);
+  return m;
+}
 
-const tatamiAssets = (() => {
-  const w = 512, h = 512;
+function buildTatamiFloor() {
+  const w = LOW_END ? 256 : 512, h = w, sc = 512 / w;
   const n1 = makeNoise2(41), n2 = makeNoise2(97);
   const heights = new Float32Array(w * h);
-  const heriPx = 16;
+  const heriPx = Math.max(4, Math.round(16 / sc));
   const colorTex = makeCanvasTex(w, h, (g) => {
     const img = g.createImageData(w, h), d = img.data;
     for (let y = 0; y < h; y++) {
-      const stalkShift = (n1(y * 0.21, 3.7) - 0.5) * 14 + (n2(y * 0.62, 1.1) - 0.5) * 6;
-      const weaveRow = Math.sin(y * Math.PI * 0.65);
+      const gy = y * sc;
+      const stalkShift = (n1(gy * 0.21, 3.7) - 0.5) * 14 + (n2(gy * 0.62, 1.1) - 0.5) * 6;
+      const weaveRow = Math.sin(gy * Math.PI * 0.65);
       for (let x = 0; x < w; x++) {
+        const gx = x * sc;
         const i = y * w + x, o = i * 4;
         const inHeri = x < heriPx || x >= w - heriPx;
         if (inHeri) {
-          const dia = ((x + y) % 10 < 5) ^ ((x - y + 2048) % 10 < 5) ? 1 : 0;
-          const tex = (n2(x * 0.5, y * 0.5) - 0.5) * 8 + dia * 4.5;
+          const dia = (((gx + gy) % 10 < 5) ^ ((gx - gy + 2048) % 10 < 5)) ? 1 : 0;
+          const tex = (n2(gx * 0.5, gy * 0.5) - 0.5) * 8 + dia * 4.5;
           d[o] = 31 + tex; d[o + 1] = 34 + tex; d[o + 2] = 30 + tex; d[o + 3] = 255;
           heights[i] = 0.56 + dia * 0.03;
         } else {
-          const macro = (fbm2(n1, x / 160, y / 180, 3) - 0.5) * 15;
-          const rib = Math.sin((x + (y & 2)) * 0.42) * 0.5 + 0.5;
+          const macro = (fbm2(n1, gx / 160, gy / 180, 3) - 0.5) * 15;
+          const rib = Math.sin((gx + ((gy | 0) & 2)) * 0.42) * 0.5 + 0.5;
           const weave = (weaveRow * 0.35 + (rib - 0.5) * 0.65) * 7.5;
           const v = stalkShift * 0.55 + macro + weave;
           d[o] = Math.max(20, Math.min(255, 97 + v * 0.92));
@@ -2268,21 +2410,43 @@ const tatamiAssets = (() => {
     g.putImageData(img, 0, 0);
   }, true);
   const normalTex = heightToNormalTex(heights, w, h, 1.3, false);
-  return { colorTex, normalTex };
-})();
 
-const slateAssets = (() => {
-  const w = 512, h = 512;
+  const grp = new THREE.Group();
+  const U = 2.4, matH = 0.03, gap = 0.008;
+  const matGeo = new THREE.BoxGeometry(U - gap, matH, 2 * U - gap);
+  const edgeMat = new THREE.MeshStandardMaterial({ color: '#21221e', roughness: 0.92 });
+  const specs = [[0,0,false,'#f6f3e8'],[0,-U,false,'#ece8dc'],[-1.5*U,-0.5*U,true,'#f2efe3'],[1.5*U,-0.5*U,true,'#ebe7da'],[-U,U,false,'#ede9dd'],[U,U,false,'#f4f0e4']];
+  for (const [cx, cz, isVert, tint] of specs) {
+    const topM = new THREE.MeshStandardMaterial({ color: tint, map: colorTex, normalMap: normalTex, normalScale: new THREE.Vector2(0.45, 0.45), roughness: 0.89 });
+    const m = new THREE.Mesh(matGeo, [edgeMat, edgeMat, topM, edgeMat, edgeMat, edgeMat]);
+    m.position.set(cx, FLOOR_Y - matH / 2, cz);
+    if (!isVert) m.rotation.y = Math.PI / 2;
+    m.receiveShadow = true;
+    grp.add(m);
+  }
+  const sub = new THREE.Mesh(new THREE.PlaneGeometry(28, 28), new THREE.MeshStandardMaterial({ color: '#1b130d', roughness: 0.9 }));
+  sub.rotation.x = -Math.PI / 2; sub.position.y = FLOOR_Y - 0.028;
+  grp.add(sub);
+  floorGroup.add(grp);
+  return grp;
+}
+
+function buildSlateFloor() {
+  const w = LOW_END ? 256 : 512, h = w, sc = 512 / w;
   const n1 = makeNoise2(83), n2 = makeNoise2(149);
   const heights = new Float32Array(w * h);
+  const half = w >> 1;
+  const groutPx = Math.max(1, Math.round(3 / sc));
   const colorTex = makeCanvasTex(w, h, (g) => {
     const img = g.createImageData(w, h), d = img.data;
     for (let y = 0; y < h; y++) {
+      const gy = y * sc;
       for (let x = 0; x < w; x++) {
-        const lx = x % 256, ly = y % 256;
-        const grout = (lx < 3 || ly < 3) ? 1 : 0;
-        const mineral = (fbm2(n1, x / 54, y / 54, 4) - 0.5) * 20;
-        const fine = (n2(x * 0.35, y * 0.35) - 0.5) * 7;
+        const gx = x * sc;
+        const lx = x % half, ly = y % half;
+        const grout = (lx < groutPx || ly < groutPx) ? 1 : 0;
+        const mineral = (fbm2(n1, gx / 54, gy / 54, LOW_END ? 3 : 4) - 0.5) * 20;
+        const fine = (n2(gx * 0.35, gy * 0.35) - 0.5) * 7;
         const base = grout ? 24 : (46 + mineral + fine);
         const i = y * w + x, o = i * 4;
         d[o] = Math.max(12, Math.min(255, base * 0.96));
@@ -2297,81 +2461,47 @@ const slateAssets = (() => {
   colorTex.wrapS = colorTex.wrapT = THREE.RepeatWrapping; colorTex.repeat.set(9, 9);
   const normalTex = heightToNormalTex(heights, w, h, 1.6, true);
   normalTex.wrapS = normalTex.wrapT = THREE.RepeatWrapping; normalTex.repeat.set(9, 9);
-  return { colorTex, normalTex };
-})();
-
-const floorGroup = new THREE.Group();
-scene.add(floorGroup);
-
-// Piso 1: Mesa / Salão de Madeira Nogueira
-const woodFloorMesh = (() => {
-  const c = darkPlankAssets.colorTex.clone(); c.needsUpdate = true; c.repeat.set(10, 10);
-  const n = darkPlankAssets.normalTex.clone(); n.needsUpdate = true; n.repeat.set(10, 10);
   const m = new THREE.Mesh(
     new THREE.PlaneGeometry(26, 26),
-    new THREE.MeshPhysicalMaterial({ map: c, normalMap: n, normalScale: new THREE.Vector2(0.55, 0.55), roughness: 0.54, metalness: 0.03, clearcoat: 0.16, clearcoatRoughness: 0.45 })
+    new THREE.MeshStandardMaterial({ map: colorTex, normalMap: normalTex, normalScale: new THREE.Vector2(0.65, 0.65), roughness: 0.78, metalness: 0.06 })
   );
   m.rotation.x = -Math.PI / 2; m.position.y = FLOOR_Y; m.receiveShadow = true;
   floorGroup.add(m);
   return m;
-})();
-
-// Piso 2: Tatame Tradicional (irmão do Baduk/Go)
-const tatamiGroup = new THREE.Group();
-floorGroup.add(tatamiGroup);
-{
-  const U = 2.4, matH = 0.03, gap = 0.008;
-  const edgeMat = new THREE.MeshStandardMaterial({ color: '#21221e', roughness: 0.92 });
-  const specs = [[0,0,false,'#f6f3e8'],[0,-U,false,'#ece8dc'],[-1.5*U,-0.5*U,true,'#f2efe3'],[1.5*U,-0.5*U,true,'#ebe7da'],[-U,U,false,'#ede9dd'],[U,U,false,'#f4f0e4']];
-  for (const [cx, cz, isVert, tint] of specs) {
-    const geo = new THREE.BoxGeometry(U - gap, matH, 2 * U - gap);
-    const topM = new THREE.MeshStandardMaterial({ color: tint, map: tatamiAssets.colorTex, normalMap: tatamiAssets.normalTex, normalScale: new THREE.Vector2(0.45, 0.45), roughness: 0.89 });
-    const m = new THREE.Mesh(geo, [edgeMat, edgeMat, topM, edgeMat, edgeMat, edgeMat]);
-    m.position.set(cx, FLOOR_Y - matH / 2, cz);
-    if (!isVert) m.rotation.y = Math.PI / 2;
-    m.receiveShadow = true;
-    tatamiGroup.add(m);
-  }
-  const sub = new THREE.Mesh(new THREE.PlaneGeometry(28, 28), new THREE.MeshStandardMaterial({ color: '#1b130d', roughness: 0.9 }));
-  sub.rotation.x = -Math.PI / 2; sub.position.y = FLOOR_Y - 0.028;
-  tatamiGroup.add(sub);
 }
 
-// Piso 3: Ardósia Zen
-const slateFloorMesh = (() => {
-  const m = new THREE.Mesh(
-    new THREE.PlaneGeometry(26, 26),
-    new THREE.MeshStandardMaterial({ map: slateAssets.colorTex, normalMap: slateAssets.normalTex, normalScale: new THREE.Vector2(0.65, 0.65), roughness: 0.78, metalness: 0.06 })
-  );
-  m.rotation.x = -Math.PI / 2; m.position.y = FLOOR_Y; m.receiveShadow = true;
-  floorGroup.add(m);
-  return m;
-})();
+const floorBuilders = { wood: buildWoodFloor, tatami: buildTatamiFloor, slate: buildSlateFloor };
 
 // Painéis Shoji / Salão acolhedor ao fundo
 {
-  const shojiTex = makeCanvasTex(512, 512, (g, w, h) => {
+  const shojiSize = LOW_END ? 256 : 512;
+  const shojiTex = makeCanvasTex(shojiSize, shojiSize, (g, w, h) => {
     const grad = g.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, '#4d3e2d'); grad.addColorStop(0.55, '#66513a'); grad.addColorStop(1, '#3a2c1e');
     g.fillStyle = grad; g.fillRect(0, 0, w, h);
     g.fillStyle = '#20150d';
-    for (let c = 0; c <= 4; c++) { const x = Math.round(c / 4 * w); g.fillRect(x - (c === 0 || c === 4 ? 10 : 4), 0, c === 0 || c === 4 ? 20 : 8, h); }
-    for (let r = 0; r <= 6; r++) { const y = Math.round(r / 6 * h); g.fillRect(0, y - (r === 0 || r === 6 ? 12 : 4), w, r === 0 || r === 6 ? 24 : 8); }
+    const f = w / 512;
+    for (let c = 0; c <= 4; c++) { const x = Math.round(c / 4 * w); const bw = (c === 0 || c === 4 ? 20 : 8) * f; g.fillRect(x - bw / 2, 0, bw, h); }
+    for (let r = 0; r <= 6; r++) { const y = Math.round(r / 6 * h); const bh = (r === 0 || r === 6 ? 24 : 8) * f; g.fillRect(0, y - bh / 2, w, bh); }
     g.fillStyle = '#24180f'; g.fillRect(0, h * 0.78, w, h * 0.22);
   }, true);
   shojiTex.wrapS = THREE.RepeatWrapping; shojiTex.repeat.set(3, 1);
   const shojiMat = new THREE.MeshStandardMaterial({ map: shojiTex, emissive: new THREE.Color('#5a4228'), emissiveMap: shojiTex, emissiveIntensity: 0.42, roughness: 0.92 });
+  const wallGeo = new THREE.PlaneGeometry(12.8, 3.8);
   for (const [x, z, ry] of [[0, -6.4, 0], [-6.4, 0, Math.PI / 2], [6.4, 0, -Math.PI / 2], [0, 6.4, Math.PI]]) {
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(12.8, 3.8), shojiMat);
+    const wall = new THREE.Mesh(wallGeo, shojiMat);
     wall.position.set(x, FLOOR_Y + 1.85, z); wall.rotation.y = ry;
     scene.add(wall);
   }
 }
 
 function applyFloorStyle() {
-  woodFloorMesh.visible = cfg.floor === 'wood';
-  tatamiGroup.visible = cfg.floor === 'tatami';
-  slateFloorMesh.visible = cfg.floor === 'slate';
+  const key = floorBuilders[cfg.floor] ? cfg.floor : 'wood';
+  if (!floorNodes[key]) floorNodes[key] = floorBuilders[key]();
+  for (const k of Object.keys(floorNodes)) {
+    if (floorNodes[k]) floorNodes[k].visible = (k === key);
+  }
+  markDirty();
 }
 applyFloorStyle();
 
@@ -2383,14 +2513,16 @@ scene.add(boardGroup);
 
 // Madeira nobre da moldura (Nogueira / Mogno polido)
 const frameWoodTex = (() => {
-  const w = 512, h = 512, n = makeNoise2(73);
+  const w = LOW_END ? 256 : 512, h = w, sc = 512 / w, n = makeNoise2(73);
   return makeCanvasTex(w, h, (g) => {
     const img = g.createImageData(w, h), d = img.data;
     for (let y = 0; y < h; y++) {
+      const gy = y * sc;
       for (let x = 0; x < w; x++) {
-        const warp = fbm2(n, x / 40, y / 180, 3) * 10;
-        const ring = Math.sin((x * 0.22 + warp) * 0.9) * 0.5 + 0.5;
-        const fine = (n(x * 0.3, y * 0.05) - 0.5) * 0.14;
+        const gx = x * sc;
+        const warp = fbm2(n, gx / 40, gy / 180, 3) * 10;
+        const ring = Math.sin((gx * 0.22 + warp) * 0.9) * 0.5 + 0.5;
+        const fine = (n(gx * 0.3, gy * 0.05) - 0.5) * 0.14;
         const k = 0.72 + ring * 0.24 + fine;
         const o = (y * w + x) * 4;
         d[o] = Math.min(255, 110 * k);
@@ -2403,12 +2535,12 @@ const frameWoodTex = (() => {
   }, true);
 })();
 
-const frameMat = new THREE.MeshPhysicalMaterial({
+const frameMat = makeSurfaceMat({
   map: frameWoodTex, roughness: 0.48, metalness: 0.03, clearcoat: 0.22, clearcoatRoughness: 0.36
-});
-const darkTrimMat = new THREE.MeshPhysicalMaterial({
+}, 0.42);
+const darkTrimMat = makeSurfaceMat({
   color: '#28150c', map: frameWoodTex, roughness: 0.50, metalness: 0.03, clearcoat: 0.18, clearcoatRoughness: 0.38
-});
+}, 0.44);
 const brassMat = new THREE.MeshStandardMaterial({
   color: '#d9b162', roughness: 0.26, metalness: 0.88
 });
@@ -2419,39 +2551,47 @@ const feltBayMat = new THREE.MeshStandardMaterial({
 // Superfície interna de marchetaria (madeira Kaya clara + 24 triângulos em ébano e mogno)
 function makePlayfieldTex(side) {
   // side: -1 (esquerda: casas 7..12 embaixo, 13..18 em cima), +1 (direita: 1..6 embaixo, 19..24 em cima)
-  const w = 1024, h = 1024;
+  const w = LOW_END ? 768 : 1024, h = w;
+  const gw = 256, gh = 256, gsc = 1024 / gw;
   const n = makeNoise2(side < 0 ? 19 : 37);
   return makeCanvasTex(w, h, (g) => {
-    // Base de madeira Kaya dourada (mesma alma quente do Baduk!)
-    const img = g.createImageData(w, h), d = img.data;
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const warp = fbm2(n, x / 90, y / 220, 3) * 6;
-        const grain = Math.sin((x * 0.14 + warp) * 0.75) * 0.5 + 0.5;
-        const fine = (n(x * 0.24, y * 0.04) - 0.5) * 10;
+    // Base de madeira Kaya dourada gerada em 256x256 (16x mais rápido na CPU) e ampliada suavemente
+    const gc = document.createElement('canvas');
+    gc.width = gw; gc.height = gh;
+    const gg = ctx2d(gc);
+    const img = gg.createImageData(gw, gh), d = img.data;
+    for (let y = 0; y < gh; y++) {
+      const gy = y * gsc;
+      for (let x = 0; x < gw; x++) {
+        const gx = x * gsc;
+        const warp = fbm2(n, gx / 90, gy / 220, 3) * 6;
+        const grain = Math.sin((gx * 0.14 + warp) * 0.75) * 0.5 + 0.5;
+        const fine = (n(gx * 0.24, gy * 0.04) - 0.5) * 10;
         const k = 0.91 + grain * 0.11;
-        const o = (y * w + x) * 4;
+        const o = (y * gw + x) * 4;
         d[o] = Math.max(0, Math.min(255, 184 * k + fine));
         d[o + 1] = Math.max(0, Math.min(255, 140 * k + fine * 0.8));
         d[o + 2] = Math.max(0, Math.min(255, 86 * k + fine * 0.55));
         d[o + 3] = 255;
       }
     }
-    g.putImageData(img, 0, 0);
+    gg.putImageData(img, 0, 0);
+    g.drawImage(gc, 0, 0, w, h);
 
-    // 6 triângulos no topo + 6 triângulos embaixo
+    // 6 triângulos no topo + 6 triângulos embaixo (vetoriais nítidos na resolução total)
     const pw = w / 6;
     const tipH = h * 0.425;
+    const sc = w / 1024;
     for (let i = 0; i < 6; i++) {
       // Topo (y = 0 -> tipH)
       const topPt = side < 0 ? (13 + i) : (19 + i);
       const botPt = side < 0 ? (12 - i) : (6 - i);
-      drawMarquetryPoint(g, i * pw, 0, pw, tipH, 1, topPt % 2 === 1);
-      drawMarquetryPoint(g, i * pw, h, pw, tipH, -1, botPt % 2 === 1);
+      drawMarquetryPoint(g, i * pw, 0, pw, tipH, 1, topPt % 2 === 1, sc);
+      drawMarquetryPoint(g, i * pw, h, pw, tipH, -1, botPt % 2 === 1, sc);
     }
 
     // Sombra sutil nas bordas internas da moldura (ambient occlusion natural)
-    const ao = 26;
+    const ao = Math.round(26 * sc);
     const gradTop = g.createLinearGradient(0, 0, 0, ao);
     gradTop.addColorStop(0, 'rgba(18,10,5,0.42)'); gradTop.addColorStop(1, 'rgba(18,10,5,0)');
     g.fillStyle = gradTop; g.fillRect(0, 0, w, ao);
@@ -2467,8 +2607,8 @@ function makePlayfieldTex(side) {
   }, true);
 }
 
-function drawMarquetryPoint(g, x0, yBase, pw, len, dir, isDark) {
-  const pad = 3.5;
+function drawMarquetryPoint(g, x0, yBase, pw, len, dir, isDark, sc = 1) {
+  const pad = 3.5 * sc;
   const cx = x0 + pw * 0.5;
   const yTip = yBase + dir * len;
   g.save();
@@ -2495,7 +2635,7 @@ function drawMarquetryPoint(g, x0, yBase, pw, len, dir, isDark) {
 
   // Filete dourado fino de marchetaria nas bordas do triângulo
   g.strokeStyle = isDark ? 'rgba(236,198,128,0.42)' : 'rgba(248,222,168,0.48)';
-  g.lineWidth = 2.4;
+  g.lineWidth = 2.4 * sc;
   g.stroke();
   g.restore();
 }
@@ -2509,21 +2649,23 @@ function drawMarquetryPoint(g, x0, yBase, pw, len, dir, isDark) {
   baseMesh.castShadow = true; baseMesh.receiveShadow = true;
   boardGroup.add(baseMesh);
 
-  // 4 pés discretos de latão/feltro
+  // 4 pés discretos de latão/feltro (geometria compartilhada)
+  const footGeo = new THREE.CylinderGeometry(0.055, 0.062, CASE_BASE_Y - FLOOR_Y, LOW_END ? 12 : 16);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.062, CASE_BASE_Y - FLOOR_Y, 16), brassMat);
+    const foot = new THREE.Mesh(footGeo, brassMat);
     foot.position.set(sx * (TOTAL_W / 2 - 0.14), (CASE_BASE_Y + FLOOR_Y) / 2, sz * (TOTAL_D / 2 - 0.14));
     foot.castShadow = true;
     boardGroup.add(foot);
   }
 
   // Dois painéis de marchetaria (esquerdo e direito)
+  const playPlaneGeo = new THREE.PlaneGeometry(HALF_W, PLAY_D);
   for (const side of [-1, 1]) {
     const tex = makePlayfieldTex(side);
-    const mat = new THREE.MeshPhysicalMaterial({
+    const mat = makeSurfaceMat({
       map: tex, roughness: 0.62, metalness: 0.0, clearcoat: 0.08, clearcoatRoughness: 0.45
-    });
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W, PLAY_D), mat);
+    }, 0.58);
+    const plane = new THREE.Mesh(playPlaneGeo, mat);
     plane.rotation.x = -Math.PI / 2;
     plane.position.set(side * (BAR_W / 2 + HALF_W / 2), PLAY_Y + 0.001, 0);
     plane.receiveShadow = true;
@@ -2541,26 +2683,30 @@ function drawMarquetryPoint(g, x0, yBase, pw, len, dir, isDark) {
   const seam = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.004, TOTAL_D - 0.02), new THREE.MeshStandardMaterial({ color: '#140b06', roughness: 0.9 }));
   seam.position.set(0, PLAY_Y + barH + 0.001, 0);
   boardGroup.add(seam);
+  const hingeGeo = new THREE.BoxGeometry(0.056, 0.012, 0.095);
+  const pinGeo = new THREE.CylinderGeometry(0.008, 0.008, 0.105, 8);
   for (const sz of [-1, 1]) {
-    const hinge = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.012, 0.095), brassMat);
+    const hinge = new THREE.Mesh(hingeGeo, brassMat);
     hinge.position.set(0, PLAY_Y + barH + 0.005, sz * (HALF_D - 0.06));
     hinge.castShadow = true;
     boardGroup.add(hinge);
-    const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.105, 10), brassMat);
+    const pin = new THREE.Mesh(pinGeo, brassMat);
     pin.rotation.x = Math.PI / 2;
     pin.position.set(0, PLAY_Y + barH + 0.011, sz * (HALF_D - 0.06));
     boardGroup.add(pin);
   }
 
   // Paredes internas (separam a área de jogo das bandejas laterais)
+  const divGeo = new THREE.BoxGeometry(DIV_W, RIM_H * 0.78, PLAY_D);
+  const bayFloorGeo = new THREE.PlaneGeometry(BAY_W, PLAY_D);
   for (const sx of [-1, 1]) {
-    const div = new THREE.Mesh(new THREE.BoxGeometry(DIV_W, RIM_H * 0.78, PLAY_D), frameMat);
+    const div = new THREE.Mesh(divGeo, frameMat);
     div.position.set(sx * (PLAY_EDGE_X + DIV_W / 2), PLAY_Y + RIM_H * 0.39, 0);
     div.castShadow = true; div.receiveShadow = true;
     boardGroup.add(div);
 
     // Fundo de feltro/couro escuro nas bandejas laterais
-    const bayFloor = new THREE.Mesh(new THREE.PlaneGeometry(BAY_W, PLAY_D), feltBayMat);
+    const bayFloor = new THREE.Mesh(bayFloorGeo, feltBayMat);
     bayFloor.rotation.x = -Math.PI / 2;
     bayFloor.position.set(sx * (PLAY_EDGE_X + DIV_W + BAY_W / 2), PLAY_Y + 0.0015, 0);
     bayFloor.receiveShadow = true;
@@ -2592,8 +2738,9 @@ function drawMarquetryPoint(g, x0, yBase, pw, len, dir, isDark) {
   }
 
   // Cantoneiras decorativas de latão nos 4 cantos da caixa
+  const cornerGeo = new THREE.BoxGeometry(0.08, 0.012, 0.08);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const corner = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.012, 0.08), brassMat);
+    const corner = new THREE.Mesh(cornerGeo, brassMat);
     corner.position.set(sx * (TOTAL_W / 2 - 0.038), PLAY_Y + RIM_H + 0.002, sz * (TOTAL_D / 2 - 0.038));
     boardGroup.add(corner);
   }
@@ -2605,10 +2752,12 @@ function buildCoordStrips() {
   for (const m of coordMeshes) boardGroup.remove(m);
   coordMeshes.length = 0;
 
+  const cw = LOW_END ? 1024 : 2048, ch = LOW_END ? 32 : 64, fsc = cw / 2048;
+  const stripGeo = new THREE.PlaneGeometry(PLAY_EDGE_X * 2, RIM_T * 0.88);
   for (const isBottom of [true, false]) {
-    const tex = makeCanvasTex(2048, 64, (g, w, h) => {
+    const tex = makeCanvasTex(cw, ch, (g, w, h) => {
       g.clearRect(0, 0, w, h);
-      g.font = '700 44px Georgia, serif';
+      g.font = `700 ${Math.round(44 * fsc)}px Georgia, serif`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       const totalSpan = PLAY_EDGE_X * 2;
@@ -2616,14 +2765,14 @@ function buildCoordStrips() {
         const { x } = pointGeom(p);
         const u = (x + PLAY_EDGE_X) / totalSpan;
         g.strokeStyle = 'rgba(14, 7, 3, 0.92)';
-        g.lineWidth = 6;
-        g.strokeText(String(p), u * w, h / 2 + 1);
+        g.lineWidth = 6 * fsc;
+        g.strokeText(String(p), u * w, h / 2 + fsc);
         g.fillStyle = '#fce5ab';
-        g.fillText(String(p), u * w, h / 2 + 1);
+        g.fillText(String(p), u * w, h / 2 + fsc);
       }
     }, true);
     const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(PLAY_EDGE_X * 2, RIM_T * 0.88),
+      stripGeo,
       new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.96, depthWrite: false })
     );
     mesh.rotation.x = -Math.PI / 2;
@@ -2651,13 +2800,14 @@ const checkerGeo = (() => {
     new THREE.Vector2(CHK_R * 0.42, CHK_H * 0.80),
     new THREE.Vector2(0.000, CHK_H * 0.72)
   ];
-  const g = new THREE.LatheGeometry(pts, LOW_END ? 24 : 36);
+  const g = new THREE.LatheGeometry(pts, LOW_END ? 22 : 36);
   g.computeVertexNormals();
   return g;
 })();
 
-const ivoryTex = makeCanvasTex(256, 256, (g, w, h) => {
-  const n = makeNoise2(51);
+const chkTexSize = LOW_END ? 128 : 256;
+const ivoryTex = makeCanvasTex(chkTexSize, chkTexSize, (g, w, h) => {
+  const n = makeNoise2(51), sc = 256 / w;
   const img = g.createImageData(w, h), d = img.data;
   for (let y = 0; y < h; y++) {
     // Em LatheGeometry, v = 1 - y/(h-1) percorre o perfil da base (0) até o centro côncavo do topo (1)
@@ -2667,7 +2817,7 @@ const ivoryTex = makeCanvasTex(256, 256, (g, w, h) => {
     const groove = Math.exp(-Math.pow((v - 0.60) / 0.035, 2)) * 0.08;
     const shade = edgeShade * dishShade * (1 - groove);
     for (let x = 0; x < w; x++) {
-      const ring = Math.sin(v * 42 + fbm2(n, x / 48, y / 48, 2) * 2.5) * 4;
+      const ring = Math.sin(v * 42 + fbm2(n, (x * sc) / 48, (y * sc) / 48, 2) * 2.5) * 4;
       const o = (y * w + x) * 4;
       d[o] = Math.max(0, Math.min(255, (244 + ring) * shade));
       d[o + 1] = Math.max(0, Math.min(255, (235 + ring * 0.9) * shade));
@@ -2678,14 +2828,14 @@ const ivoryTex = makeCanvasTex(256, 256, (g, w, h) => {
   g.putImageData(img, 0, 0);
 }, true);
 
-const ebonyTex = makeCanvasTex(256, 256, (g, w, h) => {
-  const n = makeNoise2(89);
+const ebonyTex = makeCanvasTex(chkTexSize, chkTexSize, (g, w, h) => {
+  const n = makeNoise2(89), sc = 256 / w;
   const img = g.createImageData(w, h), d = img.data;
   for (let y = 0; y < h; y++) {
     const v = 1 - y / (h - 1);
     const dishShade = v > 0.74 ? (1.0 - (v - 0.74) * 0.35) : 1.0;
     for (let x = 0; x < w; x++) {
-      const ring = Math.sin(v * 46 + fbm2(n, x / 40, y / 40, 2) * 2.8) * 5;
+      const ring = Math.sin(v * 46 + fbm2(n, (x * sc) / 40, (y * sc) / 40, 2) * 2.8) * 5;
       const o = (y * w + x) * 4;
       d[o] = Math.max(8, Math.min(255, (28 + ring) * dishShade));
       d[o + 1] = Math.max(7, Math.min(255, (20 + ring * 0.8) * dishShade));
@@ -2696,15 +2846,21 @@ const ebonyTex = makeCanvasTex(256, 256, (g, w, h) => {
   g.putImageData(img, 0, 0);
 }, true);
 
-const whiteCheckerMat = new THREE.MeshPhysicalMaterial({
+const whiteCheckerMat = makeSurfaceMat({
   map: ivoryTex, roughness: 0.32, metalness: 0.01, clearcoat: 0.34, clearcoatRoughness: 0.28
-});
-const blackCheckerMat = new THREE.MeshPhysicalMaterial({
+}, 0.26);
+const blackCheckerMat = makeSurfaceMat({
   map: ebonyTex, roughness: 0.34, metalness: 0.03, clearcoat: 0.36, clearcoatRoughness: 0.28
-});
+}, 0.28);
 const blackRimMat = new THREE.MeshStandardMaterial({ color: '#d8ae5e', roughness: 0.34, metalness: 0.70 });
 const whiteOuterRimMat = new THREE.MeshStandardMaterial({ color: '#7a5c3a', roughness: 0.46, metalness: 0.14 });
 const whiteInnerRimMat = new THREE.MeshStandardMaterial({ color: '#c4a168', roughness: 0.42, metalness: 0.25 });
+
+// Geometrias compartilhadas para os aros torneados (evita 45 buffers duplicados na GPU)
+const rimTubSeg = LOW_END ? 6 : 8, rimRadSeg = LOW_END ? 18 : 28;
+const blackRimGeo = new THREE.TorusGeometry(CHK_R * 0.76, 0.0024, rimTubSeg, rimRadSeg);
+const whiteOuterRimGeo = new THREE.TorusGeometry(CHK_R * 0.955, 0.0028, rimTubSeg, rimRadSeg);
+const whiteInnerRimGeo = new THREE.TorusGeometry(CHK_R * 0.72, 0.0018, rimTubSeg, rimRadSeg);
 
 // Pool fixo de 30 peças (15 Marfim + 15 Ébano) para animações suaves sem alocação
 const checkerPool = { [WHITE]: [], [BLACK]: [] };
@@ -2717,25 +2873,16 @@ for (const color of [WHITE, BLACK]) {
     mesh.castShadow = true; mesh.receiveShadow = true;
     // Aros de definição torneados para contraste nítido das peças claras e escuras (inclusive na visão de topo)
     if (color === BLACK) {
-      const rim = new THREE.Mesh(
-        new THREE.TorusGeometry(CHK_R * 0.76, 0.0024, 8, 28),
-        blackRimMat
-      );
+      const rim = new THREE.Mesh(blackRimGeo, blackRimMat);
       rim.rotation.x = Math.PI / 2;
       rim.position.y = CHK_H * 0.96;
       mesh.add(rim);
     } else {
-      const outerRim = new THREE.Mesh(
-        new THREE.TorusGeometry(CHK_R * 0.955, 0.0028, 8, 28),
-        whiteOuterRimMat
-      );
+      const outerRim = new THREE.Mesh(whiteOuterRimGeo, whiteOuterRimMat);
       outerRim.rotation.x = Math.PI / 2;
       outerRim.position.y = CHK_H * 0.87;
       mesh.add(outerRim);
-      const innerRim = new THREE.Mesh(
-        new THREE.TorusGeometry(CHK_R * 0.72, 0.0018, 8, 28),
-        whiteInnerRimMat
-      );
+      const innerRim = new THREE.Mesh(whiteInnerRimGeo, whiteInnerRimMat);
       innerRim.rotation.x = Math.PI / 2;
       innerRim.position.y = CHK_H * 0.965;
       mesh.add(innerRim);
@@ -2795,8 +2942,8 @@ const DIE_TOP_ROT = {
   4: [0, -Math.PI / 2]
 };
 
-const dieMatsWhite = DIE_FACE_VALS.map(v => new THREE.MeshPhysicalMaterial({ map: makeDieFaceTex(v, false), roughness: 0.30, clearcoat: 0.35, clearcoatRoughness: 0.26 }));
-const dieMatsBlack = DIE_FACE_VALS.map(v => new THREE.MeshPhysicalMaterial({ map: makeDieFaceTex(v, true), roughness: 0.32, clearcoat: 0.35, clearcoatRoughness: 0.26 }));
+const dieMatsWhite = DIE_FACE_VALS.map(v => makeSurfaceMat({ map: makeDieFaceTex(v, false), roughness: 0.30, clearcoat: 0.35, clearcoatRoughness: 0.26 }, 0.25));
+const dieMatsBlack = DIE_FACE_VALS.map(v => makeSurfaceMat({ map: makeDieFaceTex(v, true), roughness: 0.32, clearcoat: 0.35, clearcoatRoughness: 0.26 }, 0.27));
 
 const DIE_SIZE = 0.088;
 const diceMeshes = [];
@@ -2806,12 +2953,14 @@ const diceAnim = [
   { active: false, t: 1, dur: 0.60, sx: 0, sz: 0, tx: 0.64, tz: 0, rx0: 0, ry0: 0, rz0: 0, rx1: 0, ry1: 0, rz1: 0 }
 ];
 const diePickMat = new THREE.MeshBasicMaterial({ visible: false });
+const dieBoxGeo = new THREE.BoxGeometry(DIE_SIZE, DIE_SIZE, DIE_SIZE);
+const dieHitGeo = new THREE.BoxGeometry(DIE_SIZE * 1.55, DIE_SIZE * 1.35, DIE_SIZE * 1.55);
 for (let i = 0; i < 2; i++) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(DIE_SIZE, DIE_SIZE, DIE_SIZE), dieMatsWhite);
+  const m = new THREE.Mesh(dieBoxGeo, dieMatsWhite);
   m.rotation.order = 'YXZ';
   m.castShadow = true; m.receiveShadow = true;
   m.visible = false;
-  const hitBox = new THREE.Mesh(new THREE.BoxGeometry(DIE_SIZE * 1.55, DIE_SIZE * 1.35, DIE_SIZE * 1.55), diePickMat);
+  const hitBox = new THREE.Mesh(dieHitGeo, diePickMat);
   hitBox.userData = { kind: 'die', dieIndex: i };
   m.add(hitBox);
   diePickMeshes.push(hitBox);
@@ -2821,7 +2970,7 @@ for (let i = 0; i < 2; i++) {
 
 // Halo dourado sob o dado ativo (indica qual dado será jogado no 1-toque)
 const activeDieRing = new THREE.Mesh(
-  new THREE.RingGeometry(DIE_SIZE * 0.66, DIE_SIZE * 0.86, 32),
+  new THREE.RingGeometry(DIE_SIZE * 0.66, DIE_SIZE * 0.86, LOW_END ? 22 : 32),
   new THREE.MeshBasicMaterial({ color: '#ffd978', side: THREE.DoubleSide, transparent: true, opacity: 0.88, depthWrite: false })
 );
 activeDieRing.rotation.x = -Math.PI / 2;
@@ -2830,15 +2979,17 @@ boardGroup.add(activeDieRing);
 
 // Halos verdes sob os dados 3D quando prontos para recolher (confirmar fim de turno)
 const confirmDieRings = [];
+const confirmRingGeo = new THREE.RingGeometry(DIE_SIZE * 0.66, DIE_SIZE * 0.88, LOW_END ? 22 : 32);
+const confirmFillGeo = new THREE.CircleGeometry(DIE_SIZE * 0.66, LOW_END ? 22 : 32);
 for (let i = 0; i < 2; i++) {
   const g = new THREE.Group();
   const ring = new THREE.Mesh(
-    new THREE.RingGeometry(DIE_SIZE * 0.66, DIE_SIZE * 0.88, 32),
+    confirmRingGeo,
     new THREE.MeshBasicMaterial({ color: '#79e084', side: THREE.DoubleSide, transparent: true, opacity: 0.88, depthWrite: false })
   );
   ring.rotation.x = -Math.PI / 2;
   const fill = new THREE.Mesh(
-    new THREE.CircleGeometry(DIE_SIZE * 0.66, 32),
+    confirmFillGeo,
     new THREE.MeshBasicMaterial({ color: '#79e084', side: THREE.DoubleSide, transparent: true, opacity: 0.16, depthWrite: false })
   );
   fill.rotation.x = -Math.PI / 2;
@@ -2875,7 +3026,7 @@ function makeCubeFaceTex(val) {
 }
 const cubeMesh = new THREE.Mesh(
   new THREE.BoxGeometry(CUBE_SIZE, CUBE_SIZE, CUBE_SIZE),
-  CUBE_FACE_VALS.map(v => new THREE.MeshPhysicalMaterial({ map: makeCubeFaceTex(v), roughness: 0.3, metalness: 0.18, clearcoat: 0.5 }))
+  CUBE_FACE_VALS.map(v => makeSurfaceMat({ map: makeCubeFaceTex(v), roughness: 0.3, metalness: 0.18, clearcoat: 0.5 }, 0.24))
 );
 cubeMesh.rotation.order = 'YXZ';
 cubeMesh.castShadow = true; cubeMesh.receiveShadow = true;
@@ -2889,24 +3040,26 @@ const markerGroup = new THREE.Group();
 boardGroup.add(markerGroup);
 
 const selRing = new THREE.Mesh(
-  new THREE.RingGeometry(CHK_R * 0.92, CHK_R * 1.18, 32),
+  new THREE.RingGeometry(CHK_R * 0.92, CHK_R * 1.18, LOW_END ? 22 : 32),
   new THREE.MeshBasicMaterial({ color: '#ffd978', side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: false })
 );
 selRing.rotation.x = -Math.PI / 2;
 selRing.visible = false;
 markerGroup.add(selRing);
 
-// Destaques triangulares/circulares para pontos destino (pool de 28 marcadores)
+// Destaques triangulares/circulares para pontos destino (pool de 28 marcadores, geometrias compartilhadas)
 const destPool = [];
+const destDiscGeo = new THREE.RingGeometry(0.032, 0.068, LOW_END ? 20 : 28);
+const destFillGeo = new THREE.CircleGeometry(0.032, LOW_END ? 18 : 24);
 for (let i = 0; i < 28; i++) {
   const g = new THREE.Group();
   const disc = new THREE.Mesh(
-    new THREE.RingGeometry(0.032, 0.068, 28),
+    destDiscGeo,
     new THREE.MeshBasicMaterial({ color: '#79e084', side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: false })
   );
   disc.rotation.x = -Math.PI / 2;
   const fill = new THREE.Mesh(
-    new THREE.CircleGeometry(0.032, 24),
+    destFillGeo,
     new THREE.MeshBasicMaterial({ color: '#79e084', side: THREE.DoubleSide, transparent: true, opacity: 0.35, depthWrite: false })
   );
   fill.rotation.x = -Math.PI / 2;
@@ -2951,23 +3104,26 @@ const pickMat = new THREE.MeshBasicMaterial({ visible: false });
 for (const dm of diePickMeshes) pickMeshes.push(dm);
 pickMeshes.push(diceConfirmPick);
 
+const pointPickGeo = new THREE.BoxGeometry(PT_W * 0.99, 0.056, HALF_D * 0.98);
 for (let p = 1; p <= 24; p++) {
   const { x, zSign } = pointGeom(p);
-  const m = new THREE.Mesh(new THREE.BoxGeometry(PT_W * 0.99, 0.056, HALF_D * 0.98), pickMat);
+  const m = new THREE.Mesh(pointPickGeo, pickMat);
   m.position.set(x, PLAY_Y + 0.028, zSign * HALF_D * 0.50);
   m.userData = { kind: 'point', point: p };
   boardGroup.add(m);
   pickMeshes.push(m);
 }
+const barPickGeo = new THREE.BoxGeometry(BAR_W * 1.15, 0.06, HALF_D * 0.92);
+const trayPickGeo = new THREE.BoxGeometry(BAY_W * 1.1, 0.08, HALF_D * 0.96);
 for (const player of [WHITE, BLACK]) {
   const zSign = player === WHITE ? 1 : -1;
-  const barPick = new THREE.Mesh(new THREE.BoxGeometry(BAR_W * 1.15, 0.06, HALF_D * 0.92), pickMat);
+  const barPick = new THREE.Mesh(barPickGeo, pickMat);
   barPick.position.set(0, PLAY_Y + 0.05, zSign * HALF_D * 0.46);
   barPick.userData = { kind: 'bar', player, point: barFrom(player) };
   boardGroup.add(barPick);
   pickMeshes.push(barPick);
 
-  const trayPick = new THREE.Mesh(new THREE.BoxGeometry(BAY_W * 1.1, 0.08, HALF_D * 0.96), pickMat);
+  const trayPick = new THREE.Mesh(trayPickGeo, pickMat);
   trayPick.position.set(PLAY_EDGE_X + DIV_W + BAY_W * 0.5, PLAY_Y + 0.04, zSign * HALF_D * 0.48);
   trayPick.userData = { kind: 'off', player, point: offTo(player) };
   boardGroup.add(trayPick);
@@ -3006,18 +3162,28 @@ const boardCorners = [
   new THREE.Vector3( TOTAL_W / 2, RIM_H,  TOTAL_D / 2)
 ];
 
+let canvasW = canvas.clientWidth || window.innerWidth || 1;
+let canvasH = canvas.clientHeight || window.innerHeight || 1;
+let lastViewW = -1, lastViewH = -1, lastViewX = 1e9, lastViewY = 1e9;
+let menuCamDist = 3.8;
+const _projCam = new THREE.PerspectiveCamera(camera.fov, 1, 0.05, 40);
+const _projVec = new THREE.Vector3();
+
 function projectBoard(dist, pitch, tz, yaw = baseYaw) {
-  const W = canvas.clientWidth || 1, H = canvas.clientHeight || 1;
-  const tmpCam = new THREE.PerspectiveCamera(camera.fov, W / H, 0.05, 40);
+  const W = canvasW, H = canvasH;
+  if (_projCam.aspect !== W / H || _projCam.fov !== camera.fov) {
+    _projCam.fov = camera.fov;
+    _projCam.aspect = W / Math.max(1, H);
+    _projCam.updateProjectionMatrix();
+  }
   const rH = dist * Math.cos(pitch);
-  tmpCam.position.set(rH * Math.sin(yaw), dist * Math.sin(pitch), tz + rH * Math.cos(yaw));
-  tmpCam.lookAt(0, 0.02, tz);
-  tmpCam.updateMatrixWorld();
+  _projCam.position.set(rH * Math.sin(yaw), dist * Math.sin(pitch), tz + rH * Math.cos(yaw));
+  _projCam.lookAt(0, 0.02, tz);
+  _projCam.updateMatrixWorld();
   let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
-  const v = new THREE.Vector3();
   for (const c of boardCorners) {
-    v.copy(c).project(tmpCam);
-    const px = (v.x * 0.5 + 0.5) * W, py = (-v.y * 0.5 + 0.5) * H;
+    _projVec.copy(c).project(_projCam);
+    const px = (_projVec.x * 0.5 + 0.5) * W, py = (-_projVec.y * 0.5 + 0.5) * H;
     if (px < minX) minX = px; if (px > maxX) maxX = px;
     if (py < minY) minY = py; if (py > maxY) maxY = py;
   }
@@ -3039,14 +3205,16 @@ function fitCameraDistance(isTop) {
   return hi;
 }
 
-function requestLayout() { layoutDirty = true; }
+function requestLayout() { layoutDirty = true; markDirty(); }
 
 function updateLayout() {
   layoutDirty = false;
-  const W = canvas.clientWidth || window.innerWidth, H = canvas.clientHeight || window.innerHeight;
+  markDirty();
+  const W = canvasW, H = canvasH;
   if ($('hud').hidden || !$('menu-overlay').hidden) {
     freeRect.l = 16; freeRect.t = 16; freeRect.r = W - 16; freeRect.b = H - 16;
     viewShift.tx = viewShift.ty = 0;
+    menuCamDist = fitCameraDistance(false);
     return;
   }
   const gap = 8;
@@ -3099,6 +3267,7 @@ function resetCamera(instant = false) {
     camState.dist = camState.tDist; camState.tx = camState.tTx; camState.tz = camState.tTz;
   }
   $('bt-view').classList.remove('active');
+  markDirty();
 }
 
 function toggleTopView() {
@@ -3111,17 +3280,19 @@ function toggleTopView() {
     camState.tTx = 0; camState.tTz = 0;
     camState.tDist = fitCameraDistance(true);
     $('bt-view').classList.add('active');
+    markDirty();
   } else {
     resetCamera(false);
   }
 }
 
 function resizeRenderer() {
-  const w = canvas.clientWidth || window.innerWidth;
-  const h = canvas.clientHeight || window.innerHeight;
-  renderer.setSize(w, h, false);
-  camera.aspect = w / Math.max(1, h);
+  canvasW = Math.max(1, canvas.clientWidth || window.innerWidth || 1);
+  canvasH = Math.max(1, canvas.clientHeight || window.innerHeight || 1);
+  renderer.setSize(canvasW, canvasH, false);
+  camera.aspect = canvasW / canvasH;
   camera.updateProjectionMatrix();
+  lastViewW = -1;
   requestLayout();
 }
 window.addEventListener('resize', resizeRenderer);
@@ -3271,6 +3442,7 @@ function syncCheckers3D(instant = false) {
       }
     }
   }
+  markShadowsDirty();
   return maxAnimDur;
 }
 
@@ -3282,6 +3454,7 @@ function syncCube3D() {
   const zTarget = game.cubeOwner === WHITE ? HALF_D * 0.62 : (game.cubeOwner === BLACK ? -HALF_D * 0.62 : 0);
   cubeMesh.position.set(-(PLAY_EDGE_X + DIV_W + BAY_W * 0.5), PLAY_Y + CUBE_SIZE / 2, zTarget);
   cubePick.position.set(-(PLAY_EDGE_X + DIV_W + BAY_W * 0.5), PLAY_Y + CUBE_SIZE * 0.625, zTarget);
+  markShadowsDirty();
 }
 
 function showDice3D(d0, d1, player, animate = true) {
@@ -3311,9 +3484,11 @@ function showDice3D(d0, d1, player, animate = true) {
       m.rotation.set(rx, ry, rz);
     }
   });
+  markShadowsDirty();
 }
 
 function updateDiceVisualUsed() {
+  markShadowsDirty();
   activeDieMeshIdx = -1;
   if (!game.dice.length) {
     diceMeshes[0].visible = false; diceMeshes[1].visible = false;
@@ -3370,6 +3545,7 @@ function updateDiceVisualUsed() {
 }
 
 function refreshMarkers() {
+  markDirty();
   selRing.visible = false;
   hoverArcLine.visible = false;
   for (const d of destPool) {
@@ -4075,10 +4251,14 @@ function scheduleCpuMove() {
   if (aiBusy || game.phase !== 'move' || isHumanTurn()) return;
   aiBusy = true;
   const gen = gameGen;
-  setTimeout(() => {
+  setTimeout(async () => {
     if (gen !== gameGen) return;
     if (game.phase !== 'move' || isHumanTurn()) { aiBusy = false; return; }
-    const best = chooseBestTurn(game, game.turn, game.rem, cpuLevel);
+    const best = await chooseBestTurnAsync(
+      game, game.turn, game.rem, cpuLevel,
+      () => gen !== gameGen || game.phase !== 'move' || isHumanTurn()
+    );
+    if (gen !== gameGen || game.phase !== 'move' || isHumanTurn()) { aiBusy = false; return; }
     if (!best || !best.seq.length) {
       aiBusy = false;
       finishTurn();
@@ -4700,6 +4880,7 @@ function updateCheckerDrag(clientX, clientY) {
     const cz = Math.max(-TOTAL_D * 0.56, Math.min(TOTAL_D * 0.56, dragPlaneHit.z));
     dragChecker.mesh.position.set(cx, PLAY_Y + 0.085, cz);
     worldPt = dragPlaneHit;
+    markShadowsDirty();
   }
   const nextTo = resolveDropTarget(dragFrom, clientX, clientY, worldPt);
   if (nextTo !== dragHoverTo) {
@@ -4718,6 +4899,7 @@ function cancelCheckerDrag(animateBack = true) {
       c.mesh.position.set(c.tx, c.ty, c.tz);
       c.animT = 1;
     }
+    markShadowsDirty();
   }
   const wasDragging = dragFrom !== null;
   dragChecker = null;
@@ -4954,6 +5136,7 @@ canvas.addEventListener('pointermove', e => {
     }
     camState.tYaw -= dx * 0.004;
     camState.tPitch = Math.max(0.42, Math.min(PITCH_TOP, camState.tPitch + dy * 0.004));
+    markDirty();
     return;
   }
 
@@ -4978,12 +5161,14 @@ canvas.addEventListener('pointermove', e => {
     $('bt-view').classList.remove('active');
     camState.tYaw -= dx * 0.006;
     camState.tPitch = Math.max(0.42, Math.min(PITCH_TOP, camState.tPitch + dy * 0.005));
+    markDirty();
   } else if (dragMode === 'pan') {
     autoFit = false;
     const s = camState.dist * 0.0014;
     const cy = Math.cos(camState.yaw), sy = Math.sin(camState.yaw);
     camState.tTx = Math.max(-1.2, Math.min(1.2, camState.tTx - (dx * cy + dy * sy) * s));
     camState.tTz = Math.max(-1.0, Math.min(1.0, camState.tTz - (dy * cy - dx * sy) * s));
+    markDirty();
   }
 });
 
@@ -5041,6 +5226,7 @@ canvas.addEventListener('wheel', e => {
   e.preventDefault();
   autoFit = false;
   camState.tDist = Math.max(1.75, Math.min(7.8, camState.tDist * (1 + Math.sign(e.deltaY) * 0.09)));
+  markDirty();
 }, { passive: false });
 
 // Tela cheia no toque (requisito PWA do repositório)
@@ -5178,7 +5364,7 @@ $('cfg-floor').addEventListener('click', () => {
 $('cfg-coords').addEventListener('click', () => {
   cfg.coords = !cfg.coords;
   coordMeshes.forEach(m => m.visible = cfg.coords);
-  saveCfg(); syncSettingsUI();
+  saveCfg(); syncSettingsUI(); markDirty();
 });
 $('cfg-quick').addEventListener('click', () => {
   cfg.quickMove = !cfg.quickMove;
@@ -5288,56 +5474,48 @@ window.addEventListener('keydown', e => {
 });
 
 // ========================================================================
-// LOOP PRINCIPAL DE RENDERIZAÇÃO E ANIMAÇÃO (60 FPS)
+// LOOP PRINCIPAL DE RENDERIZAÇÃO E ANIMAÇÃO (SOB DEMANDA + ECONOMIA NO CELULAR)
 // ========================================================================
 let prevTime = performance.now();
+let lastRenderAt = 0;
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    prevTime = performance.now();
+    markDirty();
+  }
+});
 
 function animate(now) {
   requestAnimationFrame(animate);
-  const dt = Math.min(0.05, (now - prevTime) / 1000);
+  if (document.hidden) return;
+
+  const menuOpen = !$('menu-overlay').hidden;
+  if (menuOpen && LOW_END && !renderDirty && !layoutDirty && (now - lastRenderAt) < 32) return;
+
+  const dt = Math.min(0.05, Math.max(0, (now - prevTime) / 1000));
   prevTime = now;
 
-  // Câmera: órbita zen lenta enquanto estiver no menu inicial
-  if (!$('menu-overlay').hidden) {
-    camState.tYaw += dt * 0.14;
-    camState.tPitch = 0.86;
-    camState.tDist = fitCameraDistance(false) * 1.02;
-    camState.tTx = 0; camState.tTz = 0;
-  }
   if (layoutDirty) updateLayout();
 
-  const k = 1 - Math.exp(-dt * 10);
-  viewShift.x += (viewShift.tx - viewShift.x) * k;
-  viewShift.y += (viewShift.ty - viewShift.y) * k;
-  const vw = canvas.clientWidth || 1, vh = canvas.clientHeight || 1;
-  camera.setViewOffset(vw, vh, viewShift.x, viewShift.y, vw, vh);
+  const modalOpen = !$('pause-overlay').hidden || !$('result-overlay').hidden
+    || !$('double-overlay').hidden || !$('resign-overlay').hidden;
 
-  camState.yaw += (camState.tYaw - camState.yaw) * k;
-  camState.pitch += (camState.tPitch - camState.pitch) * k;
-  camState.dist += (camState.tDist - camState.dist) * k;
-  camState.tx += (camState.tTx - camState.tx) * k;
-  camState.tz += (camState.tTz - camState.tz) * k;
-
-  const rH = camState.dist * Math.cos(camState.pitch);
-  camera.position.set(
-    camState.tx + rH * Math.sin(camState.yaw),
-    camState.dist * Math.sin(camState.pitch),
-    camState.tz + rH * Math.cos(camState.yaw)
-  );
-  camera.lookAt(camState.tx, 0.02, camState.tz);
-
-  // Mantém a névoa atrás do tabuleiro (evita véu acinzentado em telas retrato/topo) e reduz reflexo zenital
-  const topBlend = Math.max(0, Math.min(1, (camState.pitch - PITCH_3D) / (PITCH_TOP - PITCH_3D)));
-  scene.fog.near = Math.max(7.2, camState.dist + 3.4);
-  scene.fog.far = scene.fog.near + 11.5;
-  scene.environmentIntensity = 0.74 - topBlend * 0.28;
-  renderer.toneMappingExposure = 1.00 - topBlend * 0.08;
+  // Câmera: órbita zen lenta enquanto estiver no menu inicial (sem recalcular projeção por frame)
+  if (menuOpen) {
+    camState.tYaw += dt * 0.14;
+    camState.tPitch = 0.86;
+    camState.tDist = menuCamDist * 1.02;
+    camState.tTx = 0; camState.tTz = 0;
+  }
 
   // Animação suave das peças em arco parabólico
+  let anyCheckerAnim = false;
   for (const color of [WHITE, BLACK]) {
     for (const c of checkerPool[color]) {
       if (c === dragChecker) continue;
       if (c.animT < 1) {
+        anyCheckerAnim = true;
         c.animT = Math.min(1, c.animT + dt / c.animDur);
         const ease = 1 - Math.pow(1 - c.animT, 3);
         const arc = Math.sin(c.animT * Math.PI) * c.arcH;
@@ -5347,16 +5525,19 @@ function animate(now) {
           c.sz + (c.tz - c.sz) * ease
         );
         const targetRx = c.upright ? Math.PI / 2 : 0;
-        c.mesh.rotation.x += (targetRx - c.mesh.rotation.x) * Math.min(1, dt * 14);
+        if (c.animT >= 1) c.mesh.rotation.x = targetRx;
+        else c.mesh.rotation.x += (targetRx - c.mesh.rotation.x) * Math.min(1, dt * 14);
       }
     }
   }
 
   // Animação física dos dados 3D (salto + giro + assentamento)
+  let anyDieAnim = false;
   let anyDieSettled = false;
   for (let i = 0; i < 2; i++) {
     const a = diceAnim[i];
     if (a.active) {
+      anyDieAnim = true;
       a.t = Math.min(1, a.t + dt / a.dur);
       const u = a.t;
       const ease = 1 - Math.pow(1 - u, 3);
@@ -5379,6 +5560,59 @@ function animate(now) {
     }
   }
   if (anyDieSettled) updateDiceVisualUsed();
+  if (anyCheckerAnim || anyDieAnim || dragChecker) shadowsDirty = true;
+
+  // Interpola câmera e deslocamento de enquadramento, assentando em repouso ao convergir
+  const k = 1 - Math.exp(-dt * 10);
+  let camMoving = menuOpen;
+  const stepVal = (cur, tgt, eps) => {
+    const d = tgt - cur;
+    if (Math.abs(d) <= eps) return tgt;
+    camMoving = true;
+    return cur + d * k;
+  };
+
+  viewShift.x = stepVal(viewShift.x, viewShift.tx, 0.05);
+  viewShift.y = stepVal(viewShift.y, viewShift.ty, 0.05);
+  camState.yaw = stepVal(camState.yaw, camState.tYaw, 1e-4);
+  camState.pitch = stepVal(camState.pitch, camState.tPitch, 1e-4);
+  camState.dist = stepVal(camState.dist, camState.tDist, 1e-4);
+  camState.tx = stepVal(camState.tx, camState.tTx, 1e-4);
+  camState.tz = stepVal(camState.tz, camState.tTz, 1e-4);
+
+  const hasPulse = !modalOpen && (
+    selRing.visible
+    || (activeDieRing.visible && activeDieMeshIdx >= 0)
+    || confirmDieRings[0].group.visible
+    || confirmDieRings[1].group.visible
+  );
+
+  // Sem movimento nem mudanças visuais: pula renderização (0% GPU em repouso; pulso suave ~22 FPS no celular)
+  if (!camMoving && !anyCheckerAnim && !anyDieAnim && !dragChecker && !renderDirty && !shadowsDirty) {
+    if (!hasPulse) return;
+    if (LOW_END && (now - lastRenderAt) < 45) return;
+  }
+
+  if (canvasW !== lastViewW || canvasH !== lastViewH || Math.abs(viewShift.x - lastViewX) > 0.01 || Math.abs(viewShift.y - lastViewY) > 0.01) {
+    camera.setViewOffset(canvasW, canvasH, viewShift.x, viewShift.y, canvasW, canvasH);
+    lastViewW = canvasW; lastViewH = canvasH;
+    lastViewX = viewShift.x; lastViewY = viewShift.y;
+  }
+
+  const rH = camState.dist * Math.cos(camState.pitch);
+  camera.position.set(
+    camState.tx + rH * Math.sin(camState.yaw),
+    camState.dist * Math.sin(camState.pitch),
+    camState.tz + rH * Math.cos(camState.yaw)
+  );
+  camera.lookAt(camState.tx, 0.02, camState.tz);
+
+  // Mantém a névoa atrás do tabuleiro (evita véu acinzentado em telas retrato/topo) e reduz reflexo zenital
+  const topBlend = Math.max(0, Math.min(1, (camState.pitch - PITCH_3D) / (PITCH_TOP - PITCH_3D)));
+  scene.fog.near = Math.max(7.2, camState.dist + 3.4);
+  scene.fog.far = scene.fog.near + 11.5;
+  scene.environmentIntensity = 0.74 - topBlend * 0.28;
+  renderer.toneMappingExposure = 1.00 - topBlend * 0.08;
 
   // Pulso sutil no anel de seleção e no halo do dado ativo
   if (selRing.visible) {
@@ -5402,6 +5636,12 @@ function animate(now) {
     }
   }
 
+  if (shadowsDirty) {
+    renderer.shadowMap.needsUpdate = true;
+    shadowsDirty = false;
+  }
+  renderDirty = false;
+  lastRenderAt = now;
   renderer.render(scene, camera);
 }
 
