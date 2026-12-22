@@ -316,10 +316,10 @@
         <span class="orbe-demo" style="background:radial-gradient(circle at 32% 28%, #ecc1ff, #be42ff 48%, #5b0996)"></span>
       </div>
       <h1 class="titulo-logo">BOLHAS ARCANAS</h1>
-      <p class="subtitulo">6 Reinos · 30 Fases Táticas · Chefes · Modo Infinito · Desafio Diário</p>
+      <p class="subtitulo">7 Reinos · 35 Fases Táticas · Chefes · Modo Infinito · Desafio Diário</p>
 
       <div class="stats-strip">
-        <div class="stat-box"><div class="stat-val" id="st-estrelas">0 / 90</div><div class="stat-lbl">Estrelas</div></div>
+        <div class="stat-box"><div class="stat-val" id="st-estrelas">0 / 105</div><div class="stat-lbl">Estrelas</div></div>
         <div class="stat-box"><div class="stat-val" id="st-infinito">0</div><div class="stat-lbl">Recorde Infinito</div></div>
         <div class="stat-box"><div class="stat-val" id="st-diario">0</div><div class="stat-lbl">Sequência Diária</div></div>
       </div>
@@ -337,7 +337,7 @@
             <span>Escolher Reino e Fase</span>
             <span class="btn-sub">Clássico, Resgate, Quebra-Cabeça, Sobrevivência e Chefes</span>
           </span>
-          <span class="badge">30 FASES</span>
+          <span class="badge">35 FASES</span>
         </button>
         <button class="btn-secundario" id="btn-diario">
           <span class="btn-col">
@@ -367,7 +367,7 @@
         <button class="btn-topo" id="btn-voltar-menu">← Menu</button>
         <div style="display:flex;align-items:center;gap:8px">
           <button class="btn-topo" id="btn-modo-livre" title="Liberar acesso a qualquer fase para experimentar">🔓 Livre: Off</button>
-          <span style="font-weight:800;color:var(--ouro);font-size:14px" id="fases-estrelas-tot">★ 0 / 90</span>
+          <span style="font-weight:800;color:var(--ouro);font-size:14px" id="fases-estrelas-tot">★ 0 / 105</span>
         </div>
       </div>
       <div class="reino-tabs" id="reino-tabs"></div>
@@ -390,6 +390,7 @@
         <div class="guia-box"><strong>💣 Bomba & ⚡ Raio no Tabuleiro</strong>Acerte diretamente com o disparo ou estoure um grupo vizinho para detonar reações em cadeia!</div>
         <div class="guia-box"><strong>🦎 Camaleão & ☣ Miasma</strong>Camaleão muda de cor a cada disparo. Miasma espalha corrupção se você errar um tiro sem estourar — priorize eliminá-lo!</div>
         <div class="guia-box"><strong>⏱ Bolha-Relógio</strong>O número cai a cada tiro seu. Estoure ou derrube a bolha antes do zero, senão ela vira aço, que ainda conta para limpar a fase e só sai caindo ou explodindo!</div>
+        <div class="guia-box"><strong>❔ Bolha Velada</strong>A cor fica escondida até um grupo estourar ao lado, mas já vale: acertar a cor certa estoura a bolha mesmo coberta. Nas fases com véu, as cores escondidas são sempre as mesmas!</div>
         <div class="guia-box"><strong>🎯 Sequência Fixa</strong>Em alguns Quebra-Cabeças os tiros vêm sempre na mesma ordem, mostrada embaixo. Decore, planeje e troque de orbe na hora certa!</div>
         <div class="guia-box"><strong>👑 Guardiões (Chefes)</strong>Cada 5ª fase tem um Núcleo Guardião no topo. Estoure grupos encostados nele, acerte feitiços ou cause grandes avalanches para derrubar sua vida!</div>
       </div>
@@ -452,6 +453,7 @@
       <div class="legenda-row"><span class="bolinha-ico" style="background:conic-gradient(#ff3344,#ffbb11,#22dd44,#00d4ff,#c244ff,#ff3344)">?</span><span><b>Camaleão:</b> muda de cor a cada tiro</span></div>
       <div class="legenda-row"><span class="bolinha-ico" style="background:radial-gradient(circle at 35% 30%,#b8ff6e,#2b0b3d)">☣</span><span><b>Miasma:</b> espalha se errar tiro</span></div>
       <div class="legenda-row"><span class="bolinha-ico" style="background:radial-gradient(circle at 35% 30%,#ffe9b0,#8a5a14);color:#2a1800">5</span><span><b>Relógio:</b> vira aço quando zera</span></div>
+      <div class="legenda-row"><span class="bolinha-ico" style="background:radial-gradient(circle at 35% 30%,#cdbde0,#3a2d50)">?</span><span><b>Velada:</b> estoure ao lado p/ ver a cor</span></div>
     </div>
     <h3>Objetivo Atual</h3>
     <div class="dica-item" id="lateral-objetivo">Escolha uma fase na Campanha, enfrente o Desafio Diário ou jogue no Modo Infinito.</div>
@@ -537,6 +539,11 @@ const REINOS = [
     id: 5, nome: 'Relojoaria do Tempo',
     desc: 'Cada tiro é um tique! Estoure as Bolhas-Relógio antes do zero, ou elas viram aço.',
     bgTop: '#33260c', bgMid: '#1d1507', bgBot: '#0d0903', aura: 'rgba(255, 200, 95, 0.18)', particula: '#ffd98a',
+  },
+  {
+    id: 6, nome: 'Catacumba dos Véus',
+    desc: 'Bolhas Veladas escondem a cor até algo estourar ao lado. Revele, deduza ou guarde de memória!',
+    bgTop: '#2b2433', bgMid: '#1a151f', bgBot: '#0c090f', aura: 'rgba(222, 196, 240, 0.15)', particula: '#e2d2ec',
   },
 ];
 
@@ -1143,6 +1150,15 @@ const SFX = {
     tocarVoz(ctx, { freq: 620, freqFim: 990, dur: 0.11, tipo: 'sine', vol: 0.085, pan, rev: 0.32 });
   },
 
+  veuCai(x = W / 2) {
+    const ctx = garantirAudio();
+    if (!ctx || !podeTocar('veuCai', 0.06)) return;
+    const pan = xParaPan(x);
+    // Tecido leve que escorrega e um brilho curto
+    tocarRuidoFx(ctx, { dur: 0.16, vol: 0.075, ataque: 0.03, rosa: false, filtroTipo: 'bandpass', filtroHz: 1700, filtroFim: 4200, filtroQ: 1.3, pan, rev: 0.3 });
+    tocarVoz(ctx, { freq: 740, freqFim: 988, dur: 0.16, tipo: 'sine', vol: 0.05, atraso: 0.05, ataque: 0.012, pan, rev: 0.45 });
+  },
+
   relogioTique() {
     const ctx = garantirAudio();
     if (!ctx || !podeTocar('relogioTique', 0.12)) return;
@@ -1255,7 +1271,7 @@ const SFX = {
 };
 
 // ============================================================================
-// 4. DESIGN DAS 30 FASES (6 REINOS · VARIEDADE REAL DE MECÂNICAS E LAYOUTS)
+// 4. DESIGN DAS 35 FASES (7 REINOS · VARIEDADE REAL DE MECÂNICAS E LAYOUTS)
 // ============================================================================
 // Notação por célula:
 //  . = vazio | C,R,G,Y,P,M = cores | RG,CY,etc = Dupla Cor (Yin-Yang)
@@ -1263,6 +1279,7 @@ const SFX = {
 //  1 a 9 = Bolha-Relógio (R5 vira aço depois de 5 tiros; com ! a estrela fica presa no aço)
 //  Linhas pares têm 11 células, ímpares têm 10; toda bolha precisa de apoio até a linha 0
 //  star2 e star3: metas de pontos medidas com um jogador automático (cerca de 40% e 85% das vitórias dele)
+//  ? = Bolha Velada (R? combina como rubi, mas a cor só aparece quando algo estoura ao lado)
 //  S = Aço | B = Bomba | L = Raio | X = Camaleão | V = Miasma | K = Núcleo do Chefe
 
 const FASES = [
@@ -1678,6 +1695,70 @@ const FASES = [
       '. . B Y Y . G G B . .',
     ],
   },
+
+  // ==================== REINO 7: CATACUMBA DOS VÉUS ====================
+  {
+    id: 31, reino: 6, nome: 'Vozes no Escuro', tipo: 'clear', tiros: 18, manaIni: 10,
+    star2: 5600, star3: 6300,
+    dica: 'Bolhas com ? escondem a cor. Estoure algo ao lado para revelar, ou arrisque: a cor certa já combina!',
+    mapa: [
+      'C C C R R R G G G Y Y',
+      'C C? R R . G G? . Y Y',
+      '. Y? C . R? G . G Y? R .',
+      '. Y Y . R G? . Y R .',
+      '. . Y . R R . . R . .',
+    ],
+  },
+  {
+    id: 32, reino: 6, nome: 'Relicário', tipo: 'rescue', tiros: 19, manaIni: 10,
+    star2: 5400, star3: 6800,
+    dica: 'Resgate as 6 Estrelas! Os véus cobrem os caminhos até elas: abra os lados primeiro.',
+    mapa: [
+      'P P! P G G . C C R! R R',
+      'P? G . G? C . C? R . R?',
+      'S G! G . C? Y . S R? Y! Y',
+      '. G# . Y Y? . P# P . Y',
+      '. . . . Y! . . P! . . .',
+    ],
+  },
+  {
+    id: 33, reino: 6, nome: 'Memória Arcana', tipo: 'puzzle', tiros: 11, manaIni: 0,
+    fila: 'PGRCYPRGYCPG',
+    star2: 2900, star3: 4000,
+    dica: 'QUEBRA-CABEÇA: os tiros e as cores escondidas são sempre os mesmos. O que você revelar numa tentativa vale na próxima!',
+    mapa: [
+      'R R Y Y C C C Y Y G G',
+      'R? . Y? C? . . C? Y? . G?',
+      '. P P? . S B S . P? P .',
+      '. G? G . . . . R? R .',
+      '. . G . . . . . R . .',
+    ],
+  },
+  {
+    id: 34, reino: 6, nome: 'Teto da Cripta', tipo: 'survival', tiros: 20, manaIni: 15, descentEvery: 3,
+    star2: 6200, star3: 7000,
+    dica: 'SOBREVIVÊNCIA! O teto desce a cada 3 tiros, com Miasma entre os véus. Não gaste tiro à toa!',
+    mapa: [
+      'C C P P R R R P P G G',
+      'C? C P . R? R . P G? G',
+      'Y Y? . P C? . C? P . Y? Y',
+      '. Y V . C C . V Y .',
+      '. . G? G . B . R R? . .',
+    ],
+  },
+  {
+    id: 35, reino: 6, nome: 'A Rainha Velada', tipo: 'boss', tiros: 30, manaIni: 20,
+    bossNome: 'Rainha Velada', bossHp: 27, bossCiclo: 3, bossPoder: 'veil',
+    star2: 5900, star3: 7400,
+    dica: 'CHEFE! A cada 3 tiros ela cobre 2 bolhas e troca a cor delas por baixo do véu. Estoure ao lado para revelar!',
+    mapa: [
+      'P P . . K K K . . G G',
+      'P? C . S P? G? S . C G?',
+      'C C R . Y Y Y . R C C',
+      'R? R . B Y? Y? B . R R?',
+      '. R . . Y P Y . . R .',
+    ],
+  },
 ];
 
 // O progresso para na última fase que existia: quem já a venceu ganha acesso às novas
@@ -1881,10 +1962,11 @@ function parseToken(tok) {
   if (tok === 'V') return { kind: 'miasma', color: -1 };
   if (tok === 'K') return { kind: 'boss', color: -1 };
 
-  let chained = false, frozen = false, target = false, timer = 0;
+  let chained = false, frozen = false, target = false, timer = 0, veiled = false;
   let core = tok;
   const dig = core.match(/\d/);
   if (dig) { timer = Number(dig[0]); core = core.replace(dig[0], ''); }
+  if (core.includes('?')) { veiled = true; core = core.replace('?', ''); }
   if (core.includes('#')) { chained = true; core = core.replace('#', ''); }
   if (core.includes('*')) { frozen = true; core = core.replace('*', ''); }
   if (core.includes('!')) { target = true; core = core.replace('!', ''); }
@@ -1894,11 +1976,11 @@ function parseToken(tok) {
       kind: 'dual',
       color: COD_PARA_ID[core[0]],
       color2: COD_PARA_ID[core[1]],
-      chained, frozen, target, timer, timerIni: timer,
+      chained, frozen, target, timer, timerIni: timer, veiled,
     };
   }
   const cId = COD_PARA_ID[core[0]] ?? 0;
-  return { kind: 'normal', color: cId, chained, frozen, target, timer, timerIni: timer };
+  return { kind: 'normal', color: cId, chained, frozen, target, timer, timerIni: timer, veiled };
 }
 
 function celulaTemCor(cell, cor) {
@@ -2024,6 +2106,24 @@ function spriteAco() {
     ctx.beginPath();
     ctx.arc(x, y, r * 0.66, 0, Math.PI * 2);
     ctx.stroke();
+  });
+}
+
+// Bolha Velada: o sprite não depende da cor, para não entregar o que está escondido
+function spriteVelada() {
+  return obterSpriteOrbe('veu', (ctx, x, y, r) => {
+    desenharEsferaBase(ctx, x, y, r, '#cdbde0', '#5b4a78', '#1c1429');
+    ctx.save();
+    ctx.beginPath(); ctx.arc(x, y, r - 1, 0, Math.PI * 2); ctx.clip();
+    ctx.strokeStyle = 'rgba(236, 222, 255, 0.34)';
+    ctx.lineWidth = 2.4;
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath();
+      ctx.moveTo(x + i * 9 - 5, y - r);
+      ctx.bezierCurveTo(x + i * 9 + 7, y - r * 0.3, x + i * 9 - 9, y + r * 0.3, x + i * 9 + 3, y + r);
+      ctx.stroke();
+    }
+    ctx.restore();
   });
 }
 
@@ -2159,7 +2259,15 @@ function desenharCelula(ctx, cell, x, y, tempo, scale = 1) {
   }
   const off = R + 4;
 
-  if (cell.kind === 'normal' || cell.kind === 'chameleon') {
+  if (cell.veiled) {
+    ctx.drawImage(spriteVelada(), x - off, y - off, off * 2, off * 2);
+    if (!cell.target && !cell.timer) {
+      ctx.fillStyle = `rgba(255, 246, 255, ${0.8 + 0.2 * Math.sin(tempo * 3 + x)})`;
+      ctx.font = '900 18px system-ui';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('?', x, y + 1);
+    }
+  } else if (cell.kind === 'normal' || cell.kind === 'chameleon') {
     const sp = spriteCorNormal(cell.color);
     ctx.drawImage(sp, x - off, y - off, off * 2, off * 2);
     if (cell.kind === 'chameleon') {
@@ -2230,7 +2338,7 @@ function desenharCelula(ctx, cell, x, y, tempo, scale = 1) {
   }
 
   // Símbolo de acessibilidade (se ativado)
-  if (config.simbolos && !cell.frozen && !cell.target && (cell.kind === 'normal' || cell.kind === 'chameleon')) {
+  if (config.simbolos && !cell.veiled && !cell.frozen && !cell.target && (cell.kind === 'normal' || cell.kind === 'chameleon')) {
     const c = CORES[cell.color];
     if (c) {
       ctx.fillStyle = 'rgba(255,255,255,0.88)';
@@ -3043,6 +3151,7 @@ function processarImpacto(snap, tiro, col = null) {
   // 3) Executar remoções + efeitos em vizinhos (derreter Gelo, ferir Chefe, limpar Miasma vizinho!)
   if (estouradas.size > 0) {
     const gelosDerreter = [];
+    const veusTirar = [];
     let idxPop = 0;
     let cx = 0, cy = 0;
 
@@ -3057,6 +3166,7 @@ function processarImpacto(snap, tiro, col = null) {
         const viz = estado.grid[vr][vc];
         if (!viz) continue;
         if (viz.frozen) gelosDerreter.push([vr, vc]);
+        if (viz.veiled) veusTirar.push([vr, vc]);
         if (viz.kind === 'boss') danoChefeTotal += 1;
         if (viz.kind === 'miasma' && !estouradas.has(`${vr},${vc}`)) {
           // Estourar ao lado do Miasma elimina o esporo!
@@ -3089,6 +3199,15 @@ function processarImpacto(snap, tiro, col = null) {
         criarParticulas(p.x, p.y, '#bdf4ff', 10, 160);
         SFX.gelo(p.x);
       }
+    }
+
+    for (const [gr, gc] of veusTirar) {
+      const cell = estado.grid[gr] && estado.grid[gr][gc];
+      if (!cell || !cell.veiled) continue;
+      cell.veiled = false;
+      const p = celulaParaXY(gr, gc, estado.parity, estado.topY);
+      criarParticulas(p.x, p.y, '#d9c4f2', 10, 130);
+      SFX.veuCai(p.x);
     }
 
     estado.combo++;
@@ -3169,6 +3288,7 @@ function derrubarFlutuantes(ricochetePtsMult = 1, ricocheteManaMult = 1, eraFeit
       if (!cell || ancoradas.has(`${r},${c}`)) continue;
       const p = celulaParaXY(r, c, estado.parity, estado.topY);
       estado.grid[r][c] = null;
+      cell.veiled = false; // na queda a cor aparece
       qtd++;
       estado.derrubadasTot++;
 
@@ -3330,6 +3450,14 @@ function executarPoderChefe() {
     if (candidatas.length === 0) return;
   }
 
+  // A Rainha Velada só cobre bolhas que ainda estão à vista
+  if (efetivo === 'veil') {
+    for (let i = candidatas.length - 1; i >= 0; i--) {
+      if (estado.grid[candidatas[i][0]][candidatas[i][1]].veiled) candidatas.splice(i, 1);
+    }
+    if (candidatas.length === 0) return;
+  }
+
   const qtd = Math.min(2, candidatas.length);
   for (let i = 0; i < qtd; i++) {
     const idx = Math.floor(Math.random() * candidatas.length);
@@ -3339,11 +3467,18 @@ function executarPoderChefe() {
     if (efetivo === 'chain') { cell.chained = true; criarParticulas(p.x, p.y, '#c8d6e8', 10, 140); }
     else if (efetivo === 'freeze') { cell.frozen = true; criarParticulas(p.x, p.y, '#9beeff', 10, 140); }
     else if (efetivo === 'clock') { cell.timer = cell.timerIni = 5; criarParticulas(p.x, p.y, '#ffd77a', 10, 140); }
+    else if (efetivo === 'veil') {
+      // Troca a cor por baixo do véu: lembrar a cor antiga não basta
+      const outras = coresAtivasNoTabuleiro().filter(x => x !== cell.color && x !== cell.color2);
+      if (outras.length > 0) estado.grid[r][c] = { ...cell, kind: 'normal', color: outras[Math.floor(Math.random() * outras.length)], color2: undefined };
+      estado.grid[r][c].veiled = true;
+      criarParticulas(p.x, p.y, '#d9c4f2', 12, 140);
+    }
     else if (efetivo === 'chameleon') { cell.kind = 'chameleon'; criarParticulas(p.x, p.y, '#ffcb3d', 10, 140); }
     else if (efetivo === 'miasma') { estado.grid[r][c] = { kind: 'miasma', color: -1 }; criarParticulas(p.x, p.y, '#9dff4a', 10, 140); }
   }
   SFX.chefeAcao();
-  const rot = { chain: 'CORRENTES!', freeze: 'CONGELAR!', chameleon: 'ILUSÃO!', miasma: 'ESPOROS!', clock: 'TIQUE-TAQUE!' }[efetivo] || 'FEITIÇO!';
+  const rot = { chain: 'CORRENTES!', freeze: 'CONGELAR!', chameleon: 'ILUSÃO!', miasma: 'ESPOROS!', clock: 'TIQUE-TAQUE!', veil: 'VÉUS!' }[efetivo] || 'FEITIÇO!';
   adicionarTextoFlutuante(W / 2, estado.topY + 72, `${estado.fase.bossNome.toUpperCase()}: ${rot}`, '#ff94a8', 14, 1.15);
 }
 
@@ -4407,7 +4542,7 @@ function renderizarSeletorFases() {
   const tabs = document.getElementById('reino-tabs');
   tabs.innerHTML = '';
   tabs.style.gridTemplateColumns = `repeat(${Math.ceil(REINOS.length / 2)}, 1fr)`;
-  const nomesCurtos = ['Poções', 'Gelo', 'Forja', 'Mata', 'Astral', 'Relógios'];
+  const nomesCurtos = ['Poções', 'Gelo', 'Forja', 'Mata', 'Astral', 'Relógios', 'Véus'];
   REINOS.forEach((r, idx) => {
     const btn = document.createElement('button');
     btn.className = 'reino-tab' + (idx === reinoSelecionado ? ' ativo' : '');
