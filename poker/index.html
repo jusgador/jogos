@@ -1837,9 +1837,9 @@ const Estudio = (() => {
   };
   const entre = (a, b) => a + (b - a) * rnd();
 
-  // Atrito: ruído entre duas frequências, com entrada e saída suaves; "grao" dá a aspereza do papel
-  function atrito(d, t, dur, vol, f1, f2, pico = 0.35, grao = 0) {
-    const ini = Math.round(t * TX), n = Math.round(dur * TX), k = 1.5;
+  // Atrito: ruído entre duas frequências, com entrada e saída suaves; "grao" dá a aspereza do papel e "k" a largura da faixa
+  function atrito(d, t, dur, vol, f1, f2, pico = 0.35, grao = 0, k = 1.5) {
+    const ini = Math.round(t * TX), n = Math.round(dur * TX);
     let a1 = 0, a2 = 0, b1 = 0, b2 = 0, g = 0, a = 0, m = 0, textura = 1, alvo = 1;
     for (let i = 0; i < n && ini + i < d.length; i++) {
       const x = i / n;
@@ -1865,18 +1865,46 @@ const Estudio = (() => {
       const y = c * y1 - r2 * y2; y2 = y1; y1 = y;
     }
   }
-  // Ficha de argila: modos desafinados e muito amortecidos, sem altura definida
-  const FICHA = [[1, 0.5, 0.02], [1.47, 0.9, 0.018], [2.09, 1, 0.014], [2.56, 0.7, 0.011], [3.39, 0.4, 0.008], [4.1, 0.2, 0.006]];
-  function argila(d, t, vol) {
-    const f = entre(1500, 2150);
-    for (const [r, v, q] of FICHA) modo(d, t, f * r * entre(0.96, 1.04), q * entre(0.8, 1.25), vol * v * entre(0.5, 1.1));
-    atrito(d, t, 0.004, vol * 1.2, 2600, 1800, 0.2);
-    modo(d, t, entre(150, 210), 0.045, vol * 0.35, 0.001);
+  // Ficha de argila: um estalo de 0,2 ms e muitos modos agudos que somem em milésimos de segundo, os mais
+  // agudos primeiro. Todas as fichas têm quase o mesmo tamanho, então a altura quase não muda de uma para
+  // outra; se mudasse, uma sequência soaria como bipes. "solta" vai de 0,4 (presa na pilha) a 1 (livre).
+  const FICHA = { base: 2500, t60: 0.011, brilho: 0.7 };
+  const MODOS = [[1, 0.55], [1.24, 0.7], [1.62, 0.95], [1.93, 1], [2.28, 0.85], [2.67, 0.75], [3.05, 0.6], [3.48, 0.48], [3.92, 0.36], [4.35, 0.28], [4.82, 0.2]];
+  const umaFicha = () => entre(0.975, 1.025);
+  function clique(d, t, vol, ficha = umaFicha(), solta = 0.85, brilho = 1) {
+    const ini = Math.round(t * TX);
+    brilho *= FICHA.brilho;
+    for (const [r, v] of MODOS) {
+      const w = TAU * FICHA.base * ficha * r * entre(0.992, 1.008) / TX;
+      const t60 = FICHA.t60 * Math.pow(r, -0.85) * solta * entre(0.85, 1.18);
+      const q = Math.exp(-6.908 / (t60 * TX)), a = vol * v * (r > 2.2 ? brilho : 1) * entre(0.35, 1.05) * 0.28, fase = rnd() * TAU;
+      for (let i = 0, e = a, m = Math.min(d.length - ini, Math.round(t60 * 1.15 * TX)); i < m; i++, e *= q) d[ini + i] += e * Math.sin(fase + w * i);
+    }
+    // o contato (seco) e um resto de ruído, cada vez mais escuro, que preenche os vãos entre os modos
+    let alto = 0, b1 = 0, b2 = 0, ant = 0;
+    for (let i = 0, m = Math.min(d.length - ini, Math.round(0.008 * TX)); i < m; i++) {
+      const x = rnd() * 2 - 1, dt = i / TX;
+      alto = 0.72 * (alto + x - ant); ant = x;
+      const c = 0.26 + 0.44 * brilho * Math.exp(-dt / 0.0006);
+      b1 += (alto - b1) * c; b2 += (b1 - b2) * c;
+      d[ini + i] += b2 * vol * (1.9 * Math.exp(-dt / 0.00025) + 0.42 * Math.exp(-dt / (0.0016 * solta)));
+    }
   }
-  // A ficha assenta: toques cada vez mais próximos e mais fracos
-  function assentar(d, t, vol) {
-    let passo = entre(0.034, 0.044);
-    for (let k = 0; k < 4; k++) { t += passo; vol *= 0.52; passo *= 0.66; argila(d, t, vol); }
+  // Toques agrupados: n cliques separados por de a até b segundos; o mais forte cai num lugar sorteado
+  function punhado(d, t, n, a, b, vol, solta, brilho = 1) {
+    const forte = Math.floor(rnd() * n);
+    for (let k = 0; k < n; k++) {
+      clique(d, t, vol * (k === forte ? entre(0.9, 1) : entre(0.2, 0.6)), umaFicha(), solta * entre(0.85, 1.1), brilho);
+      t += entre(a, b);
+    }
+    return t;
+  }
+  // Peso da pilha na mesa acolchoada: ruído grave e curto, sem nota
+  function baque(d, t, vol) { atrito(d, t, 0.035, vol * 2.2, 300, 190, 0.12, 0, 1.9); atrito(d, t, 0.016, vol * 0.8, 750, 500, 0.12, 0, 1.9); }
+  // Fichas arrastadas no feltro: a mesa por baixo e as fibras por cima
+  function feltro(d, t, dur, vol, pico) {
+    atrito(d, t, dur, vol * 0.8, 260, 230, pico, 0.25, 2);
+    atrito(d, t, dur, vol * 0.3, 3000, 2700, pico, 0.5, 2);
   }
   function pousar(d, t, vol) { atrito(d, t, 0.024, vol, 1100, 600, 0.15); modo(d, t, entre(170, 215), 0.045, vol * 0.35, 0.002); }
   function virada(d, t, vol) {
@@ -1924,28 +1952,50 @@ const Estudio = (() => {
       pousar(d, 0.165, 0.35);
     }],
     check: [3, 0.26, -26, 0.14, 0.32, d => { madeira(d, 0, 1); madeira(d, entre(0.125, 0.145), 0.72); }],
-    call: [5, 0.26, -32, 0.15, 0.3, d => {
-      argila(d, 0, 0.85); argila(d, entre(0.05, 0.07), 1); assentar(d, 0.065, 0.8);
+    // Duas fichas: a borda encosta, a ficha cai e assenta
+    call: [5, 0.2, -34.5, 0.13, 0.28, d => {
+      const f = umaFicha(), t = entre(0.014, 0.022);
+      clique(d, 0, 0.35, umaFicha(), 0.55, 0.8);
+      clique(d, t, 1, f); baque(d, t, 0.2);
+      clique(d, t + entre(0.024, 0.032), 0.38, f * entre(0.996, 1.004), 0.5, 0.7);
+      clique(d, t + entre(0.044, 0.056), 0.14, f * entre(0.996, 1.004), 0.4, 0.55);
     }],
-    raise: [4, 0.42, -31, 0.15, 0.3, d => {
-      let t = 0;
-      for (let k = 0; k < 6; k++) { argila(d, t, entre(0.6, 1)); t += entre(0.034, 0.054); }
-      assentar(d, t - 0.04, 0.8);
+    // Pilha pequena solta em cascata, acelerando
+    raise: [4, 0.32, -32, 0.13, 0.28, d => {
+      feltro(d, 0, 0.09, 0.1, 0.4);
+      let t = 0.012;
+      [[0.42, 0.04], [0.62, 0.031], [0.8, 0.024], [1, 0.017], [0.75, 0]].forEach(([v, passo]) => {
+        clique(d, t, v * entre(0.85, 1.05), umaFicha(), entre(0.75, 0.95)); t += passo * entre(0.75, 1.25);
+      });
+      baque(d, t, 0.3);
+      clique(d, t + entre(0.045, 0.06), 0.28, umaFicha(), 0.45, 0.7); clique(d, t + entre(0.085, 0.11), 0.12, umaFicha(), 0.45, 0.6);
     }],
-    allin: [2, 0.7, -28, 0.18, 0.4, d => {
-      atrito(d, 0, 0.42, 0.55, 600, 950, 0.5, 0.35);
-      for (let k = 0; k < 18; k++) argila(d, 0.03 + 0.42 * Math.pow(k / 17, 0.85) + entre(0, 0.018), entre(0.35, 1));
-      pousar(d, 0.44, 0.9); assentar(d, 0.46, 0.7);
+    // As pilhas são empurradas, tombam e as últimas fichas se acomodam
+    allin: [2, 0.62, -30.5, 0.16, 0.36, d => {
+      feltro(d, 0, 0.3, 0.32, 0.55);
+      punhado(d, 0.03, 2, 0.018, 0.03, 0.25, 0.45, 0.8); punhado(d, 0.1, 3, 0.012, 0.026, 0.32, 0.45, 0.8);
+      baque(d, 0.18, 0.5);
+      let t = punhado(d, 0.175, 4, 0.006, 0.014, 0.95, 0.85);
+      t = punhado(d, t + entre(0.02, 0.035), 4, 0.007, 0.016, 1, 0.95);
+      baque(d, t, 0.3);
+      t = punhado(d, t + entre(0.026, 0.04), 3, 0.008, 0.018, 0.7, 0.85);
+      [[0.034, 0.4], [0.053, 0.22], [0.078, 0.1]].forEach(([p, v]) => { t += p * entre(0.85, 1.15); clique(d, t, v, umaFicha(), 0.6, 0.75); });
     }],
-    pote: [3, 0.5, -33, 0.16, 0.35, d => {
-      atrito(d, 0, 0.34, 0.6, 650, 1000, 0.6, 0.35);
-      for (let k = 0; k < 9; k++) { const x = (k + rnd()) / 9; argila(d, 0.04 + 0.3 * x, (0.3 + 0.7 * x) * entre(0.5, 1)); }
-      assentar(d, 0.33, 0.6);
+    // Varrer as apostas para o centro: quase só feltro, com um encontro macio no fim
+    pote: [3, 0.42, -35.5, 0.14, 0.3, d => {
+      feltro(d, 0, 0.32, 0.34, 0.55);
+      punhado(d, entre(0.045, 0.06), 2, 0.02, 0.05, 0.25, 0.5, 0.75); punhado(d, entre(0.13, 0.15), 2, 0.012, 0.03, 0.32, 0.5, 0.75);
+      const t = punhado(d, 0.21, 5, 0.01, 0.025, 0.7, 0.7, 0.85);
+      clique(d, t + 0.03, 0.2, umaFicha(), 0.45, 0.6); clique(d, t + entre(0.065, 0.08), 0.1, umaFicha(), 0.45, 0.6);
     }],
-    premio: [3, 0.72, -32, 0.18, 0.4, d => {
-      atrito(d, 0, 0.48, 0.5, 600, 1000, 0.6, 0.35);
-      for (let k = 0; k < 13; k++) { const x = Math.pow((k + rnd()) / 13, 0.7); argila(d, 0.05 + 0.47 * x, (0.25 + 0.75 * x) * entre(0.5, 1)); }
-      assentar(d, 0.52, 0.8);
+    // O pote inteiro chega ao vencedor: mais longo e cheio, em grupos que crescem
+    premio: [3, 0.66, -32.5, 0.16, 0.36, d => {
+      feltro(d, 0, 0.46, 0.34, 0.6);
+      punhado(d, 0.04, 2, 0.02, 0.04, 0.24, 0.55, 0.8); punhado(d, 0.115, 2, 0.012, 0.03, 0.35, 0.55, 0.8);
+      let t = 0.19;
+      for (const [q, v] of [[3, 0.55], [2, 0.7], [4, 0.95]]) t = punhado(d, t, q, 0.008, 0.016, v, 0.85) + entre(0.024, 0.042);
+      baque(d, t - 0.03, 0.28);
+      [[0.012, 0.45], [0.036, 0.24], [0.056, 0.11]].forEach(([p, v]) => { t += p * entre(0.85, 1.15); clique(d, t, v, umaFicha(), 0.55, 0.75); });
     }],
     // Sol maior: a vez, a vitória e a derrota são o mesmo instrumento
     vez: [2, 0.95, -27, 0.24, 0.7, d => { nota(d, 0, 392, 0.8, 0.75); nota(d, entre(0.095, 0.105), 587.33, 0.62, 0.8); }],
