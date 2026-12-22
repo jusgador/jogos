@@ -41,6 +41,14 @@ Liga na tela inicial ou no menu, com níveis Iniciante, Intermediário e Avança
 - **Estatísticas de aprendizado:** decisões por rua, os 3 principais pontos a melhorar e a evolução por partida.
 - **Exercícios:** quiz de decisões e treino de contagem de outs. **Glossário** com os termos do HUD clicáveis.
 
+## Som
+
+Sem arquivos de áudio: os sons são calculados pelo próprio jogo, imitando os materiais de um salão de cartas (papel, feltro, fichas de argila, madeira e notas de martelo macio) com a reverberação de uma sala pequena.
+
+- **`Estudio`** desenha os sons. A tabela `R` tem uma linha por som: número de versões, duração, volume em dB, reverberação e desenho. Para ajustar um som, mexa só na linha dele.
+- **`Som`** toca. As versões são gravadas na memória nos momentos de folga, ao abrir a página, e cada disparo só toca um trecho pronto. Versão, volume e velocidade variam um pouco a cada vez; um som repetido em sequência vai ficando mais baixo; o som vem do lado de quem age; vitória, derrota e aviso de vez nunca se sobrepõem.
+- A tecla M, o botão do alto-falante e a opção "Som" ligam e desligam; desligar cala na hora o que estiver soando.
+
 ## Testes
 
 No console do navegador, `runTests()` roda os autotestes: avaliador de mãos (kickers, wheel, flush contra sequência), split pot, side pots com 3 all-ins, ordem de ação no heads-up, opção do big blind, raise mínimo, all-in curto que não reabre a ação e uma simulação de 300 mãos que confere a conservação das fichas.

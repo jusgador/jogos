@@ -1821,126 +1821,318 @@ const salvarIface = () => gravar(CH.iface, iface);
 function salvar() { if (G && G.fase !== 'acabou') gravar(CH.partida, G); }
 
 // =====================================================================
-//  8. SONS (Web Audio API, síntese orgânica sem arquivos externos)
+//  8. SONS (Web Audio API, sem arquivos externos)
 // =====================================================================
+// Estúdio: calcula cada som amostra por amostra, imitando o material (papel, feltro, argila, madeira
+// e notas de martelo macio) com a reverberação de uma sala pequena já embutida. Cada som tem algumas
+// versões, sempre as mesmas; na hora de tocar só se dispara o trecho pronto, o que pesa pouco no celular.
+const Estudio = (() => {
+  const TX = 44100, TAU = Math.PI * 2;
+  let semente = 1;
+  const rnd = () => {
+    semente = (semente + 0x6D2B79F5) | 0;
+    let t = Math.imul(semente ^ (semente >>> 15), 1 | semente);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const entre = (a, b) => a + (b - a) * rnd();
+
+  // Atrito: ruído entre duas frequências, com entrada e saída suaves; "grao" dá a aspereza do papel
+  function atrito(d, t, dur, vol, f1, f2, pico = 0.35, grao = 0) {
+    const ini = Math.round(t * TX), n = Math.round(dur * TX), k = 1.5;
+    let a1 = 0, a2 = 0, b1 = 0, b2 = 0, g = 0, a = 0, m = 0, textura = 1, alvo = 1;
+    for (let i = 0; i < n && ini + i < d.length; i++) {
+      const x = i / n;
+      if (i % 16 === 0) { g = Math.tan(Math.PI * f1 * Math.pow(f2 / f1, x) / TX); a = 1 / (1 + g * (g + k)); }
+      if (--m <= 0) { m = entre(20, 90); alvo = 1 - grao * rnd(); }
+      textura += (alvo - textura) * 0.06;
+      // dois passa-faixas em série
+      let v3 = rnd() * 2 - 1 - a2, v1 = a * (a1 + g * v3), v2 = a2 + g * v1;
+      a1 = 2 * v1 - a1; a2 = 2 * v2 - a2;
+      v3 = v1 * k - b2; v1 = a * (b1 + g * v3); v2 = b2 + g * v1;
+      b1 = 2 * v1 - b1; b2 = 2 * v2 - b2;
+      const env = x < pico ? Math.sin(Math.PI / 2 * x / pico) : Math.cos(Math.PI / 2 * (x - pico) / (1 - pico));
+      d[ini + i] += v1 * k * env * env * textura * vol;
+    }
+  }
+  // Modo de vibração: senoide que se apaga em t60 segundos
+  function modo(d, t, f, t60, vol, ataque = 0) {
+    const ini = Math.round(t * TX), n = Math.min(d.length - ini, Math.round(t60 * 1.15 * TX));
+    const w = TAU * f / TX, r = Math.exp(-6.908 / (t60 * TX)), c = 2 * r * Math.cos(w), r2 = r * r, na = ataque * TX;
+    let y1 = 0, y2 = -Math.sin(w) / r;
+    for (let i = 0; i < n; i++) {
+      d[ini + i] += y1 * vol * (i < na ? 0.5 - 0.5 * Math.cos(Math.PI * i / na) : 1);
+      const y = c * y1 - r2 * y2; y2 = y1; y1 = y;
+    }
+  }
+  // Ficha de argila: modos desafinados e muito amortecidos, sem altura definida
+  const FICHA = [[1, 0.5, 0.02], [1.47, 0.9, 0.018], [2.09, 1, 0.014], [2.56, 0.7, 0.011], [3.39, 0.4, 0.008], [4.1, 0.2, 0.006]];
+  function argila(d, t, vol) {
+    const f = entre(1500, 2150);
+    for (const [r, v, q] of FICHA) modo(d, t, f * r * entre(0.96, 1.04), q * entre(0.8, 1.25), vol * v * entre(0.5, 1.1));
+    atrito(d, t, 0.004, vol * 1.2, 2600, 1800, 0.2);
+    modo(d, t, entre(150, 210), 0.045, vol * 0.35, 0.001);
+  }
+  // A ficha assenta: toques cada vez mais próximos e mais fracos
+  function assentar(d, t, vol) {
+    let passo = entre(0.034, 0.044);
+    for (let k = 0; k < 4; k++) { t += passo; vol *= 0.52; passo *= 0.66; argila(d, t, vol); }
+  }
+  function pousar(d, t, vol) { atrito(d, t, 0.024, vol, 1100, 600, 0.15); modo(d, t, entre(170, 215), 0.045, vol * 0.35, 0.002); }
+  function virada(d, t, vol) {
+    atrito(d, t, 0.055, vol * 0.4, 1700, 2900, 0.75, 0.5);
+    atrito(d, t + 0.045, 0.012, vol * 0.8, 2900, 2000, 0.12);
+    pousar(d, t + 0.054, vol * 0.9);
+  }
+  function madeira(d, t, vol) {
+    const j = entre(0.97, 1.03);
+    [[172, 0.8, 0.075], [298, 0.8, 0.06], [462, 0.85, 0.045], [735, 0.6, 0.03], [1090, 0.32, 0.02]]
+      .forEach(([f, v, q]) => modo(d, t, f * j * entre(0.985, 1.015), q, vol * v, 0.0015));
+    atrito(d, t, 0.009, vol * 0.8, 950, 500, 0.2);
+  }
+  // Nota de martelo macio, entre a marimba e o piano com feltro
+  function nota(d, t, f, vol, t60 = 1.2) {
+    modo(d, t, f - 0.35, t60, vol * 0.55, 0.006); modo(d, t, f + 0.35, t60 * 0.9, vol * 0.45, 0.006);
+    modo(d, t, f * 2.001, t60 * 0.5, vol * 0.16, 0.005);
+    modo(d, t, f * 3.003, t60 * 0.26, vol * 0.07, 0.004);
+    modo(d, t, f * 4.01, t60 * 0.14, vol * 0.08, 0.003);
+    atrito(d, t, 0.02, vol * 0.12, 900, 500, 0.3);
+  }
+
+  // Receitas: [versões, duração sem a cauda, volume (dB), reverberação (mistura, segundos), desenho]
+  const R = {
+    embaralhar: [3, 0.36, -34, 0.16, 0.3, d => {
+      for (let k = 0, t = 0.004; k < 24; k++) {
+        const x = k / 23;
+        atrito(d, t, entre(0.007, 0.011), (0.45 + 0.55 * Math.sin(Math.PI * x)) * entre(0.7, 1), entre(1700, 2700), entre(1200, 1700), 0.2);
+        t += (0.0145 - 0.006 * x) * entre(0.8, 1.2);
+      }
+      atrito(d, 0.2, 0.12, 0.3, 1500, 900, 0.4, 0.5);
+      pousar(d, 0.3, 0.5);
+    }],
+    dar: [6, 0.13, -33, 0.16, 0.3, d => {
+      atrito(d, 0, entre(0.075, 0.095), 1, entre(1900, 2400), entre(1200, 1500), 0.35, 0.6);
+      pousar(d, entre(0.062, 0.074), 0.6);
+    }],
+    virar: [5, 0.13, -33, 0.18, 0.32, d => virada(d, 0, 1)],
+    revelar: [3, 0.32, -32, 0.18, 0.32, d => {
+      virada(d, 0, 1); virada(d, entre(0.07, 0.085), 0.8); virada(d, entre(0.15, 0.18), 0.55);
+    }],
+    fold: [4, 0.24, -32, 0.16, 0.3, d => {
+      atrito(d, 0, entre(0.15, 0.18), 1, entre(1400, 1700), 650, 0.3, 0.55);
+      atrito(d, entre(0.03, 0.045), 0.15, 0.55, entre(1700, 2000), 800, 0.35, 0.55);
+      pousar(d, 0.165, 0.35);
+    }],
+    check: [3, 0.26, -26, 0.14, 0.32, d => { madeira(d, 0, 1); madeira(d, entre(0.125, 0.145), 0.72); }],
+    call: [5, 0.26, -32, 0.15, 0.3, d => {
+      argila(d, 0, 0.85); argila(d, entre(0.05, 0.07), 1); assentar(d, 0.065, 0.8);
+    }],
+    raise: [4, 0.42, -31, 0.15, 0.3, d => {
+      let t = 0;
+      for (let k = 0; k < 6; k++) { argila(d, t, entre(0.6, 1)); t += entre(0.034, 0.054); }
+      assentar(d, t - 0.04, 0.8);
+    }],
+    allin: [2, 0.7, -28, 0.18, 0.4, d => {
+      atrito(d, 0, 0.42, 0.55, 600, 950, 0.5, 0.35);
+      for (let k = 0; k < 18; k++) argila(d, 0.03 + 0.42 * Math.pow(k / 17, 0.85) + entre(0, 0.018), entre(0.35, 1));
+      pousar(d, 0.44, 0.9); assentar(d, 0.46, 0.7);
+    }],
+    pote: [3, 0.5, -33, 0.16, 0.35, d => {
+      atrito(d, 0, 0.34, 0.6, 650, 1000, 0.6, 0.35);
+      for (let k = 0; k < 9; k++) { const x = (k + rnd()) / 9; argila(d, 0.04 + 0.3 * x, (0.3 + 0.7 * x) * entre(0.5, 1)); }
+      assentar(d, 0.33, 0.6);
+    }],
+    premio: [3, 0.72, -32, 0.18, 0.4, d => {
+      atrito(d, 0, 0.48, 0.5, 600, 1000, 0.6, 0.35);
+      for (let k = 0; k < 13; k++) { const x = Math.pow((k + rnd()) / 13, 0.7); argila(d, 0.05 + 0.47 * x, (0.25 + 0.75 * x) * entre(0.5, 1)); }
+      assentar(d, 0.52, 0.8);
+    }],
+    // Sol maior: a vez, a vitória e a derrota são o mesmo instrumento
+    vez: [2, 0.95, -27, 0.24, 0.7, d => { nota(d, 0, 392, 0.8, 0.75); nota(d, entre(0.095, 0.105), 587.33, 0.62, 0.8); }],
+    vitoria: [2, 1.5, -25, 0.28, 0.9, d =>
+      [293.66, 392, 493.88, 587.33].forEach((f, k) => nota(d, k * 0.075 + entre(0, 0.008), f, 0.75 - k * 0.07, 1.3))],
+    derrota: [1, 1.3, -27, 0.28, 0.9, d => { nota(d, 0, 392, 0.6, 0.9); nota(d, 0.19, 329.63, 0.7, 1.15); nota(d, 0.2, 246.94, 0.35, 1.15); }],
+    vitoriaFinal: [1, 2.6, -24, 0.32, 1.2, d => {
+      [196, 293.66, 392, 493.88, 587.33].forEach((f, k) => nota(d, k * 0.105, f, 0.75 - k * 0.06, 2));
+      nota(d, 0.66, 783.99, 0.4, 1.7); nota(d, 0.68, 392, 0.3, 1.7);
+    }],
+    derrotaFinal: [1, 2.3, -26, 0.32, 1.2, d => {
+      nota(d, 0, 392, 0.6, 1.1); nota(d, 0.24, 329.63, 0.65, 1.3); nota(d, 0.5, 246.94, 0.7, 1.6); nota(d, 0.52, 164.81, 0.4, 1.6);
+    }],
+  };
+
+  // Sala pequena: três difusores e quatro atrasos cruzados, com os agudos se apagando antes
+  function sala(seco, mistura, t60) {
+    const n = seco.length, L = new Float32Array(n), D = new Float32Array(n);
+    const passa = [223, 337, 509].map(m => ({ b: new Float32Array(m), p: 0 }));
+    const linhas = [887, 1129, 1361, 1597].map(m => ({ b: new Float32Array(m), p: 0, g: Math.pow(10, -3 * m / (t60 * TX)), z: 0 }));
+    const s = [0, 0, 0, 0];
+    for (let i = 0; i < n; i++) {
+      let x = seco[i];
+      for (const a of passa) {
+        const v = a.b[a.p], w = x + v * 0.6;
+        a.b[a.p] = w; x = v - w * 0.6;
+        if (++a.p === a.b.length) a.p = 0;
+      }
+      for (let k = 0; k < 4; k++) { const l = linhas[k]; l.z += (l.b[l.p] - l.z) * 0.42; s[k] = l.z * l.g; }
+      const m = (s[0] + s[1] + s[2] + s[3]) / 2;
+      for (let k = 0; k < 4; k++) { const l = linhas[k]; l.b[l.p] = x + s[k] - m; if (++l.p === l.b.length) l.p = 0; }
+      L[i] = seco[i] + (s[0] - s[2]) * mistura; D[i] = seco[i] + (s[1] - s[3]) * mistura;
+    }
+    return [L, D];
+  }
+  // Mesmo volume percebido em todas as versões (média do trecho mais forte de 50 ms), com teto de pico
+  function nivelar(canais, db) {
+    const jan = Math.round(0.05 * TX), n = canais[0].length;
+    let maior = 0, pico = 0, soma = 0;
+    const q = i => (canais[0][i] * canais[0][i] + canais[1][i] * canais[1][i]) / 2;
+    for (let i = 0; i < n; i++) {
+      soma += q(i) - (i >= jan ? q(i - jan) : 0);
+      if (soma > maior) maior = soma;
+      pico = Math.max(pico, Math.abs(canais[0][i]), Math.abs(canais[1][i]));
+    }
+    const g = Math.min(Math.pow(10, db / 20) / Math.sqrt(maior / jan), 0.5 / pico);
+    let fim = n;
+    while (fim > 1 && Math.abs(canais[0][fim - 1]) < pico * 0.002 && Math.abs(canais[1][fim - 1]) < pico * 0.002) fim--;
+    const fade = Math.min(fim, Math.round(0.03 * TX));
+    return canais.map(c => {
+      const r = c.slice(0, fim);
+      for (let i = 0; i < fim; i++) r[i] *= g * Math.min(1, (fim - i) / fade);
+      return r;
+    });
+  }
+  return {
+    TX,
+    nomes: Object.keys(R),
+    versoes: nome => R[nome][0],
+    gravar(nome, versao) {
+      const [, dur, db, mistura, t60, desenho] = R[nome];
+      semente = 7919 * (versao + 1);
+      for (const c of nome) semente = Math.imul(semente, 31) + c.charCodeAt(0) | 0;
+      const d = new Float32Array(Math.ceil((dur + t60 * 0.8) * TX));
+      desenho(d);
+      return nivelar(sala(d, mistura, t60), db);
+    },
+  };
+})();
+
 const Som = {
   ctx: null,
   _saida: null,
-  _bufRuido: null,
+  _mestre: null,
+  _acordou: 0,
+  _prep: false,
+  _gravados: {},   // nome → versões prontas
+  _uso: {},        // nome → { t: último disparo, calor: repetição recente, ultima: versão }
+  _frase: null,    // vitória, derrota ou aviso de vez que está soando
   iniciar() {
     if (!this.ctx) {
       try {
         this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const comp = this.ctx.createDynamicsCompressor();
-        comp.threshold.value = -14; comp.knee.value = 18; comp.ratio.value = 4;
-        comp.attack.value = 0.004; comp.release.value = 0.12;
-        const master = this.ctx.createGain();
-        master.gain.value = 0.9;
-        comp.connect(master).connect(this.ctx.destination);
-        this._saida = comp;
-        const n = this.ctx.sampleRate;
-        const b = this.ctx.createBuffer(1, n, this.ctx.sampleRate), d = b.getChannelData(0);
-        for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-        this._bufRuido = b;
-      } catch (e) { return; }
+        // Só segura os picos quando muitos sons coincidem
+        const lim = this.ctx.createDynamicsCompressor();
+        lim.threshold.value = -12; lim.knee.value = 8; lim.ratio.value = 10;
+        lim.attack.value = 0.003; lim.release.value = 0.16;
+        this._mestre = this.ctx.createGain();
+        this._mestre.gain.value = 0;
+        lim.connect(this._mestre).connect(this.ctx.destination);
+        this._saida = lim;
+        this.ajustar();
+      } catch (e) { this.ctx = null; return; }
     }
-    if (this.ctx.state === 'suspended') this.ctx.resume();
-  },
-  tom(freq, dur, tipo = 'sine', vol = 0.12, quando = 0, freqFim = null) {
-    if (!cfg.som || !this.ctx || !this._saida) return;
-    const t = this.ctx.currentTime + quando, o = this.ctx.createOscillator(), g = this.ctx.createGain();
-    o.type = tipo; o.frequency.setValueAtTime(freq, t);
-    if (freqFim != null) o.frequency.exponentialRampToValueAtTime(Math.max(20, freqFim), t + dur);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.008, dur * 0.25));
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(this._saida); o.start(t); o.stop(t + dur + 0.02);
-  },
-  _ruido(dur, vol, freqIni, freqFim = null, tipo = 'bandpass', q = 1.1, quando = 0, ataque = 0.005) {
-    if (!cfg.som || !this.ctx || !this._saida || !this._bufRuido) return;
-    const t = this.ctx.currentTime + quando;
-    const s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
-    s.buffer = this._bufRuido;
-    const maxOff = Math.max(0, this._bufRuido.duration - dur - 0.03);
-    const off = Math.random() * maxOff;
-    f.type = tipo; f.Q.value = q;
-    f.frequency.setValueAtTime(freqIni, t);
-    if (freqFim != null) f.frequency.exponentialRampToValueAtTime(Math.max(40, freqFim), t + dur);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vol, t + Math.min(ataque, dur * 0.4));
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f).connect(g).connect(this._saida);
-    s.start(t, off, dur + 0.015);
-  },
-  embaralhar() {
-    if (!cfg.som || !this.ctx) return;
-    // Riffle suave (flutters curtos de papel + batida leve no final)
-    let t = 0;
-    for (let k = 0; k < 9; k++) {
-      const f = 2200 + Math.random() * 1100;
-      this._ruido(0.022, 0.075 + Math.random() * 0.03, f, f * 0.72, 'bandpass', 1.6, t, 0.002);
-      t += 0.02 + Math.random() * 0.012;
+    if (this.ctx.state !== 'running') {
+      this._acordou = performance.now();
+      const p = this.ctx.resume();
+      if (p && p.catch) p.catch(() => {});
     }
-    this._ruido(0.045, 0.1, 1400, 700, 'lowpass', 0.8, t + 0.015, 0.004);
+    this.preparar();
   },
-  carta(tipo = 'dar', passo = 0) {
-    const j = 0.88 + Math.random() * 0.24;
-    if (tipo === 'mesa') {
-      // Virar carta comunitária: deslize + snap mais nítido + leve toque no feltro
-      const tom = 1 + passo * 0.045;
-      this._ruido(0.072, 0.2, 2500 * j * tom, 1450 * j, 'bandpass', 1.2, 0, 0.005);
-      this._ruido(0.02, 0.1, 4100 * j * tom, 2900 * j, 'highpass', 0.9, 0.026, 0.002);
-      this.tom(165 * j, 0.035, 'sine', 0.055, 0.03, 72);
-    } else if (tipo === 'virar') {
-      // Revelar cartas no showdown / all-in
-      this._ruido(0.065, 0.18, 3000 * j, 1750 * j, 'bandpass', 1.3, 0, 0.004);
-      this._ruido(0.018, 0.08, 4300 * j, 3000 * j, 'highpass', 0.9, 0.022, 0.002);
-    } else {
-      // Distribuir carta fechada: deslize leve no feltro com micro-estalo orgânico
-      const vol = 0.13 + Math.random() * 0.035;
-      this._ruido(0.058, vol, 1950 * j, 1050 * j, 'bandpass', 1.1, 0, 0.006);
-      this._ruido(0.016, vol * 0.45, 3400 * j, 2200 * j, 'bandpass', 1.8, 0.028, 0.002);
+  // Desligar o som também cala o que ainda estiver soando
+  ajustar() {
+    if (!this.ctx || !this._mestre) return;
+    this._mestre.gain.setTargetAtTime(cfg.som ? 0.5 : 0, this.ctx.currentTime, 0.01);
+    if (cfg.som) this.preparar();
+  },
+  // Grava as versões aos poucos, nos momentos de folga
+  preparar() {
+    if (this._prep || !cfg.som) return;
+    this._prep = true;
+    const fila = [];
+    for (let v = 0; v < 6; v++) for (const nome of Estudio.nomes) if (v < Estudio.versoes(nome)) fila.push([nome, v]);
+    const folga = f => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 30));
+    const passo = () => {
+      const item = fila.shift();
+      if (!item) return;
+      this._versao(item[0], item[1]);
+      folga(passo);
+    };
+    folga(passo);
+  },
+  _versao(nome, v) {
+    const lista = this._gravados[nome] || (this._gravados[nome] = []);
+    return lista[v] || (lista[v] = { canais: Estudio.gravar(nome, v), buf: null });
+  },
+  _buffer(nome, v) {
+    const g = this._versao(nome, v);
+    if (!g.buf) {
+      g.buf = this.ctx.createBuffer(2, g.canais[0].length, Estudio.TX);
+      g.canais.forEach((c, k) => g.buf.getChannelData(k).set(c));
+      g.canais = null;
     }
+    return g.buf;
   },
-  _estaloFicha(quando = 0, vol = 0.08, brilho = 1) {
-    const j = (0.9 + Math.random() * 0.22) * brilho;
-    // Harmônicos curtos inarmônicos simulando choque de fichas de cerâmica/argila
-    this.tom(2450 * j, 0.032, 'sine', vol * 0.72, quando);
-    this.tom(3920 * j, 0.026, 'triangle', vol * 0.48, quando);
-    this.tom(5550 * j, 0.018, 'sine', vol * 0.28, quando);
-    this._ruido(0.01, vol * 0.65, 4800 * j, 3200 * j, 'highpass', 0.8, quando, 0.001);
+  // lado: -1 (esquerda) a 1 (direita); varia: quanto a velocidade muda de um toque para outro
+  _tocar(nome, { atraso = 0, vol = 1, lado = 0, varia = 0.05 } = {}) {
+    if (!cfg.som || !this.ctx || !this._saida) return null;
+    const agora = performance.now();
+    // Com o áudio suspenso, os sons se acumulariam e sairiam todos juntos na volta
+    if (this.ctx.state !== 'running' && agora - this._acordou > 800) return null;
+    const u = this._uso[nome] || (this._uso[nome] = { t: -1e9, calor: 0, ultima: -1 });
+    if (agora - u.t < 25) return null;
+    // Repetido em sequência, vai ficando mais baixo; volta ao normal em cerca de um segundo
+    u.calor = u.calor * Math.exp((u.t - agora) / 450) + 1;
+    u.t = agora;
+    const total = Estudio.versoes(nome), prontas = [];
+    for (let v = 0; v < total; v++) if (this._gravados[nome] && this._gravados[nome][v] && (v !== u.ultima || total === 1)) prontas.push(v);
+    const v = prontas.length ? prontas[Math.floor(Math.random() * prontas.length)] : (u.ultima + 1) % total;
+    u.ultima = v;
+    const s = this.ctx.createBufferSource(), g = this.ctx.createGain();
+    s.buffer = this._buffer(nome, v);
+    s.playbackRate.value = 1 + (Math.random() * 2 - 1) * varia;
+    g.gain.value = vol * (0.88 + Math.random() * 0.12) / (1 + 0.16 * (u.calor - 1));
+    s.connect(g);
+    if (lado && this.ctx.createStereoPanner) {
+      const p = this.ctx.createStereoPanner();
+      p.pan.value = Math.max(-1, Math.min(1, lado)) * 0.4;
+      g.connect(p).connect(this._saida);
+    } else g.connect(this._saida);
+    s.start(this.ctx.currentTime + atraso);
+    return { s, g };
   },
-  ficha(tipo = 'call') {
-    if (tipo === 'allin') {
-      this._ruido(0.15, 0.14, 1500, 680, 'bandpass', 0.9, 0, 0.012);
-      this.tom(130, 0.11, 'sine', 0.12, 0.04, 54);
-      for (let k = 0; k < 6; k++) this._estaloFicha(0.02 + k * 0.032 + Math.random() * 0.01, 0.085, 0.92 + k * 0.04);
-    } else if (tipo === 'raise') {
-      for (let k = 0; k < 3; k++) this._estaloFicha(k * 0.036 + Math.random() * 0.008, 0.085, 0.95 + k * 0.05);
-    } else {
-      this._estaloFicha(0, 0.08, 1);
-      this._estaloFicha(0.038, 0.055, 1.08);
-    }
+  // Só uma frase por vez: a nova apaga a anterior com suavidade
+  _tocarFrase(nome, atraso = 0) {
+    const agora = performance.now(), ant = this._frase;
+    // Ganhar um pote e perder outro no mesmo instante (mão pulada): fica a vitória
+    if (ant && nome.startsWith('derrota') && ant.nome.startsWith('vitoria') && agora - ant.t < 300) return;
+    const toque = this._tocar(nome, { atraso, varia: 0 });
+    if (!toque) return;
+    if (ant) { ant.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.06); ant.s.stop(this.ctx.currentTime + 0.5); }
+    this._frase = { nome, t: agora, ...toque };
   },
-  fichas() {
-    this._ruido(0.14, 0.1, 1350, 820, 'bandpass', 0.9, 0, 0.012);
-    for (let k = 0; k < 5; k++) this._estaloFicha(k * 0.038 + Math.random() * 0.012, 0.075, 0.92 + k * 0.045);
+  embaralhar() { this._tocar('embaralhar'); },
+  // 'dar': carta fechada; 'mesa': carta comunitária, que vira ao pousar (atraso); 'virar': cartas reveladas
+  carta(tipo = 'dar', { lado = 0, atraso = 0 } = {}) {
+    if (tipo === 'virar') this._tocar('revelar');
+    else if (tipo === 'mesa') { this._tocar('dar', { vol: 0.8 }); this._tocar('virar', { atraso: Math.max(0, atraso - 0.045) }); }
+    else this._tocar('dar', { lado });
   },
-  vitoria() { [523, 659, 784, 1047].forEach((f, k) => this.tom(f, 0.22, 'triangle', 0.11, k * 0.085)); },
-  derrota() { [392, 330, 262].forEach((f, k) => this.tom(f, 0.24, 'sine', 0.09, k * 0.11)); },
-  vez() { this.tom(880, 0.11, 'sine', 0.085); this.tom(1320, 0.13, 'sine', 0.06, 0.085); },
-  fold() {
-    // Cartas deslizando de volta ao centro (muck)
-    const j = 0.92 + Math.random() * 0.16;
-    this._ruido(0.11, 0.15, 1550 * j, 620 * j, 'bandpass', 0.95, 0, 0.01);
-  },
-  check() {
-    // Duas batidinhas secas na mesa ("toc-toc")
-    [0, 0.105].forEach((q, k) => {
-      const f = (k === 0 ? 152 : 144) * (0.96 + Math.random() * 0.08);
-      this.tom(f, 0.048, 'sine', 0.14, q, 68);
-      this._ruido(0.024, 0.085, 480, 220, 'lowpass', 0.7, q, 0.002);
-    });
-  },
+  ficha(tipo = 'call', lado = 0) { this._tocar(tipo, { lado }); },
+  fichas(tipo = 'pote', lado = 0) { this._tocar(tipo, { lado, atraso: tipo === 'pote' ? 0.08 : 0 }); },
+  fold(lado = 0) { this._tocar('fold', { lado }); },
+  check(lado = 0) { this._tocar('check', { lado, varia: 0.03 }); },
+  vez() { this._tocarFrase('vez', 0.2); },   // depois das fichas ou cartas de quem acabou de agir
+  vitoria(fim = false) { this._tocarFrase(fim ? 'vitoriaFinal' : 'vitoria'); },
+  derrota(fim = false) { this._tocarFrase(fim ? 'derrotaFinal' : 'derrota'); },
 };
 
 // =====================================================================
@@ -1958,6 +2150,8 @@ const vel = () => (ui.modoFora === 'pular' ? 0 : ui.modoFora === 'acelerar' ? 0.
 const emAposta = () => G && ['preflop', 'flop', 'turn', 'river'].includes(G.fase);
 const humanoForaDaMao = () => !!(G && emAposta() && G.jog[0].desistiu && !G.jog[0].fora && vivos(G).length > 1);
 const assentoEl = i => assentosEl.querySelector(`.assento[data-i="${i}"]`);
+// Posição do assento na mesa, de -1 (esquerda) a 1 (direita): o som vem do lado de quem age
+const ladoDe = i => (ui.geom[i] ? clamp(ui.geom[i].bx / (area.clientWidth || 1) * 2 - 1, -1, 1) : 0);
 const apostaEl = i => assentosEl.querySelector(`.aposta[data-i="${i}"]`);
 
 function destaqueAtual() {
@@ -2543,7 +2737,7 @@ async function animarDistribuicao(id) {
     const atraso = k++ * 85 * vel();
     promessas.push(sleep(atraso).then(() => {
       if (id !== ui.laco) return;
-      Som.carta('dar');
+      Som.carta('dar', { lado: ladoDe(j) });
       const alvo = pontoDe(assentoEl(j).querySelector('.cartas'));
       return voar(htmlCarta(-1, j === 0 ? 'grande' : ''), origem, alvo, 260 * vel(), volta ? 14 : -16);
     }).then(() => { if (id !== ui.laco) return; ui.visiveis[j]++; renderAssento(G.jog[j]); }));
@@ -2558,7 +2752,7 @@ async function animarMesa(id) {
     if (ui.modoFora === 'pular' && G.jog[0].desistiu) break;
     const vaga = $('#board').children[k];
     const de = ui.geom[G.dealer] ? { x: ui.geom[G.dealer].dx, y: ui.geom[G.dealer].dy } : { x: area.clientWidth / 2, y: 0 };
-    Som.carta('mesa', k);
+    Som.carta('mesa', { atraso: 0.26 * vel() });
     await voar(htmlCarta(-1, 'mesa'), de, pontoDe(vaga), 260 * vel(), -12);
     ui.mesaVis = k + 1;
     renderMesa(true);
@@ -2603,10 +2797,10 @@ function executar(i, acao) {
   if (!p.humano && acao.pensou) G.mh.pensamentos[k] = acao.pensou;
   if (aval) { aval.ev = k; G.mh.decisoes.push(aval); registrarAprendizado(aval); }
   // som e animação das fichas
-  if (r.tipo === 'fold') Som.fold();
-  else if (r.tipo === 'check') Som.check();
+  if (r.tipo === 'fold') Som.fold(ladoDe(i));
+  else if (r.tipo === 'check') Som.check(ladoDe(i));
   else {
-    Som.ficha(p.allin || r.tipo === 'allin' ? 'allin' : r.tipo === 'raise' ? 'raise' : 'call');
+    Som.ficha(p.allin || r.tipo === 'allin' ? 'allin' : r.tipo === 'raise' ? 'raise' : 'call', ladoDe(i));
     if (ui.geom[i] && p.aposta > antes) {
       const s = assentoEl(i);
       voar(htmlFicha(p.aposta), pontoDe(s.querySelector('.caixa')), { x: ui.geom[i].bx, y: ui.geom[i].by }, 260 * vel());
@@ -2645,7 +2839,7 @@ async function vitoriaSemShowdown(id) {
   msgMesa(`${esc(w.nome)} leva ${fmt(r.valor)} — todos desistiram`);
   render();
   if (!pulado) await animarPremio([r.i], r.valor, id);
-  else Som.fichas();
+  else Som.fichas('premio', ladoDe(r.i));
   ui.potesFixos = [];
   ui.fichasExib = null;
   if (r.i === 0) Som.vitoria();
@@ -2655,7 +2849,7 @@ async function vitoriaSemShowdown(id) {
 }
 async function animarPremio(venc, valor, id) {
   const de = pontoDe($('#potes'));
-  Som.fichas();
+  Som.fichas('premio', venc.length === 1 ? ladoDe(venc[0]) : 0);
   await Promise.all(venc.map(i => voar(htmlFicha(valor), de, pontoDe(assentoEl(i).querySelector('.caixa')), 480 * vel())));
   await esperar(100 * vel(), id);
 }
@@ -2713,7 +2907,7 @@ async function fazerShowdown(id) {
     render();
     if (pt.venc.includes(0)) Som.vitoria(); else if (pt.eleg.includes(0)) Som.derrota();
     if (!pulado) await animarPremio(pt.venc, pt.valor, id);
-    else if (k === 0) Som.fichas();
+    else if (k === 0) Som.fichas('premio');
     for (const i in pt.div) ui.fichasExib[i] += pt.div[i];
     ui.potesFixos.splice(k, 1);
     render();
@@ -2867,7 +3061,7 @@ function mostrarFim() {
   G.fase = 'acabou';
   ui.laco++;
   $('#telaFim').classList.remove('oculto');
-  if (venceu) Som.vitoria(); else Som.derrota();
+  if (venceu) Som.vitoria(true); else Som.derrota(true);
 }
 
 // =====================================================================
@@ -3585,7 +3779,7 @@ function lerCfgTela() {
   salvarCfg(); sincronizarCfgTela(); atualizarSom(); aplicarBaralho();
 }
 document.querySelectorAll('#telaInicio input, #telaInicio select').forEach(el => el.addEventListener('input', lerCfgTela));
-function atualizarSom() { $('#btSom').innerHTML = cfg.som ? ICO.somOn : ICO.somOff; }
+function atualizarSom() { $('#btSom').innerHTML = cfg.som ? ICO.somOn : ICO.somOff; Som.ajustar(); }
 $('#btSom').onclick = () => { cfg.som = !cfg.som; salvarCfg(); atualizarSom(); sincronizarCfgTela(); Som.iniciar(); };
 
 function entrarNaMesa() {
@@ -3721,6 +3915,7 @@ window.addEventListener('pagehide', () => { if (G && G.fase !== 'acabou') salvar
 sincronizarCfgTela();
 aplicarBaralho();
 atualizarSom();
+Som.preparar();
 alternarLog(iface.log && innerWidth > 760);
 $('#btRetomar').classList.toggle('oculto', !ler(CH.partida, null));
 $('#cfgAprender').addEventListener('change', () => { $('#cfgNivel').disabled = !$('#cfgAprender').checked; });
