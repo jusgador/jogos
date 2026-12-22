@@ -189,7 +189,7 @@
 
   /* Seletor de Reinos e Fases */
   .reino-tabs {
-    display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px;
+    display: grid; gap: 5px; /* colunas em renderizarSeletorFases: duas linhas */
     margin-bottom: 8px; flex-shrink: 0;
   }
   .reino-tab {
@@ -316,10 +316,10 @@
         <span class="orbe-demo" style="background:radial-gradient(circle at 32% 28%, #ecc1ff, #be42ff 48%, #5b0996)"></span>
       </div>
       <h1 class="titulo-logo">BOLHAS ARCANAS</h1>
-      <p class="subtitulo">5 Reinos · 25 Fases Táticas · Chefes · Modo Infinito · Desafio Diário</p>
+      <p class="subtitulo">6 Reinos · 30 Fases Táticas · Chefes · Modo Infinito · Desafio Diário</p>
 
       <div class="stats-strip">
-        <div class="stat-box"><div class="stat-val" id="st-estrelas">0 / 75</div><div class="stat-lbl">Estrelas</div></div>
+        <div class="stat-box"><div class="stat-val" id="st-estrelas">0 / 90</div><div class="stat-lbl">Estrelas</div></div>
         <div class="stat-box"><div class="stat-val" id="st-infinito">0</div><div class="stat-lbl">Recorde Infinito</div></div>
         <div class="stat-box"><div class="stat-val" id="st-diario">0</div><div class="stat-lbl">Sequência Diária</div></div>
       </div>
@@ -337,7 +337,7 @@
             <span>Escolher Reino e Fase</span>
             <span class="btn-sub">Clássico, Resgate, Quebra-Cabeça, Sobrevivência e Chefes</span>
           </span>
-          <span class="badge">25 FASES</span>
+          <span class="badge">30 FASES</span>
         </button>
         <button class="btn-secundario" id="btn-diario">
           <span class="btn-col">
@@ -367,7 +367,7 @@
         <button class="btn-topo" id="btn-voltar-menu">← Menu</button>
         <div style="display:flex;align-items:center;gap:8px">
           <button class="btn-topo" id="btn-modo-livre" title="Liberar acesso a qualquer fase para experimentar">🔓 Livre: Off</button>
-          <span style="font-weight:800;color:var(--ouro);font-size:14px" id="fases-estrelas-tot">★ 0 / 75</span>
+          <span style="font-weight:800;color:var(--ouro);font-size:14px" id="fases-estrelas-tot">★ 0 / 90</span>
         </div>
       </div>
       <div class="reino-tabs" id="reino-tabs"></div>
@@ -389,6 +389,8 @@
         <div class="guia-box"><strong>★ Estrela Aprisionada (Resgate)</strong>Estoure a bolha dela ou derrube-a numa avalanche para resgatá-la!</div>
         <div class="guia-box"><strong>💣 Bomba & ⚡ Raio no Tabuleiro</strong>Acerte diretamente com o disparo ou estoure um grupo vizinho para detonar reações em cadeia!</div>
         <div class="guia-box"><strong>🦎 Camaleão & ☣ Miasma</strong>Camaleão muda de cor a cada disparo. Miasma espalha corrupção se você errar um tiro sem estourar — priorize eliminá-lo!</div>
+        <div class="guia-box"><strong>⏱ Bolha-Relógio</strong>O número cai a cada tiro seu. Estoure ou derrube a bolha antes do zero, senão ela vira aço, que ainda conta para limpar a fase e só sai caindo ou explodindo!</div>
+        <div class="guia-box"><strong>🎯 Sequência Fixa</strong>Em alguns Quebra-Cabeças os tiros vêm sempre na mesma ordem, mostrada embaixo. Decore, planeje e troque de orbe na hora certa!</div>
         <div class="guia-box"><strong>👑 Guardiões (Chefes)</strong>Cada 5ª fase tem um Núcleo Guardião no topo. Estoure grupos encostados nele, acerte feitiços ou cause grandes avalanches para derrubar sua vida!</div>
       </div>
     </section>
@@ -449,6 +451,7 @@
       <div class="legenda-row"><span class="bolinha-ico" style="background:radial-gradient(circle at 35% 30%,#aef,#1b59ff)">⚡</span><span><b>Raio:</b> no mapa, limpa toda a linha</span></div>
       <div class="legenda-row"><span class="bolinha-ico" style="background:conic-gradient(#ff3344,#ffbb11,#22dd44,#00d4ff,#c244ff,#ff3344)">?</span><span><b>Camaleão:</b> muda de cor a cada tiro</span></div>
       <div class="legenda-row"><span class="bolinha-ico" style="background:radial-gradient(circle at 35% 30%,#b8ff6e,#2b0b3d)">☣</span><span><b>Miasma:</b> espalha se errar tiro</span></div>
+      <div class="legenda-row"><span class="bolinha-ico" style="background:radial-gradient(circle at 35% 30%,#ffe9b0,#8a5a14);color:#2a1800">5</span><span><b>Relógio:</b> vira aço quando zera</span></div>
     </div>
     <h3>Objetivo Atual</h3>
     <div class="dica-item" id="lateral-objetivo">Escolha uma fase na Campanha, enfrente o Desafio Diário ou jogue no Modo Infinito.</div>
@@ -527,8 +530,13 @@ const REINOS = [
   },
   {
     id: 4, nome: 'Observatório Astral',
-    desc: 'O ápice tático! Todas as mecânicas reunidas até o confronto final contra o Arquiteto Astral.',
+    desc: 'O ápice tático! Todas as mecânicas reunidas até o confronto com o Arquiteto Astral.',
     bgTop: '#130b3d', bgMid: '#090624', bgBot: '#040212', aura: 'rgba(110, 145, 255, 0.25)', particula: '#ffe999',
+  },
+  {
+    id: 5, nome: 'Relojoaria do Tempo',
+    desc: 'Cada tiro é um tique! Estoure as Bolhas-Relógio antes do zero, ou elas viram aço.',
+    bgTop: '#33260c', bgMid: '#1d1507', bgBot: '#0d0903', aura: 'rgba(255, 200, 95, 0.18)', particula: '#ffd98a',
   },
 ];
 
@@ -1135,6 +1143,24 @@ const SFX = {
     tocarVoz(ctx, { freq: 620, freqFim: 990, dur: 0.11, tipo: 'sine', vol: 0.085, pan, rev: 0.32 });
   },
 
+  relogioTique() {
+    const ctx = garantirAudio();
+    if (!ctx || !podeTocar('relogioTique', 0.12)) return;
+    // Escape de relógio: dois estalos secos de latão, bem baixos
+    tocarRuidoFx(ctx, { dur: 0.022, vol: 0.07, rosa: false, filtroTipo: 'bandpass', filtroHz: 3100, filtroQ: 5, rev: 0.12 });
+    tocarVoz(ctx, { freq: 1480, freqFim: 1180, dur: 0.03, tipo: 'triangle', vol: 0.035, atraso: 0.09, rev: 0.16 });
+  },
+
+  relogioPara(x = W / 2) {
+    const ctx = garantirAudio();
+    if (!ctx || !podeTocar('relogioPara', 0.1)) return;
+    const pan = xParaPan(x);
+    // Engrenagem que trava: rangido curto e batida metálica abafada
+    tocarRuidoFx(ctx, { dur: 0.11, vol: 0.12, rosa: true, filtroTipo: 'bandpass', filtroHz: 1500, filtroFim: 420, filtroQ: 3.2, pan, rev: 0.18 });
+    tocarVoz(ctx, { freq: 410, freqFim: 385, dur: 0.24, tipo: 'triangle', vol: 0.095, atraso: 0.07, filtroTipo: 'lowpass', filtroHz: 1700, pan, rev: 0.34 });
+    tocarVoz(ctx, { freq: 172, freqFim: 120, dur: 0.14, tipo: 'sine', vol: 0.13, atraso: 0.07, pan });
+  },
+
   tetoDesce() {
     const ctx = garantirAudio();
     if (!ctx || !podeTocar('tetoDesce', 0.18)) return;
@@ -1229,11 +1255,12 @@ const SFX = {
 };
 
 // ============================================================================
-// 4. DESIGN DAS 25 FASES (5 REINOS · VARIEDADE REAL DE MECÂNICAS E LAYOUTS)
+// 4. DESIGN DAS 30 FASES (6 REINOS · VARIEDADE REAL DE MECÂNICAS E LAYOUTS)
 // ============================================================================
 // Notação por célula:
 //  . = vazio | C,R,G,Y,P,M = cores | RG,CY,etc = Dupla Cor (Yin-Yang)
 //  # = Acorrentada | * = Congelada | ! = Estrela-Alvo
+//  1 a 9 = Bolha-Relógio (R5 vira aço depois de 5 tiros; com ! a estrela fica presa no aço)
 //  S = Aço | B = Bomba | L = Raio | X = Camaleão | V = Miasma | K = Núcleo do Chefe
 
 const FASES = [
@@ -1571,7 +1598,7 @@ const FASES = [
     id: 25, reino: 4, nome: 'O Arquiteto Astral', tipo: 'boss', tiros: 32, manaIni: 25,
     bossNome: 'Arquiteto Astral', bossHp: 26, bossCiclo: 3, bossPoder: 'astral',
     star2: 13000, star3: 20500,
-    dica: 'CHEFE FINAL! Alterna Correntes, Gelo e Camaleão a cada 3 tiros. Use todos os seus Feitiços!',
+    dica: 'CHEFE! Alterna Correntes, Gelo e Camaleão a cada 3 tiros. Use todos os seus Feitiços!',
     mapa: [
       'P P . . K K K . . M M',
       'P# S . C* Y* C* . S M#',
@@ -1581,7 +1608,78 @@ const FASES = [
       '. . . R R Y Y R R . .',
     ],
   },
+
+  // ==================== REINO 6: RELOJOARIA DO TEMPO ====================
+  // Sem aço na linha 0: relógio parado encostado nele nunca cairia, e a fase ficaria sem saída
+  {
+    id: 26, reino: 5, nome: 'Primeiro Tique', tipo: 'clear', tiros: 20, manaIni: 10,
+    star2: 6800, star3: 7400,
+    dica: 'O número cai a cada tiro e, no zero, a bolha vira aço! Aço de relógio só sai caindo ou explodindo.',
+    mapa: [
+      'C C R R R G G G Y Y Y',
+      'C C R R . G G . Y Y',
+      '. C R6 R . G . Y6 Y C .',
+      '. C G6 . Y Y . R6 C .',
+      '. . G G . Y . R R . .',
+      '. . G . . . . R . .',
+    ],
+  },
+  {
+    id: 27, reino: 5, nome: 'Estrelas em Contagem', tipo: 'rescue', tiros: 21, manaIni: 10,
+    star2: 7000, star3: 8200,
+    dica: 'Resgate as 5 Estrelas! Se o relógio de uma delas zerar, só avalanche ou explosão a soltam.',
+    mapa: [
+      'C C! C R R . P P Y! Y Y',
+      'C5 C R . G G . P Y5 Y',
+      '. R G6! G . S . G P6! P .',
+      '. R G . Y Y . C P .',
+      '. . Y Y! Y . C C . . .',
+      '. . . C7 . . R7 . . .',
+    ],
+  },
+  {
+    id: 28, reino: 5, nome: 'Engrenagem Presa', tipo: 'puzzle', tiros: 11, manaIni: 0,
+    fila: 'PRYCGPRYGCPR',
+    star2: 3500, star3: 4100,
+    dica: 'QUEBRA-CABEÇA: a sequência de tiros é sempre a mesma e aparece embaixo. Planeje antes que os relógios parem!',
+    mapa: [
+      'C C Y Y R R R Y Y G G',
+      'C6 . Y S R R S Y . G6',
+      '. P P S . B . S P P .',
+      '. P7 . . . S . . P7 .',
+      '. R R . . . . . G G .',
+    ],
+  },
+  {
+    id: 29, reino: 5, nome: 'Meia-Noite', tipo: 'survival', tiros: 22, manaIni: 15, descentEvery: 4,
+    star2: 6600, star3: 7400,
+    dica: 'SOBREVIVÊNCIA! O teto desce a cada 4 tiros, e relógio parado vira peso morto. Corte por cima!',
+    mapa: [
+      'P P C C G G G C C R R',
+      'P Y C . G G . C Y R',
+      'Y Y . C5 G . G C5 . Y Y',
+      '. R R4 . B . P4 P . .',
+      '. . R R . . . P P . .',
+      '. . . Y6 . . . Y6 . .',
+    ],
+  },
+  {
+    id: 30, reino: 5, nome: 'O Relojoeiro', tipo: 'boss', tiros: 32, manaIni: 20,
+    bossNome: 'Relojoeiro', bossHp: 20, bossCiclo: 4, bossPoder: 'clock',
+    star2: 6000, star3: 7300,
+    dica: 'CHEFE! A cada 4 tiros ele põe relógio em 2 bolhas. Estoure-as logo, antes que virem um escudo de aço!',
+    mapa: [
+      'Y Y . . K K K . . C C',
+      'Y P7 . S C7 C S . P7 C',
+      'R P P . G G G . P P R',
+      'R R . L Y Y . . R R',
+      '. . B Y Y . G G B . .',
+    ],
+  },
 ];
+
+// O progresso para na última fase que existia: quem já a venceu ganha acesso às novas
+while (progresso.desbloqueada < FASES.length && progresso.estrelas[progresso.desbloqueada]) progresso.desbloqueada++;
 
 // ============================================================================
 // 5. GERADOR DETERMINÍSTICO PARA DESAFIO DIÁRIO
@@ -1775,8 +1873,10 @@ function parseToken(tok) {
   if (tok === 'V') return { kind: 'miasma', color: -1 };
   if (tok === 'K') return { kind: 'boss', color: -1 };
 
-  let chained = false, frozen = false, target = false;
+  let chained = false, frozen = false, target = false, timer = 0;
   let core = tok;
+  const dig = core.match(/\d/);
+  if (dig) { timer = Number(dig[0]); core = core.replace(dig[0], ''); }
   if (core.includes('#')) { chained = true; core = core.replace('#', ''); }
   if (core.includes('*')) { frozen = true; core = core.replace('*', ''); }
   if (core.includes('!')) { target = true; core = core.replace('!', ''); }
@@ -1786,11 +1886,11 @@ function parseToken(tok) {
       kind: 'dual',
       color: COD_PARA_ID[core[0]],
       color2: COD_PARA_ID[core[1]],
-      chained, frozen, target,
+      chained, frozen, target, timer, timerIni: timer,
     };
   }
   const cId = COD_PARA_ID[core[0]] ?? 0;
-  return { kind: 'normal', color: cId, chained, frozen, target };
+  return { kind: 'normal', color: cId, chained, frozen, target, timer, timerIni: timer };
 }
 
 function celulaTemCor(cell, cor) {
@@ -2000,6 +2100,47 @@ function desenharEstrelaAlvo(ctx, x, y, r, tempo) {
   ctx.restore();
 }
 
+// Mostrador da Bolha-Relógio: número de tiros que faltam e arco do tempo restante
+function desenharRelogio(ctx, cell, x, y, tempo) {
+  const canto = cell.target || cell.chained; // não cobre a estrela nem as correntes
+  const cx = canto ? x + 9 : x;
+  const cy = canto ? y + 9 : y;
+  const rr = canto ? 8.5 : 10.5;
+  const urgente = cell.timer <= 2;
+  const pulso = urgente ? 0.5 + 0.5 * Math.sin(tempo * 9) : 0;
+  ctx.save();
+  ctx.fillStyle = urgente ? `rgb(${90 + Math.round(pulso * 110)}, 14, 22)` : 'rgba(24, 14, 4, 0.9)';
+  ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(255, 226, 160, 0.28)';
+  ctx.beginPath(); ctx.arc(cx, cy, rr - 0.6, 0, Math.PI * 2); ctx.stroke();
+  const frac = Math.min(1, cell.timer / (cell.timerIni || cell.timer));
+  ctx.strokeStyle = urgente ? '#ff8a8a' : '#ffd77a';
+  ctx.beginPath(); ctx.arc(cx, cy, rr - 0.6, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `900 ${canto ? 11 : 13}px system-ui`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(String(cell.timer), cx, cy + 0.8);
+  ctx.restore();
+}
+
+// Aço que nasceu de um relógio parado: ponteiros travados à meia-noite
+function desenharRelogioParado(ctx, x, y) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(40, 26, 10, 0.78)';
+  ctx.beginPath(); ctx.arc(x, y, 10.5, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#c99a4a';
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+  ctx.strokeStyle = '#ffe3a8';
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x - 1, y + 2); ctx.lineTo(x - 1, y - 7);
+  ctx.moveTo(x + 1.6, y + 2); ctx.lineTo(x + 1.6, y - 4);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function desenharCelula(ctx, cell, x, y, tempo, scale = 1) {
   if (!cell) return;
   ctx.save();
@@ -2032,6 +2173,7 @@ function desenharCelula(ctx, cell, x, y, tempo, scale = 1) {
   } else if (cell.kind === 'steel') {
     const sp = spriteAco();
     ctx.drawImage(sp, x - off, y - off, off * 2, off * 2);
+    if (cell.parado && !cell.target) desenharRelogioParado(ctx, x, y);
   } else if (cell.kind === 'bomb') {
     desenharEsferaBase(ctx, x, y, R, '#ffb066', '#d62828', '#330606');
     const p = 0.5 + 0.5 * Math.sin(tempo * 10);
@@ -2084,15 +2226,16 @@ function desenharCelula(ctx, cell, x, y, tempo, scale = 1) {
     const c = CORES[cell.color];
     if (c) {
       ctx.fillStyle = 'rgba(255,255,255,0.88)';
-      ctx.font = 'bold 13px system-ui';
+      ctx.font = cell.timer ? 'bold 9px system-ui' : 'bold 13px system-ui';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(c.sym, x, y + 1);
+      ctx.fillText(c.sym, x, cell.timer ? y - R * 0.74 : y + 1);
     }
   }
 
   if (cell.chained) desenharCorrentes(ctx, x, y, R);
   if (cell.frozen) desenharGelo(ctx, x, y, R);
   if (cell.target) desenharEstrelaAlvo(ctx, x, y, R, tempo);
+  if (cell.timer > 0) desenharRelogio(ctx, cell, x, y, tempo);
 
   ctx.restore();
 }
@@ -2134,6 +2277,7 @@ const estado = {
   // Canhão e fila
   atual: null, // { kind: 'normal'|'bomb'|'rainbow'|'fireball'|'lightning', color }
   proxima: null,
+  filaIdx: 0, // posição na sequência fixa (fases com `fila`)
   feiticoAtivo: null, // id do feitiço armado para o próximo tiro
   salvoAntesFeitico: null,
   angulo: -Math.PI / 2,
@@ -2207,6 +2351,15 @@ function usarMiraCurta() {
   return estado.modo === 'campanha' && estado.fase.reino >= 3 && estado.fase.tipo !== 'puzzle';
 }
 
+// Quebra-cabeças com `fila` têm sequência fixa de tiros: a mesma a cada tentativa
+function proximoOrbe() {
+  const fila = estado.fase && estado.fase.fila;
+  if (!fila) return sortearOrbe();
+  const cod = fila[estado.filaIdx % fila.length];
+  estado.filaIdx++;
+  return { kind: 'normal', color: COD_PARA_ID[cod] };
+}
+
 function sortearOrbe() {
   const ativas = coresAtivasNoTabuleiro();
   if (ativas.length === 0) return { kind: 'normal', color: 0 };
@@ -2224,14 +2377,18 @@ function sortearOrbe() {
 function validarOrbesNaFila() {
   const ativas = coresAtivasNoTabuleiro();
   if (ativas.length === 0) return;
+  // Na sequência fixa a cor que já saiu do tabuleiro é trocada sem sorteio
+  const novaCor = () => estado.fase && estado.fase.fila
+    ? Math.min(...ativas)
+    : ativas[Math.floor(Math.random() * ativas.length)];
   const ajustar = (orb) => {
     if (!orb || (orb.kind !== 'normal' && orb.kind !== 'dual')) return;
     if (orb.kind === 'normal' && !ativas.includes(orb.color)) {
-      orb.color = ativas[Math.floor(Math.random() * ativas.length)];
+      orb.color = novaCor();
     } else if (orb.kind === 'dual') {
       if (!ativas.includes(orb.color) && !ativas.includes(orb.color2)) {
         orb.kind = 'normal';
-        orb.color = ativas[Math.floor(Math.random() * ativas.length)];
+        orb.color = novaCor();
         delete orb.color2;
       }
     }
@@ -2289,8 +2446,9 @@ function iniciarFase(faseObj, modo = 'campanha') {
     }
   }
 
-  estado.atual = sortearOrbe();
-  estado.proxima = sortearOrbe();
+  estado.filaIdx = 0;
+  estado.atual = proximoOrbe();
+  estado.proxima = proximoOrbe();
   estado.tela = 'jogando';
   esconderOverlays();
   atualizarPainelLateral();
@@ -2540,7 +2698,7 @@ function disparar() {
     estado.salvoAntesFeitico = null;
   } else {
     estado.atual = estado.proxima;
-    estado.proxima = sortearOrbe();
+    estado.proxima = proximoOrbe();
   }
 
   if (estado.modo !== 'infinito') estado.tirosRestantes--;
@@ -3048,6 +3206,9 @@ function aplicarEfeitosDeTurno(houveAcerto) {
     }
   }
 
+  // 1b) Relógios contam o tiro; no zero a bolha vira aço
+  avancarRelogios();
+
   // 2) Miasma se espalha se o tiro não estourou nada!
   if (!houveAcerto) {
     const alvos = [];
@@ -3107,6 +3268,25 @@ function aplicarEfeitosDeTurno(houveAcerto) {
   }
 }
 
+function avancarRelogios() {
+  let algum = false;
+  for (let r = 0; r < estado.grid.length; r++) {
+    for (let c = 0; c < estado.grid[r].length; c++) {
+      const cell = estado.grid[r][c];
+      if (!cell || !cell.timer) continue;
+      algum = true;
+      cell.timer--;
+      if (cell.timer > 0) continue;
+      estado.grid[r][c] = { kind: 'steel', color: -1, parado: true, target: cell.target };
+      const p = celulaParaXY(r, c, estado.parity, estado.topY);
+      SFX.relogioPara(p.x);
+      criarParticulas(p.x, p.y, '#e0b060', 12, 150);
+      adicionarTextoFlutuante(p.x, p.y - 12, 'VIROU AÇO!', '#ffd77a', 13, 0.95);
+    }
+  }
+  if (algum) SFX.relogioTique();
+}
+
 function executarPoderChefe() {
   const poder = estado.fase.bossPoder;
   const efetivo = poder === 'astral'
@@ -3134,6 +3314,14 @@ function executarPoderChefe() {
     return;
   }
 
+  // O Relojoeiro só escolhe bolhas que ainda não têm relógio
+  if (efetivo === 'clock') {
+    for (let i = candidatas.length - 1; i >= 0; i--) {
+      if (estado.grid[candidatas[i][0]][candidatas[i][1]].timer) candidatas.splice(i, 1);
+    }
+    if (candidatas.length === 0) return;
+  }
+
   const qtd = Math.min(2, candidatas.length);
   for (let i = 0; i < qtd; i++) {
     const idx = Math.floor(Math.random() * candidatas.length);
@@ -3142,11 +3330,12 @@ function executarPoderChefe() {
     const p = celulaParaXY(r, c, estado.parity, estado.topY);
     if (efetivo === 'chain') { cell.chained = true; criarParticulas(p.x, p.y, '#c8d6e8', 10, 140); }
     else if (efetivo === 'freeze') { cell.frozen = true; criarParticulas(p.x, p.y, '#9beeff', 10, 140); }
+    else if (efetivo === 'clock') { cell.timer = cell.timerIni = 5; criarParticulas(p.x, p.y, '#ffd77a', 10, 140); }
     else if (efetivo === 'chameleon') { cell.kind = 'chameleon'; criarParticulas(p.x, p.y, '#ffcb3d', 10, 140); }
     else if (efetivo === 'miasma') { estado.grid[r][c] = { kind: 'miasma', color: -1 }; criarParticulas(p.x, p.y, '#9dff4a', 10, 140); }
   }
   SFX.chefeAcao();
-  const rot = { chain: 'CORRENTES!', freeze: 'CONGELAR!', chameleon: 'ILUSÃO!', miasma: 'ESPOROS!' }[efetivo] || 'FEITIÇO!';
+  const rot = { chain: 'CORRENTES!', freeze: 'CONGELAR!', chameleon: 'ILUSÃO!', miasma: 'ESPOROS!', clock: 'TIQUE-TAQUE!' }[efetivo] || 'FEITIÇO!';
   adicionarTextoFlutuante(W / 2, estado.topY + 72, `${estado.fase.bossNome.toUpperCase()}: ${rot}`, '#ff94a8', 14, 1.15);
 }
 
@@ -3156,7 +3345,8 @@ function contarPoppaveisRestantes() {
     for (let c = 0; c < estado.grid[r].length; c++) {
       const cell = estado.grid[r][c];
       if (!cell) continue;
-      if (cell.kind !== 'steel' && cell.kind !== 'boss') qtd++;
+      // Relógio parado conta: senão bastaria esperar o tempo acabar para limpar a fase
+      if ((cell.kind !== 'steel' || cell.parado) && cell.kind !== 'boss') qtd++;
     }
   }
   return qtd;
@@ -3252,7 +3442,7 @@ function finalizarPartida(venceu, bonusTiros, motivo = '') {
   // Preencher overlay de fim
   document.getElementById('fim-titulo').textContent =
     estado.modo === 'infinito' ? 'Fim do Modo Infinito'
-    : venceu ? (estado.fase.id === FASES.length ? 'Reino Astral Conquistado!' : 'Fase Concluída!')
+    : venceu ? (estado.fase.id === FASES.length ? 'Campanha Concluída!' : estado.fase.tipo === 'boss' ? 'Reino Conquistado!' : 'Fase Concluída!')
     : 'Não foi desta vez!';
   document.getElementById('fim-sub').textContent =
     estado.modo === 'infinito' ? `Você sobreviveu até a Onda #${estado.ondaInfinita} · Recorde: ${dadosInfinito.recorde.toLocaleString('pt-BR')}`
@@ -3941,6 +4131,12 @@ function desenharHudInferior(ctx) {
   ctx.fillText(estado.modo === 'infinito' ? `COMBO ×${Math.max(1, estado.combo)}` : `TIROS: ${estado.tirosRestantes}`, 370, 730);
   ctx.restore();
 
+  // Sequência fixa: mostra os próximos tiros no lugar dos feitiços, que ali não valem
+  if (estado.fase && estado.fase.fila) {
+    desenharSequencia(ctx);
+    return;
+  }
+
   // 4 Botões de Feitiços Arcanos na base
   const bloqueado = feiticosDesativados();
   for (const b of FEITICO_BOTOES) {
@@ -3968,6 +4164,32 @@ function desenharHudInferior(ctx) {
     ctx.fillStyle = ativo ? '#ffe066' : '#c6b5e8';
     ctx.font = '700 10px system-ui';
     ctx.fillText(ativo ? 'ARMADO' : `${custo} mana`, b.x - b.w / 2 + 32, b.y + 8);
+    ctx.restore();
+  }
+}
+
+function desenharSequencia(ctx) {
+  const fila = estado.fase.fila;
+  ctx.save();
+  ctx.fillStyle = 'rgba(22, 6, 46, 0.72)';
+  ctx.strokeStyle = 'rgba(255, 215, 122, 0.45)';
+  ctx.lineWidth = 1.5;
+  roundRect(ctx, 14, 763, W - 28, 46, 12);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ffe3a8';
+  ctx.font = '800 11px system-ui';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText('DEPOIS', 26, 786);
+  ctx.restore();
+  // O orbe carregado e o próximo já aparecem acima
+  const faltam = Math.max(0, estado.tirosRestantes + (estado.tiro ? 1 : 0) - 2);
+  if (faltam === 0) return;
+  const ativas = coresAtivasNoTabuleiro();
+  for (let i = 0; i < Math.min(faltam, 11); i++) {
+    const cor = COD_PARA_ID[fila[(estado.filaIdx + i) % fila.length]];
+    ctx.save();
+    if (!ativas.includes(cor)) ctx.globalAlpha = 0.3;
+    desenharCelula(ctx, { kind: 'normal', color: cor }, 92 + i * 33, 786, estado.tempo, 0.7);
     ctx.restore();
   }
 }
@@ -4176,7 +4398,8 @@ function renderizarSeletorFases() {
   if (btnLivre) btnLivre.textContent = config.livre ? '🔓 Livre: On' : '🔓 Livre: Off';
   const tabs = document.getElementById('reino-tabs');
   tabs.innerHTML = '';
-  const nomesCurtos = ['Poções', 'Gelo', 'Forja', 'Mata', 'Astral'];
+  tabs.style.gridTemplateColumns = `repeat(${Math.ceil(REINOS.length / 2)}, 1fr)`;
+  const nomesCurtos = ['Poções', 'Gelo', 'Forja', 'Mata', 'Astral', 'Relógios'];
   REINOS.forEach((r, idx) => {
     const btn = document.createElement('button');
     btn.className = 'reino-tab' + (idx === reinoSelecionado ? ' ativo' : '');

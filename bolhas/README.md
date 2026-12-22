@@ -1,13 +1,13 @@
 # Bolhas Arcanas
 
-Shooter de bolhas tático em um único arquivo HTML, com 5 reinos temáticos, 25 fases artesanais, batalhas contra chefes, Desafio Diário e Modo Infinito.
+Shooter de bolhas tático em um único arquivo HTML, com 6 reinos temáticos, 30 fases artesanais, batalhas contra chefes, Desafio Diário e Modo Infinito.
 
 ## Modos de jogo
 
-- **Campanha (25 fases em 5 reinos):** alterna entre cinco estilos de objetivo para evitar repetição:
+- **Campanha (30 fases em 6 reinos):** alterna entre cinco estilos de objetivo para evitar repetição:
   - **Clássico:** limpe as bolhas usando cortes no topo e grandes avalanches.
   - **Resgate:** liberte todas as Estrelas aprisionadas (estourando ou derrubando).
-  - **Desafio (Quebra-Cabeça):** número enxuto de disparos com bombas e raios posicionados no tabuleiro.
+  - **Desafio (Quebra-Cabeça):** número enxuto de disparos com bombas e raios posicionados no tabuleiro. Fases com `fila` na tabela `FASES` têm sequência fixa de tiros, mostrada no lugar dos feitiços.
   - **Sobrevivência:** o teto desce periodicamente, exigindo ritmo e abertura de passagens.
   - **Chefe (a cada 5ª fase):** enfrente um Núcleo Guardião com barra de vida e poderes próprios.
 - **Desafio Diário:** gera um tabuleiro de 9 linhas (5–6 cores) e um modificador de desafio inédito todo dia (*Teto em Queda*, *Praga de Miasma*, *Mira Curta*, *Sobrecarga Arcana*, *Caça às Estrelas* ou *Duelo Puro*) com registro de sequência.
@@ -22,6 +22,7 @@ Shooter de bolhas tático em um único arquivo HTML, com 5 reinos temáticos, 25
 - **Bomba e Raio no tabuleiro:** detonam reações em cadeia ao serem atingidos diretamente pelo disparo ou quando há estouros (combinações) adjacentes.
 - **Camaleão:** muda de cor a cada disparo.
 - **Miasma:** contamina uma bolha vizinha quando um disparo não estoura nada; estoure ao lado para eliminá-lo.
+- **Relógio:** o número cai a cada disparo e, no zero, a bolha vira aço. Esse aço conta para limpar a fase e só sai caindo ou explodindo. Na tabela `FASES` é um dígito depois da cor (`R5`); não ponha aço na linha 0 dessas fases, porque um relógio parado encostado nele nunca cai.
 
 ## Feitiços Arcanos (Mana)
 
