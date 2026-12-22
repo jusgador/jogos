@@ -5,10 +5,21 @@ Jogo de sinuca e bilhar em 3D num único arquivo HTML ([index.html](index.html))
 ## Modos de jogo
 
 - **Bola 8:** após a abertura, a primeira bola encaçapada define lisas (1–7) ou listradas (9–15). Limpe o seu grupo e encaçape a bola 8 para vencer. Faltas dão bola na mão em qualquer ponto da mesa.
+- **Bola 9:** losango de nove bolas. A primeira bola tocada é sempre a menor da mesa; quem encaçapa continua, e vence quem encaçapar a 9 numa tacada sem falta. Depois do contato, alguma bola precisa cair ou ir à tabela. Falta dá bola na mão.
+- **Par × Ímpar:** a primeira bola encaçapada, até na abertura, define os grupos; a 8 fica por último. Quem toca primeiro na bola errada deixa o adversário tirar da mesa, com um toque, uma bola dele; branca na caçapa dá bola na mão. Bolas próprias que caem numa falta voltam.
+- **Contagem ("61"):** cada bola vale o seu número e vence quem chegar a 61. Branca na caçapa: as bolas da tacada voltam, o jogador perde a última que tinha feito e o adversário joga de trás da linha.
+- **Sinuca brasileira:** sete bolas, de 1 (vermelha) a 7 (preta). A bola da vez é a de menor valor e sai da mesa ao cair; depois dela vem a livre, em qualquer bola, que vale os seus pontos e volta à marca (errar dá os pontos dela ao adversário). Falta vale a bola em jogo, no mínimo 4. Na abertura, a vermelha tem de ser tocada e não pode cair. Encerra com 28 pontos de vantagem ou mesa vazia.
+- **Carioquinha:** quatro amarelas contra quatro azuis, duas bolas intercaladas em cada tabela e a branca no centro. A primeira bola tocada dá a cor de quem tacou. Falta dá duas chances ao adversário; encaçapar a última bola dele dá a vitória a ele.
 - **Snooker:** encaçape uma vermelha (1 pt) e depois uma colorida (amarela 2, verde 3, marrom 4, azul 5, rosa 6, preta 7), que volta à marca enquanto houver vermelhas. Quando acabarem as vermelhas, limpe as coloridas em ordem. Permite escolher mesas com **6**, **10** ou **15** vermelhas.
 - **Blitz:** modo arcade de 2 minutos. Qualquer bola vale pontos; encaçapar em tacadas seguidas aumenta o multiplicador até ×8 e limpar a mesa soma +1.000 pontos e +20 segundos. Derrubar a branca desconta 5 segundos.
 
-Nos modos **Bola 8** e **Snooker**, é possível jogar contra a CPU em três níveis (**Fácil**, **Profissional** e **Mestre**) ou em **2 Jogadores** locais no mesmo aparelho. Também há quatro cores de pano disponíveis (**Azul torneio**, **Verde clássico**, **Vermelho veludo** e **Ardósia noturna**).
+Em todos os modos, menos o **Blitz**, é possível jogar contra a CPU em três níveis (**Fácil**, **Profissional** e **Mestre**) ou em **2 Jogadores** locais no mesmo aparelho. Também há quatro cores de pano disponíveis (**Azul torneio**, **Verde clássico**, **Vermelho veludo** e **Ardósia noturna**).
+
+Bola 9, Par × Ímpar, Contagem, Sinuca brasileira e Carioquinha vieram da [Sinuca de Bico](../sinuca/), com a regra padrão de cada uma. Não vieram as variantes, as duplas, o push out da Bola 9 nem a Contagem para 3 ou 4 jogadores. As regras são uma cópia adaptada: uma correção num jogo tem de ser feita também no outro.
+
+## Código dos modos
+
+A tabela `MODES`, no `index.html`, descreve cada modo: mesa (`kind`), jogo de bolas (`set`), valor das bolas (`val`) e, nos modos que vieram da Sinuca de Bico, as funções `init` (arrumação), `legal` (bolas da vez), `apply` (aplica a tacada), `ai` (nota extra para a CPU), `hud` e `centro` (placar) e `dica` (aviso do turno). O estado próprio do modo fica em `G.m`, que a CPU copia a cada tacada simulada: guarde ali só dados simples. Bola 8, Snooker e Blitz ainda têm as regras dentro de `applyShot`.
 
 ## Controles
 
@@ -17,6 +28,7 @@ Nos modos **Bola 8** e **Snooker**, é possível jogar contra a CPU em três ní
 - **Tacar:** puxe a barra de força à direita para baixo e solte (arraste para o lado para cancelar), ou segure `Espaço` e solte.
 - **Efeito na branca:** clique/toque na bola branca no canto inferior esquerdo (ou tecla `S`) e arraste o ponto vermelho — cima dá siga, baixo dá puxeta, lados dão efeito lateral nas tabelas (`X` centraliza).
 - **Bola na mão:** após faltas ou no início, arraste a bola branca até uma posição válida antes de tacar.
+- **Tirar uma bola (Par × Ímpar):** depois da falta do adversário, toque numa bola sua para tirá-la da mesa; só então dá para tacar.
 - **Atalhos no teclado:** `L` alterna entre olhar a mesa e mirar, `V` alterna entre câmera 3D e vista de cima, `↑` `↓` aproximam/afastam a câmera, `S` abre o efeito, `X` zera o efeito, `M` liga/desliga o som e `Esc` abre a pausa.
 
 ## Dados salvos
