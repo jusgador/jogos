@@ -316,10 +316,10 @@
         <span class="orbe-demo" style="background:radial-gradient(circle at 32% 28%, #ecc1ff, #be42ff 48%, #5b0996)"></span>
       </div>
       <h1 class="titulo-logo">BOLHAS ARCANAS</h1>
-      <p class="subtitulo">7 Reinos · 35 Fases Táticas · Chefes · Modo Infinito · Desafio Diário</p>
+      <p class="subtitulo">8 Reinos · 40 Fases Táticas · Chefes · Modo Infinito · Desafio Diário</p>
 
       <div class="stats-strip">
-        <div class="stat-box"><div class="stat-val" id="st-estrelas">0 / 105</div><div class="stat-lbl">Estrelas</div></div>
+        <div class="stat-box"><div class="stat-val" id="st-estrelas">0 / 120</div><div class="stat-lbl">Estrelas</div></div>
         <div class="stat-box"><div class="stat-val" id="st-infinito">0</div><div class="stat-lbl">Recorde Infinito</div></div>
         <div class="stat-box"><div class="stat-val" id="st-diario">0</div><div class="stat-lbl">Sequência Diária</div></div>
       </div>
@@ -337,7 +337,7 @@
             <span>Escolher Reino e Fase</span>
             <span class="btn-sub">Clássico, Resgate, Quebra-Cabeça, Sobrevivência e Chefes</span>
           </span>
-          <span class="badge">35 FASES</span>
+          <span class="badge">40 FASES</span>
         </button>
         <button class="btn-secundario" id="btn-diario">
           <span class="btn-col">
@@ -367,7 +367,7 @@
         <button class="btn-topo" id="btn-voltar-menu">← Menu</button>
         <div style="display:flex;align-items:center;gap:8px">
           <button class="btn-topo" id="btn-modo-livre" title="Liberar acesso a qualquer fase para experimentar">🔓 Livre: Off</button>
-          <span style="font-weight:800;color:var(--ouro);font-size:14px" id="fases-estrelas-tot">★ 0 / 105</span>
+          <span style="font-weight:800;color:var(--ouro);font-size:14px" id="fases-estrelas-tot">★ 0 / 120</span>
         </div>
       </div>
       <div class="reino-tabs" id="reino-tabs"></div>
@@ -391,6 +391,7 @@
         <div class="guia-box"><strong>🦎 Camaleão & ☣ Miasma</strong>Camaleão muda de cor a cada disparo. Miasma espalha corrupção se você errar um tiro sem estourar — priorize eliminá-lo!</div>
         <div class="guia-box"><strong>⏱ Bolha-Relógio</strong>O número cai a cada tiro seu. Estoure ou derrube a bolha antes do zero, senão ela vira aço, que ainda conta para limpar a fase e só sai caindo ou explodindo!</div>
         <div class="guia-box"><strong>❔ Bolha Velada</strong>A cor fica escondida até um grupo estourar ao lado, mas já vale: acertar a cor certa estoura a bolha mesmo coberta. Nas fases com véu, as cores escondidas são sempre as mesmas!</div>
+        <div class="guia-box"><strong>🌀 Portais</strong>O tiro que entra num portal sai pelo centro do outro, na mesma direção, uma vez por disparo. A mira mostra o caminho. Portal não segura bolha nem pode ser destruído!</div>
         <div class="guia-box"><strong>🎯 Sequência Fixa</strong>Em alguns Quebra-Cabeças os tiros vêm sempre na mesma ordem, mostrada embaixo. Decore, planeje e troque de orbe na hora certa!</div>
         <div class="guia-box"><strong>👑 Guardiões (Chefes)</strong>Cada 5ª fase tem um Núcleo Guardião no topo. Estoure grupos encostados nele, acerte feitiços ou cause grandes avalanches para derrubar sua vida!</div>
       </div>
@@ -454,6 +455,7 @@
       <div class="legenda-row"><span class="bolinha-ico" style="background:radial-gradient(circle at 35% 30%,#b8ff6e,#2b0b3d)">☣</span><span><b>Miasma:</b> espalha se errar tiro</span></div>
       <div class="legenda-row"><span class="bolinha-ico" style="background:radial-gradient(circle at 35% 30%,#ffe9b0,#8a5a14);color:#2a1800">5</span><span><b>Relógio:</b> vira aço quando zera</span></div>
       <div class="legenda-row"><span class="bolinha-ico" style="background:radial-gradient(circle at 35% 30%,#cdbde0,#3a2d50)">?</span><span><b>Velada:</b> estoure ao lado p/ ver a cor</span></div>
+      <div class="legenda-row"><span class="bolinha-ico" style="background:radial-gradient(circle,#05030f 45%,#7dffe9)">◎</span><span><b>Portal:</b> o tiro sai pelo outro</span></div>
     </div>
     <h3>Objetivo Atual</h3>
     <div class="dica-item" id="lateral-objetivo">Escolha uma fase na Campanha, enfrente o Desafio Diário ou jogue no Modo Infinito.</div>
@@ -484,6 +486,7 @@ const MENU_BTN_X = 48;
 const MENU_BTN_Y = 716;
 const SHOT_SPEED = 1220;
 const MAX_MANA_POR_TIRO = 30;
+const PORTAL_RAIO = 22; // distância do centro em que o tiro entra no portal
 const RAIO_ALCANCE = 2; // Alcance lateral do feitiço Raio (±2 = até 5 células)
 
 const LS_PROG = 'bolhas-progresso';
@@ -544,6 +547,11 @@ const REINOS = [
     id: 6, nome: 'Catacumba dos Véus',
     desc: 'Bolhas Veladas escondem a cor até algo estourar ao lado. Revele, deduza ou guarde de memória!',
     bgTop: '#2b2433', bgMid: '#1a151f', bgBot: '#0c090f', aura: 'rgba(222, 196, 240, 0.15)', particula: '#e2d2ec',
+  },
+  {
+    id: 7, nome: 'Fenda dos Portais',
+    desc: 'O tiro entra num portal e sai pelo outro, na mesma direção. Alcance o que está fechado!',
+    bgTop: '#3a0a3c', bgMid: '#190a30', bgBot: '#050414', aura: 'rgba(255, 95, 205, 0.18)', particula: '#8dffe6',
   },
 ];
 
@@ -1150,6 +1158,15 @@ const SFX = {
     tocarVoz(ctx, { freq: 620, freqFim: 990, dur: 0.11, tipo: 'sine', vol: 0.085, pan, rev: 0.32 });
   },
 
+  portal(xEntra = W / 2, xSai = W / 2) {
+    const ctx = garantirAudio();
+    if (!ctx || !podeTocar('portal', 0.08)) return;
+    // Sucção na entrada e abertura na saída, cada uma no seu lado
+    tocarRuidoFx(ctx, { dur: 0.13, vol: 0.10, ataque: 0.02, rosa: true, filtroTipo: 'bandpass', filtroHz: 520, filtroFim: 1900, filtroQ: 2.4, pan: xParaPan(xEntra), rev: 0.3 });
+    tocarVoz(ctx, { freq: 294, freqFim: 587, dur: 0.17, tipo: 'sine', vol: 0.09, ataque: 0.012, pan: xParaPan(xEntra), rev: 0.4 });
+    tocarVoz(ctx, { freq: 880, freqFim: 660, dur: 0.2, tipo: 'sine', vol: 0.06, atraso: 0.07, ataque: 0.01, pan: xParaPan(xSai), rev: 0.5 });
+  },
+
   veuCai(x = W / 2) {
     const ctx = garantirAudio();
     if (!ctx || !podeTocar('veuCai', 0.06)) return;
@@ -1271,7 +1288,7 @@ const SFX = {
 };
 
 // ============================================================================
-// 4. DESIGN DAS 35 FASES (7 REINOS · VARIEDADE REAL DE MECÂNICAS E LAYOUTS)
+// 4. DESIGN DAS 40 FASES (8 REINOS · VARIEDADE REAL DE MECÂNICAS E LAYOUTS)
 // ============================================================================
 // Notação por célula:
 //  . = vazio | C,R,G,Y,P,M = cores | RG,CY,etc = Dupla Cor (Yin-Yang)
@@ -1280,6 +1297,7 @@ const SFX = {
 //  Linhas pares têm 11 células, ímpares têm 10; toda bolha precisa de apoio até a linha 0
 //  star2 e star3: metas de pontos medidas com um jogador automático (cerca de 40% e 85% das vitórias dele)
 //  ? = Bolha Velada (R? combina como rubi, mas a cor só aparece quando algo estoura ao lado)
+//  O = Portal: sempre dois por fase, fora da linha 0; não apoia bolha, não cai e não estoura
 //  S = Aço | B = Bomba | L = Raio | X = Camaleão | V = Miasma | K = Núcleo do Chefe
 
 const FASES = [
@@ -1590,7 +1608,7 @@ const FASES = [
   },
   {
     id: 23, reino: 4, nome: 'Relógio Cósmico', tipo: 'puzzle', tiros: 11, manaIni: 0,
-    star2: 3800, star3: 4000,
+    star2: 3400, star3: 4000,
     dica: 'QUEBRA-CABEÇA (11 tiros): três engrenagens ligadas por raios e cores duplas!',
     mapa: [
       'S C C . L . L . R R S',
@@ -1757,6 +1775,89 @@ const FASES = [
       'C C R . Y Y Y . R C C',
       'R? R . B Y? Y? B . R R?',
       '. R . . Y P Y . . R .',
+    ],
+  },
+
+  // ==================== REINO 8: FENDA DOS PORTAIS ====================
+  {
+    id: 36, reino: 7, nome: 'Duas Portas', tipo: 'clear', tiros: 22, manaIni: 10,
+    star2: 4900, star3: 6500,
+    dica: 'O tiro entra num portal e sai pelo outro, na mesma direção. Use-os para passar pela barreira de aço!',
+    mapa: [
+      'R R G G C C C G G Y Y',
+      'R Y G . . . . G Y Y',
+      'Y Y S . . O . . S R R',
+      '. C S S S S S S C .',
+      '. G G . . . . . R R .',
+      '. . . . . . . . . .',
+      '. . . . . . . . . . .',
+      '. . . . . . . . . .',
+      '. . . . . O . . . . .',
+    ],
+  },
+  {
+    id: 37, reino: 7, nome: 'Do Outro Lado', tipo: 'rescue', tiros: 21, manaIni: 10,
+    star2: 4700, star3: 6100,
+    dica: 'Resgate as 5 Estrelas! Uma está trancada no cofre de aço, e o portal é a chave.',
+    mapa: [
+      'C! C P P S Y! Y S G! G R',
+      'C R P . S . . G R R',
+      'R R . S Y . O . S P! P',
+      '. Y! Y S . . . S P .',
+      '. . Y S S S S S . . .',
+      '. . . . . . . . . .',
+      '. . . . . . . . . . .',
+      '. . . . . . . . . .',
+      '. . O . . . . . . . .',
+    ],
+  },
+  {
+    id: 38, reino: 7, nome: 'Labirinto Dobrado', tipo: 'puzzle', tiros: 9, manaIni: 0,
+    fila: 'CYGRPCGYRPCG',
+    star2: 3400, star3: 4000,
+    dica: 'QUEBRA-CABEÇA: a sequência é fixa. Escolha o que passa pelo portal e o que vai direto!',
+    mapa: [
+      'Y Y C C C S R R R G G',
+      'Y G . . C S R . . G',
+      'G G . O . S . . . P P',
+      'S S S S S S . . P S',
+      '. P P . . B . . Y Y .',
+      '. P . . . . . . Y .',
+      '. . . . . . . . . . .',
+      '. . . . . . . . . .',
+      '. . . . . . . . O . .',
+    ],
+  },
+  {
+    id: 39, reino: 7, nome: 'Colapso', tipo: 'survival', tiros: 21, manaIni: 15, descentEvery: 3,
+    star2: 6500, star3: 7900,
+    dica: 'SOBREVIVÊNCIA! O teto desce a cada 3 tiros e leva os portais junto. Relógios e véus voltam!',
+    mapa: [
+      'P P G G C C C R R Y Y',
+      'P Y6 G . C C . R P6 Y',
+      'Y Y S . . O . . S P P',
+      '. R S S S S S S G .',
+      '. R? R . . B . . G G? .',
+      '. . C . . . . . C .',
+      '. . . . . . . . . . .',
+      '. . O . . . . . . .',
+    ],
+  },
+  {
+    id: 40, reino: 7, nome: 'O Senhor da Fenda', tipo: 'boss', tiros: 40, manaIni: 25,
+    bossNome: 'Senhor da Fenda', bossHp: 23, bossCiclo: 4, bossPoder: 'fenda', furiaCiclo: 3,
+    star2: 6700, star3: 8800,
+    dica: 'CHEFE FINAL! Ataque o núcleo pelo portal. Com meia vida ele refaz o escudo e age a cada 3 tiros!',
+    mapa: [
+      'M M . . K K K . . C C',
+      'M P? S Y Y C C S G? C',
+      'P P S . . O . . S G G',
+      '. Y S S S S S S R .',
+      '. Y Y M5 . B . C5 R R .',
+      '. . P . . . . . G .',
+      '. . . . . . . . . . .',
+      '. . . . . . . . . .',
+      '. . . . . O . . . . .',
     ],
   },
 ];
@@ -1961,6 +2062,7 @@ function parseToken(tok) {
   if (tok === 'X') return { kind: 'chameleon', color: Math.floor(Math.random() * 4) };
   if (tok === 'V') return { kind: 'miasma', color: -1 };
   if (tok === 'K') return { kind: 'boss', color: -1 };
+  if (tok === 'O') return { kind: 'portal', color: -1 };
 
   let chained = false, frozen = false, target = false, timer = 0, veiled = false;
   let core = tok;
@@ -2249,6 +2351,34 @@ function desenharRelogioParado(ctx, x, y) {
   ctx.restore();
 }
 
+// O primeiro portal da tabela é turquesa e o segundo, âmbar; os dois servem de entrada e de saída
+function desenharPortal(ctx, r, c) {
+  const p = celulaParaXY(r, c, estado.parity, estado.topY);
+  const primeiro = estado.portais.length > 0 && estado.portais[0][0] === r && estado.portais[0][1] === c;
+  const cor = primeiro ? '125, 255, 233' : '255, 179, 92';
+  const giro = estado.tempo * (primeiro ? 2.2 : -2.2);
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  const g = ctx.createRadialGradient(0, 0, 2, 0, 0, R + 5);
+  g.addColorStop(0, 'rgba(4, 2, 16, 0.96)');
+  g.addColorStop(0.55, `rgba(${cor}, 0.24)`);
+  g.addColorStop(0.8, `rgba(${cor}, 0.5)`);
+  g.addColorStop(1, `rgba(${cor}, 0)`);
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(0, 0, R + 5, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = `rgb(${cor})`;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.arc(0, 0, R - 2, 0, Math.PI * 2); ctx.stroke();
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 3; i++) {
+    const a = giro + (i * Math.PI * 2) / 3;
+    ctx.beginPath(); ctx.arc(0, 0, R * 0.62, a, a + 1.25); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, R * 0.34, a + 0.8, a + 1.9); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function desenharCelula(ctx, cell, x, y, tempo, scale = 1) {
   if (!cell) return;
   ctx.save();
@@ -2384,7 +2514,10 @@ const estado = {
   estrelasTotal: 0,
   estrelasSalvas: 0,
 
+  portais: [], // células [linha, coluna] do par de portais
+
   // Chefe
+  bossFuria: false, // chefe final abaixo de meia vida
   bossHp: 0,
   bossMaxHp: 0,
   bossCont: 0,
@@ -2536,6 +2669,8 @@ function iniciarFase(faseObj, modo = 'campanha') {
   estado.bossHp = faseObj.bossHp || 0;
   estado.bossMaxHp = faseObj.bossHp || 0;
   estado.bossCont = 0;
+  estado.bossFuria = false;
+  estado.portais = [];
   estado.bossHitFlash = 0;
   estado.feiticoAtivo = null;
   estado.salvoAntesFeitico = null;
@@ -2558,6 +2693,7 @@ function iniciarFase(faseObj, modo = 'campanha') {
       if (cell) {
         estado.grid[r][c] = cell;
         if (cell.target) estado.estrelasTotal++;
+        if (cell.kind === 'portal') estado.portais.push([r, c]);
       }
     }
   }
@@ -2632,12 +2768,26 @@ function adicionarLinhaNoTopoInfinito() {
 // ============================================================================
 // 10. MIRA, RICOCHETE E COLISÃO (RAYCAST EXATO)
 // ============================================================================
+// Se (x, y) está na boca de um portal, devolve o centro do outro. O tiro sai pelo centro,
+// na mesma direção, e só atravessa uma vez: assim a mira e o voo real nunca divergem.
+function saidaDoPortal(x, y) {
+  if (estado.portais.length !== 2) return null;
+  for (let i = 0; i < 2; i++) {
+    const p = celulaParaXY(...estado.portais[i], estado.parity, estado.topY);
+    if (Math.hypot(x - p.x, y - p.y) > PORTAL_RAIO) continue;
+    const s = celulaParaXY(...estado.portais[1 - i], estado.parity, estado.topY);
+    return { entrada: p, saida: s };
+  }
+  return null;
+}
+
 function calcularTrajetoria(ang, maxBounces = 1, piercing = false, cortarAposRicochete = false) {
   const pts = [{ x: LAUNCH_X, y: LAUNCH_Y }];
   let x = LAUNCH_X, y = LAUNCH_Y;
   let vx = Math.cos(ang), vy = Math.sin(ang);
   let bounces = 0;
   let posBouncePassos = 0;
+  let atravessou = false;
   const passo = 5;
   const maxPassos = 440;
   let snap = null;
@@ -2669,6 +2819,17 @@ function calcularTrajetoria(ang, maxBounces = 1, piercing = false, cortarAposRic
       if (bounces > maxBounces) break;
     }
 
+    if (!atravessou) {
+      const portal = saidaDoPortal(x, y);
+      if (portal) {
+        atravessou = true;
+        pts.push({ x: portal.entrada.x, y: portal.entrada.y }, { x: portal.saida.x, y: portal.saida.y, salto: true });
+        x = portal.saida.x;
+        y = portal.saida.y;
+        continue;
+      }
+    }
+
     if (y <= estado.topY + R) {
       pts.push({ x, y: estado.topY + R });
       if (!piercing && !(bounces > 0 && cortarAposRicochete)) snap = encontrarCelulaEncaixe(x, estado.topY + R);
@@ -2697,7 +2858,7 @@ function verificarColisaoGrade(x, y) {
   for (let r = 0; r < estado.grid.length; r++) {
     const row = estado.grid[r];
     for (let c = 0; c < row.length; c++) {
-      if (!row[c]) continue;
+      if (!row[c] || row[c].kind === 'portal') continue;
       const pos = celulaParaXY(r, c, estado.parity, estado.topY);
       const dx = x - pos.x, dy = y - pos.y;
       const d2 = dx * dx + dy * dy;
@@ -2729,7 +2890,7 @@ function encontrarCelulaEncaixe(x, y, col = null) {
       const cols = colsNaLinha(r, estado.parity);
       for (let c = 0; c < cols; c++) {
         if (estado.grid[r][c]) continue;
-        const temApoio = r === 0 || vizinhosHex(r, c, estado.parity, estado.grid.length).some(([vr, vc]) => estado.grid[vr][vc]);
+        const temApoio = r === 0 || vizinhosHex(r, c, estado.parity, estado.grid.length).some(([vr, vc]) => estado.grid[vr][vc] && estado.grid[vr][vc].kind !== 'portal');
         if (temApoio) candidatos.push([r, c]);
       }
     }
@@ -2910,6 +3071,14 @@ function danificarChefe(dano, origemX, origemY) {
   SFX.chefeDano();
   criarParticulas(W / 2, estado.topY + 26, '#ffcb3d', 20, 260);
   adicionarTextoFlutuante(W / 2, estado.topY + 56, `-${dano} HP CHEFE!`, '#ffcb3d', 20, 1.1);
+  if (estado.fase.furiaCiclo && !estado.bossFuria && estado.bossHp > 0 && estado.bossHp <= estado.bossMaxHp / 2) {
+    estado.bossFuria = true;
+    estado.bossCont = 0;
+    conjurarEscudo('freeze');
+    estado.tremor = 14;
+    SFX.chefeAcao();
+    adicionarTextoFlutuante(W / 2, 300, `${estado.fase.bossNome.toUpperCase()} EM FÚRIA!`, '#ff94a8', 22, 1.8);
+  }
 }
 
 function processarImpacto(snap, tiro, col = null) {
@@ -2932,7 +3101,7 @@ function processarImpacto(snap, tiro, col = null) {
     const k = `${r},${c}`;
     if (estouradas.has(k)) return;
     const cell = estado.grid[r] && estado.grid[r][c];
-    if (!cell) return;
+    if (!cell || cell.kind === 'portal') return;
     if (cell.kind === 'boss') {
       danoChefeTotal += forcarTotal ? 2 : 1;
       return;
@@ -2991,7 +3160,7 @@ function processarImpacto(snap, tiro, col = null) {
       xMin = Math.min(xMin, p.x - R * 0.7);
       xMax = Math.max(xMax, p.x + R * 0.7);
       const cell = estado.grid[r] && estado.grid[r][c];
-      if (!cell) return true;
+      if (!cell || cell.kind === 'portal') return true;
       if (cell.kind === 'steel') {
         criarParticulas(p.x, p.y, '#d8f6ff', 14, 210);
         SFX.corrente(p.x);
@@ -3274,7 +3443,7 @@ function derrubarFlutuantes(ricochetePtsMult = 1, ricocheteManaMult = 1, eraFeit
     const [r, c] = fila.shift();
     for (const [nr, nc] of vizinhosHex(r, c, estado.parity, estado.grid.length)) {
       const k = `${nr},${nc}`;
-      if (!ancoradas.has(k) && estado.grid[nr][nc]) {
+      if (!ancoradas.has(k) && estado.grid[nr][nc] && estado.grid[nr][nc].kind !== 'portal') {
         ancoradas.add(k);
         fila.push([nr, nc]);
       }
@@ -3285,7 +3454,7 @@ function derrubarFlutuantes(ricochetePtsMult = 1, ricocheteManaMult = 1, eraFeit
   for (let r = 0; r < estado.grid.length; r++) {
     for (let c = 0; c < estado.grid[r].length; c++) {
       const cell = estado.grid[r][c];
-      if (!cell || ancoradas.has(`${r},${c}`)) continue;
+      if (!cell || cell.kind === 'portal' || ancoradas.has(`${r},${c}`)) continue;
       const p = celulaParaXY(r, c, estado.parity, estado.topY);
       estado.grid[r][c] = null;
       cell.veiled = false; // na queda a cor aparece
@@ -3389,7 +3558,7 @@ function aplicarEfeitosDeTurno(houveAcerto) {
   // 5) Poder do Chefe!
   if (estado.bossHp > 0 && estado.fase && estado.fase.bossCiclo) {
     estado.bossCont++;
-    if (estado.bossCont >= estado.fase.bossCiclo) {
+    if (estado.bossCont >= cicloDoChefe()) {
       estado.bossCont = 0;
       executarPoderChefe();
     }
@@ -3415,11 +3584,22 @@ function avancarRelogios() {
   if (algum) SFX.relogioTique();
 }
 
+function cicloDoChefe() {
+  return estado.bossFuria ? estado.fase.furiaCiclo : estado.fase.bossCiclo;
+}
+
+function conjurarEscudo(efeito) {
+  for (let c = 3; c <= 7; c++) {
+    if (!estado.grid[1][c]) {
+      estado.grid[1][c] = { kind: 'normal', color: Math.floor(Math.random() * 4), chained: efeito === 'chain', frozen: efeito === 'freeze' };
+    }
+  }
+}
+
 function executarPoderChefe() {
   const poder = estado.fase.bossPoder;
-  const efetivo = poder === 'astral'
-    ? ['chain', 'freeze', 'chameleon'][Math.floor(Math.random() * 3)]
-    : poder;
+  const sorteio = { astral: ['chain', 'freeze', 'chameleon'], fenda: ['clock', 'veil', 'chain', 'freeze'] }[poder];
+  const efetivo = sorteio ? sorteio[Math.floor(Math.random() * sorteio.length)] : poder;
 
   const candidatas = [];
   for (let r = 0; r < estado.grid.length; r++) {
@@ -3431,12 +3611,7 @@ function executarPoderChefe() {
 
   // Se sobraram poucas bolhas de escudo, o chefe conjura reforços abaixo do núcleo!
   if (candidatas.length < 5) {
-    const pal = [0, 1, 2, 3];
-    for (let c = 3; c <= 7; c++) {
-      if (!estado.grid[1][c]) {
-        estado.grid[1][c] = { kind: 'normal', color: pal[Math.floor(Math.random() * pal.length)], chained: efetivo === 'chain', frozen: efetivo === 'freeze' };
-      }
-    }
+    conjurarEscudo(efetivo);
     SFX.chefeAcao();
     adicionarTextoFlutuante(W / 2, estado.topY + 70, 'ESCUDO CONJURADO!', '#ff80a0', 16, 1.1);
     return;
@@ -3489,7 +3664,7 @@ function contarPoppaveisRestantes() {
       const cell = estado.grid[r][c];
       if (!cell) continue;
       // Relógio parado conta: senão bastaria esperar o tempo acabar para limpar a fase
-      if ((cell.kind !== 'steel' || cell.parado) && cell.kind !== 'boss') qtd++;
+      if ((cell.kind !== 'steel' || cell.parado) && cell.kind !== 'boss' && cell.kind !== 'portal') qtd++;
     }
   }
   return qtd;
@@ -3498,7 +3673,7 @@ function contarPoppaveisRestantes() {
 function cruzouLinhaVermelha() {
   for (let r = 0; r < estado.grid.length; r++) {
     for (let c = 0; c < estado.grid[r].length; c++) {
-      if (!estado.grid[r][c]) continue;
+      if (!estado.grid[r][c] || estado.grid[r][c].kind === 'portal') continue;
       const p = celulaParaXY(r, c, estado.parity, estado.targetTopY);
       if (p.y + R >= FAIL_Y) return true;
     }
@@ -3671,12 +3846,26 @@ function atualizar(dt) {
         criarParticulas(RIGHT_X - 4, t.y, '#6ef0ff', 6, 120);
       }
 
+      if (!t.atravessou) {
+        const portal = saidaDoPortal(t.x, t.y);
+        if (portal) {
+          t.atravessou = true;
+          SFX.portal(portal.entrada.x, portal.saida.x);
+          criarParticulas(portal.entrada.x, portal.entrada.y, '#7dffe9', 14, 150);
+          criarParticulas(portal.saida.x, portal.saida.y, '#ffb35c', 14, 190);
+          t.x = portal.saida.x;
+          t.y = portal.saida.y;
+          t.trail = [];
+          continue;
+        }
+      }
+
       if (t.orb.kind === 'fireball') {
         // Bola de Fogo atravessa e pulveriza TUDO no caminho!
         for (let r = 0; r < estado.grid.length; r++) {
           for (let c = 0; c < estado.grid[r].length; c++) {
             const cell = estado.grid[r][c];
-            if (!cell) continue;
+            if (!cell || cell.kind === 'portal') continue;
             const p = celulaParaXY(r, c, estado.parity, estado.topY);
             if (Math.hypot(t.x - p.x, t.y - p.y) <= DIAM * 1.1) {
               if (cell.kind === 'boss') {
@@ -3845,7 +4034,7 @@ function desenhar() {
   let pertoPerigo = false;
   for (let r = 0; r < estado.grid.length; r++) {
     for (let c = 0; c < estado.grid[r].length; c++) {
-      if (estado.grid[r][c]) {
+      if (estado.grid[r][c] && estado.grid[r][c].kind !== 'portal') {
         const p = celulaParaXY(r, c, estado.parity, estado.topY);
         if (p.y + R > FAIL_Y - 75) pertoPerigo = true;
       }
@@ -3885,6 +4074,7 @@ function desenhar() {
     for (let c = 0; c < estado.grid[r].length; c++) {
       const cell = estado.grid[r][c];
       if (!cell || cell.kind === 'boss') continue;
+      if (cell.kind === 'portal') { desenharPortal(ctx, r, c); continue; }
       const p = celulaParaXY(r, c, estado.parity, estado.topY);
       desenharCelula(ctx, cell, p.x, p.y, estado.tempo);
     }
@@ -3910,7 +4100,7 @@ function desenhar() {
     ctx.shadowColor = corGuia;
     ctx.shadowBlur = 8;
     ctx.beginPath();
-    traj.pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+    traj.pts.forEach((p, idx) => idx === 0 || p.salto ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
     ctx.stroke();
 
     if (traj.snap) {
@@ -4023,7 +4213,7 @@ function desenharChefe(ctx) {
   ctx.scale(pulso, pulso);
   const corpoG = ctx.createLinearGradient(-54, -20, 54, 24);
   corpoG.addColorStop(0, flash ? '#ffffff' : '#ff4d6d');
-  corpoG.addColorStop(0.5, flash ? '#ffe066' : '#a61cff');
+  corpoG.addColorStop(0.5, flash ? '#ffe066' : estado.bossFuria ? '#ff5a1c' : '#a61cff');
   corpoG.addColorStop(1, flash ? '#ffffff' : '#3a0ca3');
   ctx.fillStyle = corpoG;
   ctx.strokeStyle = '#ffdf7a';
@@ -4053,7 +4243,7 @@ function desenharChefe(ctx) {
   roundRect(ctx, bx, by, bw * pct, bh, 4); ctx.fill();
 
   // Contador do próximo ataque do chefe
-  const faltam = estado.fase.bossCiclo - estado.bossCont;
+  const faltam = cicloDoChefe() - estado.bossCont;
   ctx.fillStyle = '#fff';
   ctx.font = 'bold 10px system-ui';
   ctx.textAlign = 'center';
@@ -4542,7 +4732,7 @@ function renderizarSeletorFases() {
   const tabs = document.getElementById('reino-tabs');
   tabs.innerHTML = '';
   tabs.style.gridTemplateColumns = `repeat(${Math.ceil(REINOS.length / 2)}, 1fr)`;
-  const nomesCurtos = ['Poções', 'Gelo', 'Forja', 'Mata', 'Astral', 'Relógios', 'Véus'];
+  const nomesCurtos = ['Poções', 'Gelo', 'Forja', 'Mata', 'Astral', 'Relógios', 'Véus', 'Portais'];
   REINOS.forEach((r, idx) => {
     const btn = document.createElement('button');
     btn.className = 'reino-tab' + (idx === reinoSelecionado ? ' ativo' : '');
