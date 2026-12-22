@@ -1261,6 +1261,8 @@ const SFX = {
 //  . = vazio | C,R,G,Y,P,M = cores | RG,CY,etc = Dupla Cor (Yin-Yang)
 //  # = Acorrentada | * = Congelada | ! = Estrela-Alvo
 //  1 a 9 = Bolha-Relógio (R5 vira aço depois de 5 tiros; com ! a estrela fica presa no aço)
+//  Linhas pares têm 11 células, ímpares têm 10; toda bolha precisa de apoio até a linha 0
+//  star2 e star3: metas de pontos medidas com um jogador automático (cerca de 40% e 85% das vitórias dele)
 //  S = Aço | B = Bomba | L = Raio | X = Camaleão | V = Miasma | K = Núcleo do Chefe
 
 const FASES = [
@@ -1293,7 +1295,7 @@ const FASES = [
   },
   {
     id: 3, reino: 0, nome: 'Espelhos Yin-Yang', tipo: 'rescue', tiros: 19, manaIni: 0,
-    star2: 5000, star3: 8000,
+    star2: 5000, star3: 7500,
     dica: 'Bolhas Duplas (Yin-Yang) combinam com as duas cores! Resgate as 3 Estrelas.',
     mapa: [
       '. C C! C . R R! R . G G',
@@ -1316,16 +1318,16 @@ const FASES = [
       'G C# G RC S RG . G C G .',
       'G C# C# C# RG . Y . . YG',
       '. C G Y C# Y Y C# C# YG .',
-      'G . . G C# Y C# Y C C# G',
+      'G . . G C# Y C# Y C C#',
       '. Y . . C C# C# R . G C#',
-      'R . . G C C# G . . G C#',
+      'R . . G C C# G . . G',
       'S S S C C# C C# S S C C#',
     ],
   },
   {
     id: 5, reino: 0, nome: 'Caldeirão de Ferro', tipo: 'boss', tiros: 25, manaIni: 20,
     bossNome: 'Caldeirão de Ferro', bossHp: 12, bossCiclo: 4, bossPoder: 'chain',
-    star2: 8000, star3: 12000,
+    star2: 5400, star3: 6500,
     dica: 'CHEFE! Estoure bolhas encostadas no Núcleo, use bombas ou cause avalanches para causar dano!',
     mapa: [
       'C C . . K K K . . R R',
@@ -1339,26 +1341,26 @@ const FASES = [
   // ==================== REINO 2: CIDADELA DE GELO ====================
   {
     id: 6, reino: 1, nome: 'Cristais Congelados', tipo: 'rescue', tiros: 20, manaIni: 0,
-    star2: 5500, star3: 8800,
+    star2: 5500, star3: 6500,
     dica: 'Estoure grupos ao lado das bolhas congeladas para derreter o gelo e salvar 4 Estrelas!',
     mapa: [
       'C C! C . R R! R . G G! G',
       'C* C* . R* R* . G* G* . Y*',
       'Y Y C* . C C R* . R R G*',
-      '. Y Y . . C C . . R R',
+      '. Y Y . . C C . . R',
       '. . Y! . . . . . . . .',
       '. . Y* Y* . . . . . .',
     ],
   },
   {
     id: 7, reino: 1, nome: 'Ponte de Ricochete', tipo: 'puzzle', tiros: 11, manaIni: 0,
-    star2: 6500, star3: 9500,
+    star2: 3100, star3: 3600,
     dica: 'QUEBRA-CABEÇA (11 tiros): use as paredes laterais para acertar as Bombas ocultas!',
     mapa: [
       'S S C C C B C C C S S',
-      'S S . C# C# C# . S S .',
+      'S S . C# C# C# . . S S',
       'S . . . R R . . . . S',
-      '. . . R R R . . . .',
+      'S . . R R R . . . S',
       'S S . . G B G . . S S',
       'S S . . G G . . S S',
       '. . . . Y Y Y . . . .',
@@ -1366,11 +1368,11 @@ const FASES = [
   },
   {
     id: 8, reino: 1, nome: 'Avalanche Glacial', tipo: 'clear', tiros: 20, manaIni: 0,
-    star2: 6500, star3: 10800,
+    star2: 6500, star3: 7900,
     dica: 'Três grandes estalactites presas por pontos estreitos de cor dupla. Corte no alto!',
     mapa: [
       'C C . . R R . . G G .',
-      'CY . . RG . . GC . . .',
+      'CY . . RG . . . GC . .',
       'Y* Y* . G* G* . C* C* . . .',
       'Y R . G C . C Y . .',
       'R# Y . C# G . Y# C . . .',
@@ -1380,7 +1382,7 @@ const FASES = [
   },
   {
     id: 9, reino: 1, nome: 'Câmara dos Raios', tipo: 'rescue', tiros: 19, manaIni: 0,
-    star2: 6800, star3: 11200,
+    star2: 6800, star3: 7500,
     dica: 'Acerte as bolhas de Raio (⚡) para varrer fileiras inteiras de aço e gelo!',
     mapa: [
       'P P! P . C C! C . Y Y! Y',
@@ -1394,7 +1396,7 @@ const FASES = [
   {
     id: 10, reino: 1, nome: 'Coroa de Gelo', tipo: 'boss', tiros: 26, manaIni: 20,
     bossNome: 'Coroa de Gelo', bossHp: 15, bossCiclo: 4, bossPoder: 'freeze',
-    star2: 8800, star3: 13500,
+    star2: 5500, star3: 6900,
     dica: 'CHEFE! A Coroa congela orbes a cada 4 tiros. Use os Raios laterais para quebrar a defesa!',
     mapa: [
       'C C . . K K K . . C C',
@@ -1408,7 +1410,7 @@ const FASES = [
   // ==================== REINO 3: FORJA SOLAR ====================
   {
     id: 11, reino: 2, nome: 'Reação em Cadeia', tipo: 'puzzle', tiros: 10, manaIni: 0,
-    star2: 7000, star3: 10500,
+    star2: 2800, star3: 3100,
     dica: 'QUEBRA-CABEÇA (10 tiros): acione as bombas na ordem certa para limpar o aço!',
     mapa: [
       'S R R S B S B S G G S',
@@ -1421,7 +1423,7 @@ const FASES = [
   },
   {
     id: 12, reino: 2, nome: 'Camaleões da Chama', tipo: 'clear', tiros: 21, manaIni: 10,
-    star2: 6800, star3: 10800,
+    star2: 6600, star3: 7300,
     dica: 'Bolhas Camaleão trocam de cor a cada disparo! Planeje o ritmo ou derrube-as por cima.',
     mapa: [
       'R R . Y Y . G G . P P',
@@ -1434,7 +1436,7 @@ const FASES = [
   },
   {
     id: 13, reino: 2, nome: 'Teto em Queda', tipo: 'survival', tiros: 22, manaIni: 10, descentEvery: 4,
-    star2: 7200, star3: 11200,
+    star2: 6700, star3: 7600,
     dica: 'SOBREVIVÊNCIA! O teto desce a cada 4 tiros. Resgate as 4 Estrelas antes que cheguem na linha vermelha!',
     mapa: [
       'R R! R . Y Y! Y . C C! C',
@@ -1446,23 +1448,23 @@ const FASES = [
   },
   {
     id: 14, reino: 2, nome: 'Trança Dupla', tipo: 'clear', tiros: 23, manaIni: 10,
-    star2: 7800, star3: 12200,
+    star2: 7100, star3: 7700,
     dica: 'Duas tranças entrelaçadas de cor dupla e correntes — um corte bem mirado desaba metade da fase!',
     mapa: [
       '. R R# RG . . . YC C# C .',
       '. . RG G# . . Y# YC . .',
       '. . . G# GY Y# Y . . . .',
       '. . . GY# Y# GY# . . . .',
-      '. . R# RG . . YC C# . . .',
+      '. . R# RG . B YC C# . . .',
       '. R R# . . . . C# C .',
-      'S R# G . . B . . Y C# S',
+      'S R# G . . . . . Y C# S',
       'S G G . . . . Y Y S',
     ],
   },
   {
     id: 15, reino: 2, nome: 'Núcleo Vulcânico', tipo: 'boss', tiros: 26, manaIni: 20,
     bossNome: 'Núcleo Vulcânico', bossHp: 18, bossCiclo: 4, bossPoder: 'chameleon',
-    star2: 9500, star3: 14800,
+    star2: 5300, star3: 6900,
     dica: 'CHEFE! O Núcleo transforma orbes em Camaleões! Use as bombas nas bordas para romper o escudo.',
     mapa: [
       'R R . . K K K . . Y Y',
@@ -1476,7 +1478,7 @@ const FASES = [
   // ==================== REINO 4: FLORESTA SOMBRIA ====================
   {
     id: 16, reino: 3, nome: 'Esporos da Maldição', tipo: 'clear', tiros: 22, manaIni: 10,
-    star2: 7200, star3: 11400,
+    star2: 7200, star3: 7700,
     dica: 'Bolhas de Miasma (☣) contaminam vizinhas se você atirar sem estourar! Elimine-as primeiro.',
     mapa: [
       'G G . P P . C C . Y Y',
@@ -1489,24 +1491,24 @@ const FASES = [
   },
   {
     id: 17, reino: 3, nome: 'Estrelas na Teia', tipo: 'rescue', tiros: 21, manaIni: 10,
-    star2: 7500, star3: 12000,
+    star2: 4700, star3: 6400,
     dica: '5 Estrelas escondidas em bolsões! Use ricochetes nas laterais para atingir os nichos altos.',
     mapa: [
       'G! G S . P! P . S C C! .',
       'G# S . P* P* . S C# . .',
       '. S . . G G . . S . .',
-      'Y! Y . G# R# G# . R R!',
+      'Y! Y . G# R# G# . R R! .',
       'Y* Y* . . R R . . R* R* .',
       '. Y . . . B . . . R',
     ],
   },
   {
     id: 18, reino: 3, nome: 'Cirurgia Arcana', tipo: 'puzzle', tiros: 9, manaIni: 0,
-    star2: 7800, star3: 11500,
+    star2: 2700, star3: 3800,
     dica: 'QUEBRA-CABEÇA (9 tiros): abra a janela de gelo e acerte o Raio central para derrubar tudo!',
     mapa: [
       'S S . C C L C C . S S',
-      'S . . C* C* C* . . S .',
+      'S . . C* C* C* . . . S',
       'S . R R S S S G G . S',
       '. R R . S S . G G .',
       '. . R Y Y B Y Y G . .',
@@ -1515,7 +1517,7 @@ const FASES = [
   },
   {
     id: 19, reino: 3, nome: 'Fortaleza Viva', tipo: 'survival', tiros: 24, manaIni: 15, descentEvery: 5,
-    star2: 8200, star3: 12800,
+    star2: 8200, star3: 9200,
     dica: 'SOBREVIVÊNCIA! Miasma + teto descendo a cada 5 tiros. Use os Raios para segurar o avanço!',
     mapa: [
       'P P . G G . C C . R R',
@@ -1529,11 +1531,11 @@ const FASES = [
   {
     id: 20, reino: 3, nome: 'Hidra de Miasma', tipo: 'boss', tiros: 28, manaIni: 20,
     bossNome: 'Hidra de Miasma', bossHp: 20, bossCiclo: 4, bossPoder: 'miasma',
-    star2: 10500, star3: 16200,
+    star2: 6400, star3: 7200,
     dica: 'CHEFE! A Hidra gera Miasma a cada 4 tiros. Mantenha combos constantes para carregar Fogo e Bomba!',
     mapa: [
       'G G . . K K K . . P P',
-      'G V . G# P# G# . V P',
+      'G V . G# P# G# . V P .',
       '. C C S . . S C C . .',
       'C C Y . B B . Y C C',
       '. . Y Y R R Y Y . . .',
@@ -1543,7 +1545,7 @@ const FASES = [
   // ==================== REINO 5: OBSERVATÓRIO ASTRAL ====================
   {
     id: 21, reino: 4, nome: 'A Grande Espiral', tipo: 'clear', tiros: 24, manaIni: 15,
-    star2: 8800, star3: 13800,
+    star2: 7700, star3: 9100,
     dica: '5 cores + Correntes + Dupla Cor em espiral cósmica. Procure os elos Yin-Yang no alto!',
     mapa: [
       'P P PC C C# . . . . . .',
@@ -1557,21 +1559,21 @@ const FASES = [
   },
   {
     id: 22, reino: 4, nome: 'Constelação de Cristal', tipo: 'rescue', tiros: 24, manaIni: 15,
-    star2: 9200, star3: 14600,
+    star2: 7200, star3: 8200,
     dica: 'Resgate as 6 Estrelas da constelação! Combine gelo, camaleões e raios com precisão.',
     mapa: [
       'C! C . . P! P . . M! M .',
       'C* X . P* P* . X M* . .',
       '. S . . L . . . S . .',
       'Y! Y G . . . G R R! .',
-      'Y* G* G# . X . G# R* R* .',
+      'Y* G* G# X . . G# R* R* . .',
       '. . G . . Y! . . R .',
       '. . . S Y* Y* S . . . .',
     ],
   },
   {
     id: 23, reino: 4, nome: 'Relógio Cósmico', tipo: 'puzzle', tiros: 11, manaIni: 0,
-    star2: 9000, star3: 13500,
+    star2: 3800, star3: 4000,
     dica: 'QUEBRA-CABEÇA (11 tiros): três engrenagens ligadas por raios e cores duplas!',
     mapa: [
       'S C C . L . L . R R S',
@@ -1584,7 +1586,7 @@ const FASES = [
   },
   {
     id: 24, reino: 4, nome: 'Queda das Galáxias', tipo: 'survival', tiros: 25, manaIni: 15, descentEvery: 4,
-    star2: 10000, star3: 15600,
+    star2: 6300, star3: 7300,
     dica: 'SOBREVIVÊNCIA! O cosmos desaba a cada 4 tiros. Encadeie avalanches para manter o espaço livre!',
     mapa: [
       'M M . C C . P P . Y Y',
@@ -1597,15 +1599,15 @@ const FASES = [
   {
     id: 25, reino: 4, nome: 'O Arquiteto Astral', tipo: 'boss', tiros: 32, manaIni: 25,
     bossNome: 'Arquiteto Astral', bossHp: 26, bossCiclo: 3, bossPoder: 'astral',
-    star2: 13000, star3: 20500,
+    star2: 7500, star3: 8800,
     dica: 'CHEFE! Alterna Correntes, Gelo e Camaleão a cada 3 tiros. Use todos os seus Feitiços!',
     mapa: [
       'P P . . K K K . . M M',
-      'P# S . C* Y* C* . S M#',
+      'P# S . C* Y* C* . S M# .',
       'L C C# . X X . M# M L .',
       '. B G G S S G G B .',
       '. . G# R RC CR R G# . . .',
-      '. . . R R Y Y R R . .',
+      '. . . R R Y Y R R .',
     ],
   },
 
@@ -1680,6 +1682,12 @@ const FASES = [
 
 // O progresso para na última fase que existia: quem já a venceu ganha acesso às novas
 while (progresso.desbloqueada < FASES.length && progresso.estrelas[progresso.desbloqueada]) progresso.desbloqueada++;
+
+// As metas de estrelas já foram mais altas: recalcula pelo recorde, sem nunca tirar estrela
+for (const f of FASES) {
+  const est = progresso.estrelas[f.id], rec = progresso.recordes[f.id] || 0;
+  if (est) progresso.estrelas[f.id] = Math.max(est, rec >= f.star3 ? 3 : rec >= f.star2 ? 2 : 1);
+}
 
 // ============================================================================
 // 5. GERADOR DETERMINÍSTICO PARA DESAFIO DIÁRIO
