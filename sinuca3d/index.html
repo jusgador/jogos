@@ -177,9 +177,9 @@
   }
   #vb-app .vb-modes {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 10px;
-    max-width: 640px;
+    max-width: 780px;
   }
   #vb-app .vb-mode {
     position: relative;
@@ -210,6 +210,8 @@
   #vb-app .vb-mic-p { background: linear-gradient(90deg, #1d4fcf 0 50%, #d5242b 50%); }
   #vb-app .vb-mic-c { background: radial-gradient(circle at 50% 50%, #fff 0 30%, #1d8a48 31%); }
   #vb-app .vb-mic-n { background: radial-gradient(circle at 50% 50%, #fff 0 30%, #ec8fac 31%); }
+  #vb-app .vb-mic-t { background: conic-gradient(#f4c21c 0 33%, #1d8a48 33% 67%, #d5242b 67%); }
+  #vb-app .vb-mic-m { background: radial-gradient(circle at 50% 50%, #d5242b 0 24%, #111 25%); }
   #vb-app .vb-mic-q { background: linear-gradient(135deg, #f3c21a 0 50%, #1c47a8 50%); }
   #vb-app .vb-mic-b { background: linear-gradient(180deg, #fff 0 28%, #f07a19 28% 72%, #fff 72%); }
   #vb-app .vb-opts { display: flex; flex-direction: column; gap: 10px; max-width: 580px; }
@@ -671,6 +673,32 @@
   #vb-app .vb-wins th:first-child, #vb-app .vb-wins td:first-child { text-align: left; }
   #vb-app .vb-setrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #ffffff12; font-size: 13.5px; }
 
+  /* três ou mais jogadores: cartões pequenos em faixa */
+  #vb-app #vb-many { display: none; }
+  #vb-app #vb-hud.vb-multi { grid-template-columns: 1fr; justify-items: center; gap: 8px; }
+  #vb-app #vb-hud.vb-multi > .vb-pcard { display: none; }
+  #vb-app .vb-multi #vb-many { display: flex; justify-content: center; gap: 8px; width: 100%; }
+  #vb-app #vb-many .vb-pcard { flex: 1 1 0; min-width: 0; max-width: 190px; width: auto; justify-self: stretch; }
+  #vb-app #vb-many .vb-psub { font-size: 20px; }
+  #vb-app #vb-many .vb-so small { margin-left: 0; }
+  #vb-app #vb-many .vb-out { opacity: .38; }
+  #vb-app #vb-hud.vb-multi ~ #vb-toast { top: calc(140px + var(--safe-top)); }
+  #vb-app #vb-mine { pointer-events: auto; margin-top: 5px; padding: 4px 12px; border-radius: 14px; border: 1px solid #e8c27a88; background: #e8c27a22; font-size: 12px; font-weight: 700; color: var(--vb-cream); }
+  #vb-app #vb-acts { position: absolute; left: 50%; bottom: max(104px, calc(var(--safe-bottom) + 100px)); transform: translateX(-50%); z-index: 9; display: flex; gap: 8px; width: max-content; max-width: 96%; }
+  #vb-app #vb-acts button { padding: 9px 14px 10px; border-radius: 14px; border: 1px solid #e8c27aaa; background: #16110df2; color: var(--vb-cream); }
+  #vb-app #vb-acts button:hover { background: #2a2018; }
+  #vb-app #vb-acts b { display: block; font-size: 14.5px; }
+  #vb-app .vb-secret { display: flex; gap: 18px; margin: 14px 0; }
+  #vb-app .vb-secret span { display: flex; align-items: center; gap: 12px; }
+  #vb-app .vb-secret i { width: 54px; height: 54px; border-radius: 50%; position: relative; overflow: hidden; box-shadow: inset -6px -8px 14px #0008, 0 0 0 1px #fff3; }
+  #vb-app .vb-secret i.vb-str::before, #vb-app .vb-secret i.vb-str::after { content: ''; position: absolute; left: 0; right: 0; height: 13px; background: #f4f1e8; }
+  #vb-app .vb-secret i.vb-str::before { bottom: 0; }
+  #vb-app .vb-secret i.vb-str::after { top: 0; }
+  #vb-app .vb-secret b { font: 900 46px Georgia, serif; color: #ffe7b0; }
+  #vb-app #vb-modal[data-sticky="2"] .vb-x { display: none; }
+  #vb-app .vb-rank .vb-ptray { display: inline-flex; vertical-align: middle; margin: 0 4px 0 0; }
+  #vb-app .vb-rank .vb-ptray i.vb-gone { opacity: 1; }
+
   /* telas grandes */
   @media (min-width: 1300px) and (min-height: 700px) {
     #vb-app .vb-pcard { min-width: 210px; max-width: 310px; }
@@ -712,8 +740,27 @@
     #vb-app #vb-stage:has(#vb-ctrl:not([hidden])) #vb-full { left: calc(max(14px, var(--safe-left)) + 120px); top: calc(max(10px, var(--safe-top)) + 84px); width: 34px; height: 34px; border-radius: 10px; }
   }
 
+  @media (min-width: 641px) {
+    #vb-app #vb-hud.vb-multi #vb-center { justify-self: end; padding: 6px 16px 7px; min-width: 0; }
+    #vb-app #vb-hud.vb-multi ~ #vb-toast { top: calc(104px + var(--safe-top)); }
+  }
+
+  @media (max-width: 799px) {
+    #vb-app .vb-modes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+
   /* celulares */
   @media (max-width: 640px) {
+    #vb-app #vb-hud.vb-multi { gap: 4px; }
+    #vb-app .vb-multi #vb-many { display: grid; grid-template-columns: repeat(var(--vb-cols, 3), minmax(0, 1fr)); gap: 4px; }
+    #vb-app #vb-many .vb-pcard { max-width: none; padding: 4px 8px; }
+    #vb-app #vb-many .vb-pname { font-size: 12px; }
+    #vb-app #vb-many .vb-psub { font-size: 14px; }
+    #vb-app #vb-hud.vb-multi #vb-center { grid-column: 1; grid-row: 2; }
+    #vb-app #vb-hud.vb-multi ~ #vb-toast { top: calc(112px + var(--safe-top)); }
+    #vb-app #vb-mine { margin: 0; padding: 3px 9px; font-size: 11px; flex: none; }
+    #vb-app #vb-acts { gap: 6px; }
+    #vb-app #vb-acts button { padding: 8px 9px; }
     #vb-app #vb-menu {
       justify-content: flex-start;
       padding: max(16px, var(--safe-top)) max(16px, var(--safe-right)) max(16px, var(--safe-bottom)) max(16px, var(--safe-left));
@@ -786,6 +833,7 @@
   }
   @media (pointer: coarse) {
     #vb-app #vb-hint { bottom: max(112px, calc(var(--safe-bottom) + 104px)); }
+    #vb-app #vb-acts { bottom: max(158px, calc(var(--safe-bottom) + 150px)); }
   }
 
 </style>
@@ -822,6 +870,8 @@
         <button type="button" class="vb-mode" data-mode="brasileira" role="radio"><b>Sinuca brasileira</b><i class="vb-mic vb-mic-n"></i></button>
         <button type="button" class="vb-mode" data-mode="snooker" role="radio"><b>Snooker</b><i class="vb-mic vb-mic-s"></i></button>
         <button type="button" class="vb-mode" data-mode="carioquinha" role="radio"><b>Carioquinha</b><i class="vb-mic vb-mic-q"></i></button>
+        <button type="button" class="vb-mode" data-mode="tresJog" role="radio"><b>Três jogadores</b><i class="vb-mic vb-mic-t"></i></button>
+        <button type="button" class="vb-mode" data-mode="mataMata" role="radio"><b>Mata-mata</b><i class="vb-mic vb-mic-m"></i></button>
         <button type="button" class="vb-mode" data-mode="blitz" role="radio"><b>Blitz</b><i class="vb-mic vb-mic-b"></i></button>
       </div>
       <p id="vb-modedesc" aria-live="polite"></p>
@@ -833,6 +883,16 @@
             <button type="button" data-v="1">Profissional</button>
             <button type="button" data-v="2">Mestre</button>
             <button type="button" data-v="pvp">2 Jogadores</button>
+          </div>
+        </div>
+        <div class="vb-row" id="vb-row-np">
+          <span>Jogadores</span>
+          <div class="vb-chips" data-k="np">
+            <button type="button" data-v="2">2</button>
+            <button type="button" data-v="3">3</button>
+            <button type="button" data-v="4">4</button>
+            <button type="button" data-v="5">5</button>
+            <button type="button" data-v="6">6</button>
           </div>
         </div>
         <div class="vb-row" id="vb-row-reds">
@@ -860,6 +920,7 @@
     </section>
 
     <div id="vb-hud" hidden>
+      <div id="vb-many"></div>
       <div class="vb-pcard" id="vb-p0">
         <div class="vb-pname"></div>
         <div class="vb-psub"></div>
@@ -868,6 +929,7 @@
       <div id="vb-center">
         <div id="vb-cmain"></div>
         <div id="vb-csub"></div>
+        <button id="vb-mine" type="button" hidden>Ver a minha bola</button>
       </div>
       <div class="vb-pcard vb-right" id="vb-p1">
         <div class="vb-pname"></div>
@@ -908,6 +970,7 @@
       <svg viewBox="0 0 24 24"><path d="M8 3H3v5 M16 3h5v5 M21 16v5h-5 M3 16v5h5"></path></svg>
     </button>
 
+    <div id="vb-acts" role="group" aria-label="Escolha o seu grupo" hidden></div>
     <div id="vb-hint" hidden></div>
     <div id="vb-banner" aria-live="polite"><b></b><span></span></div>
     <div id="vb-toast" role="status" aria-live="polite"></div>
@@ -1148,14 +1211,27 @@
      kind: mesa; set: jogo de bolas; val: valor da bola; livre: não há bola errada para tocar primeiro.
      Os modos com apply() vieram da Sinuca de Bico (regra padrão de cada um) e guardam o estado próprio em G.m:
      init arruma a mesa, legal diz as bolas da vez, apply aplica a tacada, ai soma pontos à nota da CPU,
-     hud e centro montam o placar, dica é o aviso do começo do turno. */
+     hud e centro montam o placar, dica é o aviso do começo do turno.
+     jog: mínimo e máximo de jogadores (sem ele, 2); G.out marca os eliminados. canta: a tacada pede caçapa cantada
+     (G.call); G.choose: quem está na vez escolhe o grupo; mask: o que a CPU pode saber da partida. */
   const cueOf=G=>G.balls.find(b=>b.id===0),ballOf=(G,id)=>G.balls.find(b=>b.id===id);
   function win(G,rep,who,msg){
     G.over=!0;G.winner=who;G.hand=null;rep.over=!0;rep.msg=msg;return rep
   }
+  /* próximo jogador que ainda está na partida */
+  function nextOf(G,from=G.turn){
+    const n=G.players.length;for(let k=1;k<=n;k++){
+      const i=(from+k)%n;if(!G.out[i])return i
+    }
+    return from
+  }
+  /* sobrou um: ele vence. Se os últimos caem na mesma tacada, perde quem tacou. novos = eliminados agora */
+  function lastOne(G,rep,me,novos,msg){
+    const v=G.players.map((_,i)=>i).filter(i=>!G.out[i]);if(v.length>1)return!1;const w=v.length?v[0]:novos.find(i=>i!==me);G.out[w]=!1;win(G,rep,w,(msg?msg+' · ':'')+says(G.players[w],'venceu!','venceu!'));return!0
+  }
   /* falta: a vez passa; hand = onde o adversário põe a branca (null = joga de onde ela parou) */
   function foul(G,rep,msg,hand){
-    rep.foul=!0;rep.msg=msg;G.turn=1-G.turn;G.hand=hand;if(rep.cuePot&&hand)cueOf(G).on=!1;return rep
+    rep.foul=!0;rep.msg=msg;G.turn=nextOf(G);G.hand=hand;if(rep.cuePot&&hand)cueOf(G).on=!1;return rep
   }
   /* volta à marca do pé ou ao primeiro lugar livre na linha dela */
   function respotFoot(G,id){
@@ -1184,6 +1260,8 @@
   }
   const PARIDADE={impar:'ímpares',par:'pares'},parDe=id=>id===8||!id?null:id%2?'impar':'par';
   const CORES_CQ={amarelas:'amarela',azuis:'azul'},corDe=id=>!id?null:id<=4?'amarelas':'azuis';
+  const TRIOS=[{nome:'1 a 5',ids:[1,2,3,4,5]},{nome:'6 a 10',ids:[6,7,8,9,10]},{nome:'11 a 15',ids:[11,12,13,14,15]}],trioDe=id=>id?Math.floor((id-1)/5):-2,needCall=G=>{const M=MODES[G.mode];return!!M.canta&&M.canta(G)};
+  const bolasDe=(G,i)=>Object.keys(G.m.donos).map(Number).filter(id=>G.m.donos[id]===i).sort((a,b)=>a-b);
   const listaDe=(G,k)=>k==='impar'?[1,3,5,7,9,11,13,15]:k==='par'?[2,4,6,10,12,14]:k==='amarelas'?[1,2,3,4]:[5,6,7,8];
   const menorDe=balls=>Math.min(...balls.filter(b=>b.on&&b.id!==0).map(b=>b.id));
   const pontos=n=>n+(n===1?' ponto':' pontos');
@@ -1258,13 +1336,13 @@
       centro:G=>({main:'PAR × ÍMPAR',sub:G.isBreak?'abertura':!G.m.grupos?'mesa aberta':'tacada '+G.shots})
     },
     contagem:{
-      nome:'Contagem',desc:'Cada bola vale o seu número. Vence quem fizer 61 pontos primeiro.',kind:'pool',set:'pool',livre:!0,falta:25,meta:61,val:id=>id,
+      nome:'Contagem',desc:'Cada bola vale o seu número. Vence quem fizer 61 pontos primeiro.',kind:'pool',set:'pool',livre:!0,falta:25,meta:61,jog:[2,4],val:id=>id,
       init(G,rng){
-        G.balls=rackPool(G.T,rng);G.hand='kitchen';G.isBreak=!0;G.scores=[0,0];G.m={ult:[[],[]]}
+        G.balls=rackPool(G.T,rng);G.hand='kitchen';G.isBreak=!0;G.scores=G.players.map(()=>0);G.m={ult:G.players.map(()=>[])}
       },
       legal:G=>onTable(G).map(b=>b.id),
       apply(G,rep){
-        const me=G.turn,other=1-me,ult=G.m.ult[me];G.isBreak=!1;G.hand=null;if(rep.cuePot){
+        const me=G.turn,ult=G.m.ult[me];G.isBreak=!1;G.hand=null;if(rep.cuePot){
           /* as bolas da tacada e a última que o jogador tinha feito voltam à mesa */
           for(const i of rep.pots)respotFoot(G,i);const u=ult.pop();if(u){
             G.scores[me]-=u;respotFoot(G,u)
@@ -1276,15 +1354,15 @@
         }
         if(G.scores[me]>=this.meta)return win(G,rep,me,says(G.players[me],'chegou','chegou')+' a '+G.scores[me]+' pontos e venceu!');
         if(!onTable(G).length){
-          const w=G.scores[other]>G.scores[me]?other:me;return win(G,rep,w,'A mesa acabou · '+says(G.players[w],'venceu','venceu')+' com '+G.scores[w]+' pontos')
+          const w=G.scores.reduce((b,p,i)=>p>G.scores[b]?i:b,me);return win(G,rep,w,'A mesa acabou · '+says(G.players[w],'venceu','venceu')+' com '+G.scores[w]+' pontos')
         }
         if(!pts){
-          G.turn=other;if(rep.first===null)rep.msg='Nenhuma bola foi tocada · passa a vez'
+          G.turn=nextOf(G);if(rep.first===null)rep.msg='Nenhuma bola foi tocada · passa a vez'
         }
         return rep
       },
       ai:(G0,G,me)=>difPlacar(G0,G,me)*4,
-      hud:(G,k)=>({sub:G.scores[k]+'<small>DE 61</small>'}),
+      hud:(G,k)=>({sub:G.scores[k]+'<small>'+(G.players.length>2?'PTS':'DE 61')+'</small>'}),
       centro:G=>({main:'CONTAGEM',sub:G.isBreak?'abertura':'restam '+onTable(G).reduce((s,b)=>s+b.id,0)+' pts na mesa'})
     },
     brasileira:{
@@ -1364,10 +1442,87 @@
       centro:G=>({main:'CARIOQUINHA',sub:!G.m.cores?'cor a definir':G.m.extra?'duas chances':'tacada '+G.shots}),
       dica:G=>!G.m.cores?'A primeira bola que a branca tocar dá a sua cor':G.m.extra?'Duas chances · se errar a primeira, joga de novo':''
     },
+    tresJog:{
+      nome:'Três jogadores',desc:'Grupos 1–5, 6–10 e 11–15. Derrube as bolas dos outros; vence o último com bolas na mesa.',kind:'pool',set:'pool',livre:!0,jog:[3,3],
+      init(G,rng){
+        G.balls=rackPool(G.T,rng);G.hand='kitchen';G.isBreak=!0;G.m={grupos:null}
+      },
+      canta:G=>!G.m.grupos&&!G.isBreak&&!G.choose,
+      legal(G){
+        const g=G.m.grupos?G.m.grupos[G.turn]:-1;return onTable(G,id=>trioDe(id)!==g).map(b=>b.id)
+      },
+      apply(G,rep,pre,sim){
+        const m=G.m,me=G.turn,brk=G.isBreak,call=G.call;let why=rep.cuePot?'A branca caiu':rep.first===null?'Nenhuma bola foi tocada':'';G.isBreak=!1;G.hand=null;G.call=null;if(!m.grupos){
+          if(why)return foul(G,rep,why+' · bola na mão','any');const c=!brk&&call!==null&&sim.pots.find(q=>q.id!==0&&q.p===call);if(c){
+            G.choose=!0;rep.cont=!0;rep.msg='A '+c.id+' caiu na caçapa cantada'
+          } else if(brk&&rep.pots.length)rep.cont=!0;else{
+            G.turn=nextOf(G);if(rep.pots.length)rep.msg='Caiu fora da caçapa cantada · passa a vez'
+          }
+          return rep
+        }
+        const own=rep.pots.filter(i=>trioDe(i)===m.grupos[me]);if(!why&&own.length)why='A '+own[0]+' é do seu grupo';
+        const novos=G.players.map((_,i)=>i).filter(i=>!G.out[i]&&!onTable(G,id=>trioDe(id)===m.grupos[i]).length);for(const i of novos)G.out[i]=!0;const saiu=novos.map(i=>says(G.players[i],'está fora','está fora')).join(' · ');
+        if(lastOne(G,rep,me,novos,saiu))return rep;if(why)return foul(G,rep,why+(saiu?' · '+saiu:'')+' · bola na mão','any');if(rep.pots.length)rep.cont=!0;else G.turn=nextOf(G);if(saiu)rep.aviso=[saiu.toUpperCase(),'Acabaram as bolas do grupo'];return rep
+      },
+      ai(G0,G,me){
+        const m=G.m;if(!m.grupos)return G.choose?30:0;let s=0;for(const b of onTable(G0))if(!ballOf(G,b.id).on)s+=trioDe(b.id)===m.grupos[me]?-20:10;return s+(G.out[me]?-400:0)
+      },
+      hud(G,k){
+        if(!G.m.grupos)return{sub:'<small>'+(G.choose&&G.turn===k?'ESCOLHENDO':'SEM GRUPO')+'</small>'};const t=TRIOS[G.m.grupos[k]];return{sub:G.out[k]?'<small>FORA</small>':t.nome,tray:trayOf(t.ids)}
+      },
+      centro:G=>({main:'TRÊS JOGADORES',sub:G.isBreak?'abertura':G.choose?'escolha do grupo':G.m.grupos?'derrube as dos outros':'cante a caçapa'}),
+      dica:G=>G.choose?'Escolha o seu grupo: você defende essas bolas':needCall(G)?'Toque na caçapa onde a bola vai cair':''
+    },
+    mataMata:{
+      nome:'Mata-mata',desc:'Cada um tem uma bola secreta. Quem tiver a sua encaçapada sai; vence o último vivo.',kind:'pool',set:'pool',falta:30,jog:[2,6],secreto:!0,bolas:1,
+      init(G,rng){
+        /* a 1 vai na frente, porque a ordem é numérica já na abertura */
+        G.balls=rackPool(G.T,rng);const um=ballOf(G,1);um.id=G.balls[1].id;G.balls[1].id=1;if(um===G.balls[1])um.id=1;G.hand='kitchen';G.isBreak=!0;const nums=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],donos={};for(let i=14;i>0;i--){
+          const j=Math.floor(rng()*(i+1));[nums[i],nums[j]]=[nums[j],nums[i]]
+        }
+        G.players.forEach((_,i)=>{for(let k=0;k<this.bolas;k++)donos[nums.pop()]=i});G.m={donos,mortes:[]}
+      },
+      /* a CPU só conhece as próprias bolas; as dos outros ficam iguais às sem dono */
+      mask(G){
+        const c=cloneG(G);for(const k in c.m.donos)if(c.m.donos[k]!==G.turn)delete c.m.donos[k];return c
+      },
+      legal:G=>onTable(G).length?[menorDe(G.balls)]:[],
+      apply(G,rep,pre){
+        const m=G.m,me=G.turn,menor=menorDe(pre);G.isBreak=!1;G.hand=null;if(rep.cuePot){
+          /* as da tacada voltam, e também a última bola com dono que o faltoso tinha derrubado */
+          for(const i of rep.pots)respotFoot(G,i);let t='A branca caiu';const k=m.mortes.findLastIndex(q=>q.de===me&&!ballOf(G,q.id).on);if(k>=0){
+            const id=m.mortes[k].id,d=m.donos[id];m.mortes.splice(k,1);respotFoot(G,id);t+=' · a '+id+' volta à mesa';if(d!==undefined&&G.out[d]){
+              G.out[d]=!1;t+=' e '+whom(G.players[d])+' volta ao jogo'
+            }
+          }
+          return foul(G,rep,t+' · bola na mão','any')
+        }
+        if(rep.first===null){
+          G.turn=nextOf(G);rep.msg='Nenhuma bola foi tocada · passa a vez';return rep
+        }
+        if(rep.first!==menor){
+          for(const i of rep.pots)respotFoot(G,i);return foul(G,rep,'Tocou primeiro na '+rep.first+'; a menor era a '+menor+(rep.pots.length?' · as bolas voltam':''),null)
+        }
+        const novos=[];for(const id of rep.pots){
+          const d=m.donos[id];if(d===undefined)continue;if(d!==me)m.mortes.push({de:me,id});if(!G.out[d]&&(d===me||!bolasDe(G,d).some(i=>ballOf(G,i).on))){
+            G.out[d]=!0;novos.push(d)
+          }
+        }
+        const saiu=novos.map(i=>says(G.players[i],'está fora','está fora')).join(' · '),caiu=rep.pots.length?(rep.pots.length>1?'Caíram a ':'Caiu a ')+rep.pots.join(', a '):'';if(lastOne(G,rep,me,novos,saiu))return rep;if(rep.pots.length&&!G.out[me])rep.cont=!0;else G.turn=nextOf(G);
+        if(saiu)rep.aviso=[saiu.toUpperCase(),G.out[me]?'A bola que caiu era de quem tacou':caiu];else if(caiu)rep.msg=caiu+' · ninguém saiu';return rep
+      },
+      ai:(G0,G,me)=>G.out[me]?-800:(onTable(G0).length-onTable(G).length)*6,
+      hud(G,k){
+        if(G.out[k])return{sub:'<small>FORA</small>'};const so=G.players.filter(p=>!p.cpu).length===1&&!G.players[k].cpu;return{sub:so?bolasDe(G,k).join(' e ')+'<small>SUA BOLA</small>':'<small>VIVO</small>'}
+      },
+      centro(G){
+        const n=onTable(G).length?menorDe(G.balls):0;return{main:n?'Bola da vez: '+n:'MATA-MATA',dot:n,sub:(v=>v+(v>1?' vivos':' vivo'))(G.out.filter(o=>!o).length)}
+      }
+    },
     snooker:{nome:'Snooker',desc:'Vermelha, colorida, vermelha. Monte a sequência e depois limpe as coloridas.',kind:'snooker',set:'snooker',val:id=>SNK_VAL(id)},
     blitz:{nome:'Blitz',desc:'2 minutos. Encaçape rápido e acumule combos.',kind:'pool',set:'pool',livre:!0}
   };
-  const difPlacar=(G0,G,me)=>G.scores[me]-G0.scores[me]-(G.scores[1-me]-G0.scores[1-me]);
+  const difPlacar=(G0,G,me)=>G.scores[me]-G0.scores[me]-Math.max(...G.scores.map((p,i)=>i===me?-1e9:p-G0.scores[i]));
   /* bolas que saíram da mesa: as minhas ajudam, as do adversário atrapalham */
   function saldo(G0,G,me,grupos,de){
     if(!grupos)return 0;const n=(S,g)=>onTable(S,id=>de(id)===g).length,g=grupos[me],og=grupos[1-me];return(n(G0,g)-n(G,g))*14-(n(G0,og)-n(G,og))*14
@@ -1382,13 +1537,19 @@
     }
     return best
   }
+  /* Três jogadores: quem escolhe fica com o grupo g; os outros recebem os que sobram, na ordem da vez */
+  function setTrio(G,g){
+    const r=[0,1,2].filter(x=>x!==g),n=G.players.length;G.m.grupos=[];G.m.grupos[G.turn]=g;r.forEach((x,k)=>G.m.grupos[(G.turn+1+k)%n]=x);G.choose=!1
+  }
+  /* a CPU fica com o grupo que tem mais bolas na mesa */
+  const aiTrio=G=>TRIOS.map((t,i)=>[t.ids.filter(id=>ballOf(G,id).on).length+Math.random()*.5,i]).sort((a,b)=>b[0]-a[0])[0][1];
   function takeOff(G,id){
     G.pick=!1;const b=ballOf(G,id);if(b)b.on=!1
   }
   function newGame(mode,opts={}){
     const M=MODES[mode],T=makeTable(M.kind),rng=rngOf(opts.seed||Date.now());const G={
-      mode,T,turn:0,players:opts.players||[{name:'Você'},{name:'CPU',cpu:!0,level:1}],over:!1,winner:-1,shots:0,seed:opts.seed||0,log:[],pick:!1
-    };if(M.init)M.init(G,rng);else if(mode==='snooker'){
+      mode,T,turn:0,players:opts.players||[{name:'Você'},{name:'CPU',cpu:!0,level:1}],over:!1,winner:-1,shots:0,seed:opts.seed||0,log:[],pick:!1,choose:!1,call:null
+    };G.out=G.players.map(()=>!1);if(M.init)M.init(G,rng);else if(mode==='snooker'){
       G.reds=opts.reds||6;G.balls=rackSnooker(T,G.reds,rng);G.scores=[0,0];G.ballOn='red';G.brk=0;G.best=[0,0];G.hand='D';G.frame=1
     } else{
       G.balls=rackPool(T,rng);G.hand='kitchen';G.isBreak=!0
@@ -1596,7 +1757,7 @@
     name:'Mestre',noise:.0032,pnoise:.03,cands:9,vars:8,pos:1,rob:6
   }];const ROB=[[-1.8,.7],[-1,-.7],[-.35,.35],[.35,-.35],[1,.7],[1.8,-.7]];function cloneG(G){
     return{
-      ...G,balls:G.balls.map(b=>({...b})),players:G.players,groups:G.groups&&G.groups.slice(),scores:G.scores&&G.scores.slice(),best:G.best&&G.best.slice(),m:G.m&&JSON.parse(JSON.stringify(G.m)),log:[]
+      ...G,balls:G.balls.map(b=>({...b})),players:G.players,groups:G.groups&&G.groups.slice(),scores:G.scores&&G.scores.slice(),best:G.best&&G.best.slice(),out:G.out.slice(),m:G.m&&JSON.parse(JSON.stringify(G.m)),log:[]
     }
     
   }
@@ -1618,8 +1779,8 @@
   function positionScore(G){
     const c=G.balls.find(b=>b.id===0);if(!c||!c.on)return.3;const o=potOptions(G,c.x,c.y,legalFirst(G));if(!o.length)return 0;return Math.min(1,.7/o[0].diff)+Math.min(.3,o.length*.05)
   }
-  function evalOutcome(G0,shooter,sim,lvl){
-    const M=MODES[G0.mode],G=cloneG(G0);const rep=applyShot(G,sim);let s=0;if(G.mode==='blitz'){
+  function evalOutcome(G0,shooter,sim,lvl,pi){
+    const M=MODES[G0.mode],G=cloneG(G0);if(M.canta)G.call=pi===undefined?null:pi;const rep=applyShot(G,sim);let s=0;if(G.mode==='blitz'){
       s=rep.points/100-(rep.cuePot?6:0);if(!rep.cuePot)s+=positionScore(G)*lvl.pos*2;return s
     }
     if(rep.over)return G.winner===shooter?1000:-1000;if(rep.foul)s-=G.mode==='snooker'?20+rep.points*3:M.falta||60;if(M.ai)s+=M.ai(G0,G,shooter);if(G.mode==='snooker')s+=(G.turn===shooter?rep.points*12:0);if(G.turn===shooter){
@@ -1642,11 +1803,11 @@
     const it=aiPlanSteps(G,level,rng);let r;while(!(r=it.next()).done);return r.value
   }
   function*aiPlanSteps(G,level,rng){
-    const lvl=AI_LEVELS[level]||AI_LEVELS[1],shooter=G.turn,c=G.balls.find(b=>b.id===0),legal=legalFirst(G);let best=null,tries=0;const pool=[];const consider=(dir,V,a,h,tag)=>{
-      const sim=simShot(G,dir,V,a,h);tries++;const sc=evalOutcome(G,shooter,sim,lvl);const s={dir,V,a,h,score:sc,tag};pool.push(s);if(!best||sc>best.score)best=s
+    if(MODES[G.mode].mask)G=MODES[G.mode].mask(G);const lvl=AI_LEVELS[level]||AI_LEVELS[1],shooter=G.turn,c=G.balls.find(b=>b.id===0),legal=legalFirst(G);let best=null,tries=0;const pool=[];const consider=(dir,V,a,h,tag,pi)=>{
+      const sim=simShot(G,dir,V,a,h);tries++;const sc=evalOutcome(G,shooter,sim,lvl,pi);const s={dir,V,a,h,score:sc,tag,pi};pool.push(s);if(!best||sc>best.score)best=s
     };const robust=function*(s){
       if(s.rob!==undefined)return;const sg=lvl.noise*.5,pg=lvl.pnoise*.25;let t=0;for(const[m,p]of ROB){
-        const an=m*sg,cs=Math.cos(an),sn=Math.sin(an),sim=new Sim(G.T,G.balls);sim.strike({x:s.dir.x*cs-s.dir.y*sn,y:s.dir.x*sn+s.dir.y*cs},s.V*(1+p*pg),s.a,s.h);sim.run(30,1/1000);tries++;t+=evalOutcome(G,shooter,sim,lvl);yield
+        const an=m*sg,cs=Math.cos(an),sn=Math.sin(an),sim=new Sim(G.T,G.balls);sim.strike({x:s.dir.x*cs-s.dir.y*sn,y:s.dir.x*sn+s.dir.y*cs},s.V*(1+p*pg),s.a,s.h);sim.run(30,1/1000);tries++;t+=evalOutcome(G,shooter,sim,lvl,s.pi);yield
       }
       s.rob=t/ROB.length
     };const pick=function*(list){
@@ -1667,7 +1828,7 @@
       
     }
     const opts=potOptions(G,c.x,c.y,legal).slice(0,lvl.cands);const vars=[[1,0,0],[1.25,0,.6],[1.2,0,-.7],[1.6,0,0],[.85,0,.3],[1.5,0,-.4],[1.3,.5,.2],[1.3,-.5,.2]].slice(0,lvl.vars);for(const o of opts)for(const[k,a,h]of vars){
-      consider(o.dir,speedFor(o,k),a,h,'pot');yield
+      consider(o.dir,speedFor(o,k),a,h,'pot',o.pi);yield
     }
     if(lvl.rob&&pool.length)best=yield*pick(pool);if(value(best)<30){
       const nPot=pool.length,potBest=best;for(const id of legal){
@@ -1929,6 +2090,7 @@
     }
     TB.lamp=lampG;Object.assign(sun.shadow.camera,{left:-OX-.1,right:OX+.1,top:OY+.1,bottom:-OY-.1});sun.shadow.camera.updateProjectionMatrix();fill.distance=snk?5:4;buildEnv(T.kind);return grp
   }
+  const callMark=new THREE.Mesh(new THREE.TorusGeometry(.078,.007,10,40),new THREE.MeshBasicMaterial({color:'#ffd36b'}));callMark.rotation.x=Math.PI/2;callMark.visible=!1;scene.add(callMark);
   const BALLS=new Map();const CQ_COL={amarelas:'#f3c21a',azuis:'#1c47a8'},ballColor=(set,id)=>set==='snooker'||set==='brasileira'?SNK_COL[id]||SNK_COL[1]:set==='carioquinha'?CQ_COL[corDe(id)]:BALL_COL[id>8?id-8:id];function ballTexture(id,kind){
     const W=LOW_END?512:1024;return canvasTex(W,W/2,(g,w,h)=>{
       const ivory='#f2ecdd';const cap=(u,a,col)=>{
@@ -2317,15 +2479,28 @@
     played:0,wins:{},blitzBest:0,highBreak:0,pots:0
   },SAVE.get('rec',{}));const dirOf=y=>({x:Math.cos(y),y:Math.sin(y)});const cueBall=()=>G&&G.balls.find(b=>b.id===0);const isCpuTurn=()=>G&&G.players[G.turn]&&G.players[G.turn].cpu;function rngNow(){return rngOf((Math.random()*1e9)|0)}
   function startGame(opts){
-    const mode=opts.mode;const pvp=opts.opp==='pvp';const players=mode==='blitz'?[{name:'Você'}]:pvp?[{name:'Jogador 1'},{name:'Jogador 2'}]:[{name:'Você'},{
-      name:'CPU '+AI_LEVELS[opts.opp].name,cpu:!0,level:+opts.opp
-    }];G=newGame(mode,{
+    const mode=opts.mode;const pvp=opts.opp==='pvp';const players=mode==='blitz'?[{name:'Você'}]:Array.from({length:numPlayers(opts)},(_,i)=>pvp?{name:'Jogador '+(i+1)}:!i?{name:'Você'}:{
+      name:'CPU '+(numPlayers(opts)>2?i:AI_LEVELS[opts.opp].name),cpu:!0,level:+opts.opp
+    });G=newGame(mode,{
       seed:(Math.random()*1e9)|0,reds:+opts.reds,players,time:120
-    });if(mode!=='blitz'&&!pvp&&Math.random()<.5)G.turn=1;LAST_REP=null;buildTable(G.T,opts.cloth||(G.T.kind==='snooker'?'classic':'tournament'));makeBalls(G);DEMO=!1;CPU=null;SIM=null;AIM.a=AIM.h=0;updateSpinUI();const c=cueBall();AIM.yaw=Math.atan2(-c.y,G.T.hx/2-c.x);if(mode==='carioquinha')aimAtLegal();CAM.dist=G.T.kind==='snooker'?1.15:.92;CAM.pitch=.34;REC.played++;SAVE.set('rec',REC);showHUD(!0);nextTurn(!0)
+    });if(mode!=='blitz'&&!pvp)G.turn=Math.floor(Math.random()*players.length);LAST_REP=null;buildTable(G.T,opts.cloth||(G.T.kind==='snooker'?'classic':'tournament'));makeBalls(G);DEMO=!1;CPU=null;SIM=null;AIM.a=AIM.h=0;updateSpinUI();const c=cueBall();AIM.yaw=Math.atan2(-c.y,G.T.hx/2-c.x);if(mode==='carioquinha')aimAtLegal();CAM.dist=G.T.kind==='snooker'?1.15:.92;CAM.pitch=.34;REC.played++;SAVE.set('rec',REC);showHUD(!0);nextTurn(!0);if(MODES[mode].secreto)secretStart()
+  }
+  function numPlayers(o){
+    const j=MODES[o.mode].jog;return j?clamp(o.np&&o.np[o.mode]||(o.mode==='mataMata'?4:j[0]),j[0],j[1]):2
+  }
+  /* decisões da CPU que não são tacada; devolve o texto do aviso */
+  function cpuChoice(){
+    if(G.pick){
+      const id=aiPick(G);takeOff(G,id);return G.players[G.turn].name+' tirou a '+id+' da mesa'
+    }
+    if(G.choose){
+      setTrio(G,aiTrio(G));return G.players[G.turn].name+' fica com '+TRIOS[G.m.grupos[G.turn]].nome
+    }
+    return''
   }
   function startDemo(){
     const mode=OPTS.mode==='blitz'?'8ball':OPTS.mode;G=newGame(mode,{
-      seed:(Math.random()*1e9)|0,reds:+OPTS.reds,players:[{name:'A',cpu:!0,level:2},{name:'B',cpu:!0,level:2}]
+      seed:(Math.random()*1e9)|0,reds:+OPTS.reds,players:Array.from({length:numPlayers({...OPTS,mode})},(_,i)=>({name:'CPU '+(i+1),cpu:!0,level:2}))
     });buildTable(G.T,OPTS.cloth||(G.T.kind==='snooker'?'classic':'tournament'));makeBalls(G);DEMO=!0;SIM=null;CPU={t:-2.2};cue.visible=!1;guide.visible=!1
   }
   function nextTurn(first){
@@ -2353,17 +2528,21 @@
       }
       
     }
-    if(G.pick&&isCpuTurn()){
-      const id=aiPick(G);takeOff(G,id);if(LAST_REP)LAST_REP.shown=G.players[G.turn].name+' tirou a '+id+' da mesa';toastSoon(G.players[G.turn].name+' tirou a '+id+' da mesa');updateHUD()
+    if(isCpuTurn()){
+      const t=cpuChoice();if(t){
+        if(LAST_REP)LAST_REP.shown=t;toastSoon(t);updateHUD()
+      }
     }
+    syncChoice();
     syncBalls(G.balls);if(isCpuTurn()){
       STATE='cpu';CPU={t:0,phase:'think'};CAM.look=!1;syncLookUI();hint(G.players[G.turn].name+' está pensando…');ctrlEnabled(!1)
     } else{
-      STATE='aim';AIM.place=!!G.hand;ctrlEnabled(!0);setLook(G.pick||SETTINGS.look!=='off',!0);const md=MODES[G.mode].dica,dica=md?md(G):'';const lh=CAM.look&&LOOK_TIPS<2?(IS_TOUCH?'Arraste para girar a mesa · toque numa bola para mirar':'Arraste para girar a mesa · clique numa bola para mirar'):'';const h=G.pick?'Toque numa bola sua para tirar da mesa':G.hand?(G.hand==='any'?'Bola na mão · arraste a branca para qualquer lugar':G.hand==='D'?'Bola na mão · posicione na meia-lua':'Bola na mão · posicione atrás da linha'):first?(G.mode==='blitz'?'Abertura! Encaçape o máximo que puder':dica||'Sua abertura'):dica;if(h)hint(h,G.pick?0:G.hand||dica?4000:2200);else if(lh){
+      STATE='aim';AIM.place=!!G.hand;ctrlEnabled(!0);setLook(G.pick||needCall(G)||SETTINGS.look!=='off',!0);const md=MODES[G.mode].dica,dica=md?md(G):'';const lh=CAM.look&&LOOK_TIPS<2?(IS_TOUCH?'Arraste para girar a mesa · toque numa bola para mirar':'Arraste para girar a mesa · clique numa bola para mirar'):'';const h=G.pick?'Toque numa bola sua para tirar da mesa':G.hand?(G.hand==='any'?'Bola na mão · arraste a branca para qualquer lugar':G.hand==='D'?'Bola na mão · posicione na meia-lua':'Bola na mão · posicione atrás da linha'):first?(G.mode==='blitz'?'Abertura! Encaçape o máximo que puder':dica||'Sua abertura'):dica;if(h)hint(h,G.pick||G.choose||needCall(G)&&!G.hand?0:G.hand||dica?4000:2200);else if(lh){
         LOOK_TIPS++;hint(lh,3200)
       }
-      if(h&&lh&&!G.hand&&!G.pick){
-        LOOK_TIPS++;setTimeout(()=>{if(STATE==='aim'&&CAM.look&&!G.pick)hint(lh,3000)},2300)
+      if(G.hand&&needCall(G))setTimeout(()=>{if(STATE==='aim'&&G&&needCall(G)&&G.call===null)hint('Toque na caçapa onde a bola vai cair',0)},3600);
+      if(h&&lh&&!G.hand&&!G.pick&&!G.choose&&!needCall(G)){
+        LOOK_TIPS++;setTimeout(()=>{if(STATE==='aim'&&CAM.look&&!G.pick&&!G.choose&&!needCall(G))hint(lh,3000)},2300)
       }
       
     }
@@ -2378,6 +2557,12 @@
   function shoot(dir,V,a,h){
     if(!G)return;auResume();if(G.pick){
       toast('Antes, toque numa bola sua para tirar da mesa',!0);AIM.pull=0;updatePowerUI(0);return
+    }
+    if(STATE==='aim'&&(G.choose||needCall(G)&&G.call===null)){
+      toast(G.choose?'Antes, escolha o seu grupo':'Antes, toque na caçapa onde a bola vai cair',!0);AIM.pull=0;updatePowerUI(0);if(!G.choose){
+        setLook(!0);hint('Toque na caçapa onde a bola vai cair',0)
+      }
+      return
     }
     const c=cueBall();if(!c||!c.on)return;if(G.hand&&!handOK(G,c.x,c.y)){
       toast('Posicione a branca em um local válido primeiro',!0);return
@@ -2412,7 +2597,7 @@
       const B=BALLS.get(p.id);B.mesh.visible=!1;B.shadow.visible=!1;B.done=!0
     }
     if(DEMO){
-      const rep=applyShot(G,s);if(G.pick)takeOff(G,aiPick(G));for(const b of G.balls){
+      const rep=applyShot(G,s);cpuChoice();for(const b of G.balls){
         const B=BALLS.get(b.id);if(b.on&&B.done){
           B.done=!1;B.drop=null
         }
@@ -2455,7 +2640,7 @@
           }
           
         }
-        const plan=thinkStep(C,1);if(!plan)return;C.plan=aiNoise(plan,1,C.rng);C.t=0;C.from=AIM.yaw
+        const plan=thinkStep(C,1);if(!plan)return;C.plan=aiNoise(plan,1,C.rng);if(needCall(G))G.call=plan.pi===undefined?null:plan.pi;C.t=0;C.from=AIM.yaw
       }
       const k=clamp(C.t/.8,0,1),ty=Math.atan2(C.plan.dir.y,C.plan.dir.x);let d=ty-C.from;d=Math.atan2(Math.sin(d),Math.cos(d));AIM.yaw=C.from+d*smooth(k);if(C.t>1.2){
         CPU=null;AIM.a=C.plan.a;AIM.h=C.plan.h;AIM.pullBack=.12;shoot(C.plan.dir,C.plan.V,C.plan.a,C.plan.h)
@@ -2469,7 +2654,7 @@
         }
         
       }
-      const plan=thinkStep(C,p.level);if(!plan)return;C.plan=aiNoise(plan,p.level,C.rng);C.from=AIM.yaw;C.t=0;C.phase='aim';AIM.a=0;AIM.h=0;updateSpinUI()
+      const plan=thinkStep(C,p.level);if(!plan)return;C.plan=aiNoise(plan,p.level,C.rng);if(needCall(G))G.call=plan.pi===undefined?null:plan.pi;C.from=AIM.yaw;C.t=0;C.phase='aim';AIM.a=0;AIM.h=0;updateSpinUI()
     }
     if(C.phase==='aim'){
       const k=clamp(C.t/.9,0,1),ty=Math.atan2(C.plan.dir.y,C.plan.dir.x);let d=ty-C.from;d=Math.atan2(Math.sin(d),Math.cos(d));AIM.yaw=C.from+d*smooth(k);if(k>=1){
@@ -2573,7 +2758,7 @@
     ctrl.classList.toggle('vb-off',!on);canvas.classList.toggle('vb-wait',!on&&STATE==='cpu')
   }
   function showHUD(on){
-    hud.hidden=ctrl.hidden=toolbar.hidden=!on;menu.hidden=on
+    hud.hidden=ctrl.hidden=toolbar.hidden=!on;menu.hidden=on;if(!on)$('acts').hidden=!0
   }
   function potFlash(){}
   const ballDot=id=>{
@@ -2588,8 +2773,13 @@
   function updateHUD(){
     if(!G||DEMO)return;const P=[$('p0'),$('p1')];const set=(k,name,sub,tray,turn)=>{
       const el=P[k];el.querySelector('.vb-pname').textContent=name;el.querySelector('.vb-psub').innerHTML=sub;el.querySelector('.vb-ptray').innerHTML=tray;el.classList.toggle('vb-turn',!!turn);el.hidden=!1
-    };const cc=$('center');cc.classList.remove('vb-clock','vb-low');const M=MODES[G.mode];if(M.hud){
-      for(let k=0;k<2;k++){
+    };const cc=$('center');cc.classList.remove('vb-clock','vb-low');hud.classList.remove('vb-multi');const M=MODES[G.mode];$('mine').hidden=!M.secreto||G.players.some(p=>p.cpu);if(M.hud){
+      const n=G.players.length;hud.classList.toggle('vb-multi',n>2);if(n>2){
+        /* três ou mais: uma faixa de cartões pequenos no alto */
+        const box=$('many');box.style.setProperty('--vb-cols',n===4?2:3);box.innerHTML=G.players.map((p,k)=>{
+          const h=M.hud(G,k);return'<div class="vb-pcard'+(G.turn===k&&!G.over?' vb-turn':'')+(G.out[k]?' vb-out':'')+(h.sub[0]==='<'?' vb-so':'')+'"><div class="vb-pname">'+p.name+'</div><div class="vb-psub">'+h.sub+'</div><div class="vb-ptray">'+(h.tray||'')+'</div></div>'
+        }).join('')
+      } else for(let k=0;k<2;k++){
         const h=M.hud(G,k);set(k,G.players[k].name,h.sub,h.tray||'',G.turn===k&&!G.over)
       }
       const c=M.centro(G);$('cmain').innerHTML=(c.dot?'<i class="vb-bdot" style="background:'+(c.dot==='livre'?COLOURS:ballColor(M.set,c.dot))+'"></i>':'')+c.main;$('csub').textContent=c.sub
@@ -2607,6 +2797,35 @@
       set(0,'Pontos',G.score.toLocaleString('pt-BR'),'',!0);set(1,'Recorde',Math.max(REC.blitzBest,G.score).toLocaleString('pt-BR'),'',!1);const t=Math.max(0,G.time);cc.classList.add('vb-clock');if(t<15)cc.classList.add('vb-low');$('cmain').textContent=Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');$('csub').textContent=G.streak>0?'×'+Math.min(8,G.streak+1)+' na próxima':'encaçape para combo'
     }
     
+  }
+  function syncChoice(){
+    const el=$('acts'),on=!!G&&!DEMO&&G.choose&&!isCpuTurn();el.hidden=!on;if(on)el.innerHTML=TRIOS.map((t,i)=>'<button type="button" data-g="'+i+'"><b>'+t.nome+'</b><span class="vb-ptray">'+trayOf(t.ids)+'</span></button>').join('')
+  }
+  $('acts').addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b||!G||!G.choose||STATE!=='aim')return;SFX.ui();setTrio(G,+b.dataset.g);if(LAST_REP)LAST_REP.shown=G.players[G.turn].name+(G.players[G.turn].name==='Você'?' ficou com ':' fica com ')+TRIOS[+b.dataset.g].nome;hideHint();aimAtLegal();nextTurn(!1);if(G.players[1].cpu&&LAST_REP)toast(LAST_REP.shown)
+  });
+  /* Mata-mata: a bola de cada um é secreta. SEC.fila = quem ainda vai ver a sua */
+  const SEC={fila:[]};const secBalls=i=>'<div class="vb-secret">'+bolasDe(G,i).map(id=>'<span>'+ballDot(id)+'<b>'+id+'</b></span>').join('')+'</div>';
+  function secretPause(){
+    if(STATE!=='pause'){
+      PAUSED_FROM=STATE;STATE='pause'
+    }
+  }
+  function secretStart(){
+    SEC.fila=G.players.map((_,i)=>i).filter(i=>!G.players[i].cpu);secretPause();if(SEC.fila.length===1)secretShow();else secretAsk()
+  }
+  function secretAsk(){
+    openModal('<h3>Bola secreta</h3><p>Passe o aparelho para</p><p class="vb-big">'+G.players[SEC.fila[0]].name+'</p><p>Só essa pessoa pode olhar a próxima tela.</p><div class="vb-mrow"><button class="vb-primary" type="button" data-act="sec-show"><span>Ver a minha bola</span></button></div>','2')
+  }
+  function secretShow(){
+    const i=SEC.fila[0],nx=SEC.fila.length>1,so=G.players.some(p=>p.cpu);openModal('<h3>'+(so?'A sua bola secreta':'Só para '+G.players[i].name)+'</h3>'+secBalls(i)+'<p>'+(ballOf(G,bolasDe(G,i)[0]).on?'Se ela cair, você está fora. Toque sempre primeiro na menor bola da mesa e derrube as dos outros.':'A sua bola já caiu.')+'</p><div class="vb-mrow"><button class="vb-primary" type="button" data-act="sec-next"><span>'+(nx?'Esconder e passar':so?'Começar':'Esconder e jogar')+'</span></button></div>','2')
+  }
+  $('mine').addEventListener('click',()=>{
+    if(STATE!=='aim'||!G||!MODES[G.mode].secreto)return;SFX.ui();SEC.fila=[G.turn];secretPause();secretAsk()
+  });
+  /* lista dos jogadores no fim da partida */
+  function rankHTML(){
+    const o=G.players.map((_,i)=>i);if(G.scores)o.sort((a,b)=>G.scores[b]-G.scores[a]);else o.sort((a,b)=>(b===G.winner)-(a===G.winner));return'<table class="vb-wins vb-rank">'+o.map(i=>'<tr><td>'+G.players[i].name+(i===G.winner?' · venceu':'')+'</td><td>'+(G.scores?pontos(G.scores[i]):G.m.donos?'<span class="vb-ptray">'+trayOf(bolasDe(G,i))+'</span> a '+bolasDe(G,i).join(', a '):G.m.grupos?TRIOS[G.m.grupos[i]].nome:'')+'</td></tr>').join('')+'</table>'
   }
   function reportShot(rep,who){
     const nm=G.players[who]?G.players[who].name:'';if(G.mode==='blitz'){
@@ -2627,7 +2846,7 @@
       banner('FALTA',rep.msg,!0,2000);SFX.foul();return
     }
     if(MODES[G.mode].apply){
-      const pts=rep.points?'+'+rep.points:'',t=[pts,rep.msg].filter(Boolean).join(' · ')||(rep.pots.length>1?rep.pots.length+' bolas!':'');if(rep.grupo)banner(nm.toUpperCase()+(nm==='Você'?' FICA COM ':' · ')+rep.grupo.toUpperCase(),rep.msg,!1,1900);else if(t){
+      const pts=rep.points?'+'+rep.points:'',t=[pts,rep.msg].filter(Boolean).join(' · ')||(rep.pots.length>1?rep.pots.length+' bolas!':'');if(rep.aviso)banner(rep.aviso[0],rep.aviso[1],G.out[who],2400);else if(rep.grupo)banner(nm.toUpperCase()+(nm==='Você'?' FICA COM ':' · ')+rep.grupo.toUpperCase(),rep.msg,!1,1900);else if(t){
         rep.shown=t;toast(t)
       }
       if(rep.cont)SFX.good(rep.points>6||rep.pots.length>1?2:1)
@@ -2649,18 +2868,18 @@
     updateHUD()
   }
   function endModal(){
-    if(!G)return;let h='';if(G.mode==='blitz'){
+    if(!G||STATE!=='over')return;let h='';if(G.mode==='blitz'){
       const best=Math.max(REC.blitzBest,G.score),nb=G.score>REC.blitzBest;REC.blitzBest=best;SAVE.set('rec',REC);h='<h3>TEMPO ESGOTADO!</h3><p class="vb-big">'+G.score.toLocaleString('pt-BR')+'</p><p>'+(nb?'Novo recorde!':'Recorde: '+best.toLocaleString('pt-BR'))+'</p><div class="vb-stats"><div><b>'+G.potted+'</b><span>bolas encaçapadas</span></div><div><b>×'+Math.min(8,G.bestStreak)+'</b><span>melhor combo</span></div><div><b>'+G.racks+'</b><span>mesas limpas</span></div></div>'
     } else{
       const pv=G.players.length>1&&!G.players[1].cpu,w=G.winner,youWon=!pv&&w===0;if(!pv&&youWon){
         const k=G.mode+'-'+G.players[1].level;REC.wins[k]=(REC.wins[k]||0)+1;SAVE.set('rec',REC)
       }
-      h='<h3>'+(pv?G.players[w].name+' venceu!':youWon?'Você venceu!':'Derrota desta vez')+'</h3>';if(G.scores&&G.mode!=='snooker')h+='<p class="vb-big">'+G.scores[0]+' – '+G.scores[1]+'</p>';if(G.mode==='snooker')h+='<p class="vb-big">'+G.scores[0]+' – '+G.scores[1]+'</p><div class="vb-stats"><div><b>'+G.best[0]+'</b><span>maior tacada ('+G.players[0].name+')</span></div><div><b>'+G.best[1]+'</b><span>maior tacada ('+G.players[1].name+')</span></div><div><b>'+G.shots+'</b><span>tacadas</span></div></div>';else h+='<p>'+(LAST_REP&&LAST_REP.msg||'')+'</p><div class="vb-stats"><div><b>'+G.shots+'</b><span>tacadas</span></div><div><b>'+[0,1,2].reduce((s,l)=>s+(REC.wins[G.mode+'-'+l]||0),0)+'</b><span>vitórias vs CPU</span></div><div><b>'+REC.played+'</b><span>partidas</span></div></div>'
+      h='<h3>'+(pv?G.players[w].name+' venceu!':youWon?'Você venceu!':'Derrota desta vez')+'</h3>';if(G.players.length>2||G.m&&G.m.donos)h+=rankHTML();else if(G.scores&&G.mode!=='snooker')h+='<p class="vb-big">'+G.scores[0]+' – '+G.scores[1]+'</p>';if(G.mode==='snooker')h+='<p class="vb-big">'+G.scores[0]+' – '+G.scores[1]+'</p><div class="vb-stats"><div><b>'+G.best[0]+'</b><span>maior tacada ('+G.players[0].name+')</span></div><div><b>'+G.best[1]+'</b><span>maior tacada ('+G.players[1].name+')</span></div><div><b>'+G.shots+'</b><span>tacadas</span></div></div>';else h+='<p>'+(LAST_REP&&LAST_REP.msg||'')+'</p><div class="vb-stats"><div><b>'+G.shots+'</b><span>tacadas</span></div><div><b>'+[0,1,2].reduce((s,l)=>s+(REC.wins[G.mode+'-'+l]||0),0)+'</b><span>vitórias vs CPU</span></div><div><b>'+REC.played+'</b><span>partidas</span></div></div>'
     }
     h+='<div class="vb-mrow"><button class="vb-primary" type="button" data-act="again"><span>Jogar de novo</span><span>&#8635;</span></button><button class="vb-ghost" type="button" data-act="menu">Menu</button><button class="vb-ghost" type="button" data-act="home" data-home="1">Jogos</button></div>';openModal(h,!0)
   }
   function openModal(html,sticky){
-    mbody.innerHTML=html;modal.hidden=!1;modal.dataset.sticky=sticky?'1':'';const b=modal.querySelector('.vb-primary')||modal.querySelector('.vb-x');b&&b.focus({preventScroll:!0})
+    mbody.innerHTML=html;modal.hidden=!1;modal.dataset.sticky=sticky==='2'?'2':sticky?'1':'';const b=modal.querySelector('.vb-primary')||modal.querySelector('.vb-x');b&&b.focus({preventScroll:!0})
   }
   function closeModal(){
     modal.hidden=!0;if(STATE==='pause'){
@@ -2679,6 +2898,8 @@
       modal.hidden=!0;startGame(OPTS)
     } else if(act==='menu'){
       modal.hidden=!0;toMenu()
+    } else if(act==='sec-show')secretShow();else if(act==='sec-next'){
+      SEC.fila.shift();if(SEC.fila.length)secretAsk();else closeModal()
     } else if(act==='home'){voltarAosJogos()}else if(act==='resume')closeModal();else if(act==='restart'){
       modal.hidden=!0;startGame(OPTS)
     } else if(act==='help')openModal(helpHTML()+backBtn());else if(act==='settings')openModal(settingsHTML()+backBtn());else if(act==='back')pauseMenu(!0);else if(act==='snd'){
@@ -2698,7 +2919,7 @@
     openModal('<h3>Pausado</h3><div class="vb-mrow"><button class="vb-primary" type="button" data-act="resume"><span>Continuar</span><span>&#9654;</span></button><button class="vb-ghost" type="button" data-act="restart">Reiniciar</button></div><div class="vb-mrow"><button class="vb-ghost" type="button" data-act="help">Como jogar</button><button class="vb-ghost" type="button" data-act="settings">Configurações</button><button class="vb-ghost" type="button" data-act="menu">Menu</button><button class="vb-ghost" type="button" data-act="home" data-home="1">Jogos</button></div>')
   }
   function helpHTML(){
-    return'<h3>Como jogar</h3><ul><li><b>Olhar a mesa:</b> cada turno começa com visão afastada. Arraste para girar ao redor da mesa, use pinça ou a roda do mouse para dar zoom e arraste com dois dedos (ou botão direito) para mover a câmera.</li><li><b>Mirar:</b> clique ou toque na bola desejada para se posicionar atrás do taco. Arraste para girar a mira e use a faixa <b>MIRA FINA</b>, as setas (← →) ou a roda do mouse para ajuste fino. O botão <b>OLHAR / MIRAR</b> (ou <b>L</b>) alterna a visão. Na visão de cima (botão da câmera ou <b>V</b>), basta clicar onde deseja mirar.</li><li><b>Tacar:</b> puxe a barra de força à direita para baixo e solte, ou segure <b>Espaço</b> e solte. Quanto mais puxar, mais forte a tacada.</li><li><b>Efeito:</b> toque no ícone da bola branca (ou <b>S</b>). Embaixo dá puxeta, em cima dá siga, dos lados dá efeito lateral nas tabelas (<b>X</b> zera o efeito).</li><li><b>Bola na mão:</b> após uma falta, arraste a branca para um local válido e dê a tacada.</li></ul><p><b>Bola 8:</b> faça a abertura; a primeira bola encaçapada define lisas (1–7) ou listradas (9–15). Limpe seu grupo e encaçape a 8 para vencer. Encaçapar a 8 antes da hora ou cometer falta nela faz perder. Tocar na bola errada ou derrubar a branca dá bola na mão ao adversário.</p><p><b>Bola 9:</b> nove bolas em losango. A primeira bola tocada tem de ser sempre a menor da mesa; quem encaçapa continua. Vence quem encaçapar a 9 numa tacada sem falta, a qualquer hora, inclusive por combinação. Depois do contato, alguma bola precisa cair ou ir à tabela. Falta dá bola na mão.</p><p><b>Par × Ímpar:</b> a primeira bola encaçapada, até na abertura, define quem fica com os pares e quem fica com os ímpares. Limpe o seu grupo e encaçape a 8. Quem toca primeiro na bola errada deixa o adversário tirar da mesa, com a mão, uma bola dele; branca na caçapa dá bola na mão. As suas bolas que caem numa falta voltam.</p><p><b>Contagem:</b> cada bola vale o seu número e vence quem chegar a 61. Qualquer bola pode ser tocada primeiro. Branca na caçapa: as bolas da tacada voltam, você perde a última bola que tinha feito e o adversário joga de trás da linha.</p><p><b>Sinuca brasileira:</b> vermelha 1 · amarela 2 · verde 3 · marrom 4 · azul 5 · rosa 6 · preta 7. Toque primeiro na bola da vez, a de menor valor; encaçapada, ela sai da mesa. Depois vem a <b>livre</b>: tente qualquer bola, que vale os seus pontos e volta à marca; se errar, os pontos dela vão para o adversário. Falta dá o valor da bola em jogo, no mínimo 4. Na abertura, a vermelha tem de ser tocada e não pode cair. Vence quem abrir 28 pontos ou estiver na frente quando a mesa acabar.</p><p><b>Carioquinha:</b> quatro bolas amarelas e quatro azuis. A primeira bola que a branca toca dá a sua cor; vence quem encaçapar primeiro as suas quatro. Branca na caçapa, bola do adversário encaçapada ou nenhuma bola tocada é falta e dá ao outro duas chances. Encaçapar a última bola do adversário dá a vitória a ele.</p><p><b>Snooker:</b> encaçape uma vermelha (1) e depois qualquer colorida (amarela 2 · verde 3 · marrom 4 · azul 5 · rosa 6 · preta 7), que volta à marca. Sem vermelhas, limpe as coloridas em ordem. Faltas dão no mínimo 4 pontos ao adversário.</p><p><b>Blitz:</b> dois minutos no relógio; qualquer bola vale. Tacadas seguidas aumentam o multiplicador até ×8. Limpar a mesa soma +20 segundos; derrubar a branca tira 5 segundos.</p>'
+    return'<h3>Como jogar</h3><ul><li><b>Olhar a mesa:</b> cada turno começa com visão afastada. Arraste para girar ao redor da mesa, use pinça ou a roda do mouse para dar zoom e arraste com dois dedos (ou botão direito) para mover a câmera.</li><li><b>Mirar:</b> clique ou toque na bola desejada para se posicionar atrás do taco. Arraste para girar a mira e use a faixa <b>MIRA FINA</b>, as setas (← →) ou a roda do mouse para ajuste fino. O botão <b>OLHAR / MIRAR</b> (ou <b>L</b>) alterna a visão. Na visão de cima (botão da câmera ou <b>V</b>), basta clicar onde deseja mirar.</li><li><b>Tacar:</b> puxe a barra de força à direita para baixo e solte, ou segure <b>Espaço</b> e solte. Quanto mais puxar, mais forte a tacada.</li><li><b>Efeito:</b> toque no ícone da bola branca (ou <b>S</b>). Embaixo dá puxeta, em cima dá siga, dos lados dá efeito lateral nas tabelas (<b>X</b> zera o efeito).</li><li><b>Bola na mão:</b> após uma falta, arraste a branca para um local válido e dê a tacada.</li></ul><p><b>Bola 8:</b> faça a abertura; a primeira bola encaçapada define lisas (1–7) ou listradas (9–15). Limpe seu grupo e encaçape a 8 para vencer. Encaçapar a 8 antes da hora ou cometer falta nela faz perder. Tocar na bola errada ou derrubar a branca dá bola na mão ao adversário.</p><p><b>Bola 9:</b> nove bolas em losango. A primeira bola tocada tem de ser sempre a menor da mesa; quem encaçapa continua. Vence quem encaçapar a 9 numa tacada sem falta, a qualquer hora, inclusive por combinação. Depois do contato, alguma bola precisa cair ou ir à tabela. Falta dá bola na mão.</p><p><b>Par × Ímpar:</b> a primeira bola encaçapada, até na abertura, define quem fica com os pares e quem fica com os ímpares. Limpe o seu grupo e encaçape a 8. Quem toca primeiro na bola errada deixa o adversário tirar da mesa, com a mão, uma bola dele; branca na caçapa dá bola na mão. As suas bolas que caem numa falta voltam.</p><p><b>Contagem:</b> de 2 a 4 jogadores. Cada bola vale o seu número e vence quem chegar a 61. Qualquer bola pode ser tocada primeiro. Branca na caçapa: as bolas da tacada voltam, você perde a última bola que tinha feito e o adversário joga de trás da linha.</p><p><b>Sinuca brasileira:</b> vermelha 1 · amarela 2 · verde 3 · marrom 4 · azul 5 · rosa 6 · preta 7. Toque primeiro na bola da vez, a de menor valor; encaçapada, ela sai da mesa. Depois vem a <b>livre</b>: tente qualquer bola, que vale os seus pontos e volta à marca; se errar, os pontos dela vão para o adversário. Falta dá o valor da bola em jogo, no mínimo 4. Na abertura, a vermelha tem de ser tocada e não pode cair. Vence quem abrir 28 pontos ou estiver na frente quando a mesa acabar.</p><p><b>Carioquinha:</b> quatro bolas amarelas e quatro azuis. A primeira bola que a branca toca dá a sua cor; vence quem encaçapar primeiro as suas quatro. Branca na caçapa, bola do adversário encaçapada ou nenhuma bola tocada é falta e dá ao outro duas chances. Encaçapar a última bola do adversário dá a vitória a ele.</p><p><b>Três jogadores:</b> as bolas formam três grupos: 1 a 5, 6 a 10 e 11 a 15. Depois da abertura, toque numa caçapa para cantá-la; quem encaçapar nela escolhe o seu grupo, e os outros ficam com os que sobram. Daí em diante, derrube as bolas dos outros: quem ficar sem bolas sai, e vence o último. Branca na caçapa, nenhuma bola tocada ou bola do próprio grupo encaçapada é falta e dá bola na mão.</p><p><b>Mata-mata:</b> de 2 a 6 jogadores, cada um com uma bola secreta, sorteada no começo. Toque sempre primeiro na menor bola da mesa; quem tiver a sua bola encaçapada está fora, até por engano próprio. Vence o último vivo. Bola sem dono não elimina ninguém, mas dá a vez de novo. Branca na caçapa: a última bola com dono que você derrubou volta, e o dono volta ao jogo.</p><p><b>Snooker:</b> encaçape uma vermelha (1) e depois qualquer colorida (amarela 2 · verde 3 · marrom 4 · azul 5 · rosa 6 · preta 7), que volta à marca. Sem vermelhas, limpe as coloridas em ordem. Faltas dão no mínimo 4 pontos ao adversário.</p><p><b>Blitz:</b> dois minutos no relógio; qualquer bola vale. Tacadas seguidas aumentam o multiplicador até ×8. Limpar a mesa soma +20 segundos; derrubar a branca tira 5 segundos.</p>'
   }
   function settingsHTML(){
     const on=v=>v?' aria-pressed="true" style="background:#e8c27a;color:#1a120a"':'';return'<h3>Configurações</h3><div class="vb-setrow"><span>Som</span><button class="vb-ghost" type="button" data-act="snd">'+(SETTINGS.sound?'Ligado':'Desligado')+'</button></div>'+'<div class="vb-setrow"><span>Linha de mira</span><span class="vb-chips"><button type="button" data-act="guide-full"'+on(SETTINGS.guide==='full')+'>Completa</button><button type="button" data-act="guide-short"'+on(SETTINGS.guide==='short')+'>Curta</button><button type="button" data-act="guide-off"'+on(SETTINGS.guide==='off')+'>Desligada</button></span></div>'+'<div class="vb-setrow"><span>Início do turno</span><span class="vb-chips"><button type="button" data-act="look-on"'+on(SETTINGS.look!=='off')+'>Visão da mesa</button><button type="button" data-act="look-off"'+on(SETTINGS.look==='off')+'>Atrás do taco</button></span></div>'+'<div class="vb-setrow"><span>Câmera de mira</span><span class="vb-chips"><button type="button" data-act="view-3d"'+on(SETTINGS.view!=='top')+'>3D</button><button type="button" data-act="view-top"'+on(SETTINGS.view==='top')+'>De cima</button></span></div>'
@@ -2712,7 +2933,9 @@
   function syncMenu(){
     menu.querySelectorAll('.vb-mode').forEach(b=>b.setAttribute('aria-checked',b.dataset.mode===OPTS.mode));menu.querySelectorAll('.vb-chips').forEach(ch=>{
       const k=ch.dataset.k;ch.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v)===String(OPTS[k])))
-    });$('modedesc').textContent=MODES[OPTS.mode].desc;$('row-reds').hidden=OPTS.mode!=='snooker';$('row-opp').hidden=OPTS.mode==='blitz';const w=Object.values(REC.wins).reduce((a,b)=>a+b,0);$('menumeta').textContent=REC.played?(w+(w===1?' vitória · ':' vitórias · ')+REC.played+(REC.played===1?' partida':' partidas')+(REC.blitzBest?' · recorde Blitz '+REC.blitzBest.toLocaleString('pt-BR'):'')+(REC.highBreak?' · maior tacada '+REC.highBreak:'')):'Oito modos de jogo · contra a CPU ou um amigo'
+    });$('modedesc').textContent=MODES[OPTS.mode].desc;$('row-reds').hidden=OPTS.mode!=='snooker';const jog=MODES[OPTS.mode].jog,np=numPlayers(OPTS);$('row-np').hidden=!jog||jog[0]===jog[1];menu.querySelectorAll('[data-k=np] button').forEach(b=>{
+      b.hidden=!!jog&&(+b.dataset.v<jog[0]||+b.dataset.v>jog[1]);b.setAttribute('aria-pressed',+b.dataset.v===np)
+    });menu.querySelector('[data-v=pvp]').textContent=np+' Jogadores';$('row-opp').hidden=OPTS.mode==='blitz';const w=Object.values(REC.wins).reduce((a,b)=>a+b,0);$('menumeta').textContent=REC.played?(w+(w===1?' vitória · ':' vitórias · ')+REC.played+(REC.played===1?' partida':' partidas')+(REC.blitzBest?' · recorde Blitz '+REC.blitzBest.toLocaleString('pt-BR'):'')+(REC.highBreak?' · maior tacada '+REC.highBreak:'')):'Dez modos de jogo · contra a CPU ou com amigos'
   }
   {
     const cl=menu.querySelector('.vb-cloths');for(const k in CLOTHS){
@@ -2726,10 +2949,10 @@
       return
     }
     const c=e.target.closest('.vb-chips button');if(c){
-      const k=c.parentElement.dataset.k;OPTS[k]=k==='opp'&&c.dataset.v!=='pvp'?+c.dataset.v:k==='reds'?+c.dataset.v:c.dataset.v;if(k==='cloth'){
+      const k=c.parentElement.dataset.k;OPTS[k]=k==='np'?{...OPTS.np,[OPTS.mode]:+c.dataset.v}:k==='opp'&&c.dataset.v!=='pvp'?+c.dataset.v:k==='reds'?+c.dataset.v:c.dataset.v;if(k==='cloth'){
         OPTS.clothPicked=1;if(DEMO&&G)buildTable(G.T,OPTS.cloth)
       }
-      SAVE.set('opts',OPTS);syncMenu();SFX.ui();return
+      if(k==='np'&&DEMO)startDemo();SAVE.set('opts',OPTS);syncMenu();SFX.ui();return
     }
     if(e.target.closest('#vb-home')){
       voltarAosJogos();return
@@ -2844,7 +3067,7 @@
         }
         
       }
-      if(G.pick&&!CAM.look){
+      if(!CAM.look&&(G.pick||needCall(G)&&(G.call===null||CAM.mode==='top'&&pocketAt(e)!==null))){
         AIM.dragging='pick';return
       }
       if(CAM.look){
@@ -2909,6 +3132,11 @@
     if(G&&G.pick){
       pickTap(e);return
     }
+    if(G&&needCall(G)){
+      const p=pocketAt(e);if(p!==null){
+        SFX.ui();G.call=p;hint(IS_TOUCH?'Caçapa cantada · toque numa bola para mirar':'Caçapa cantada · clique numa bola para mirar',3200);return
+      }
+    }
     const c=cueBall();if(!G||!c||!c.on)return;const R=G.T.R,r0=canvas.getBoundingClientRect(),fpx=r0.height/(2*Math.tan(camera.fov*Math.PI/360));let best=null,bd=1e9;for(const b of G.balls){
       if(!b.on||b.id===0)continue;const s=screenOf(b.x,b.y,R),rp=R*fpx/Math.max(.05,camera.position.distanceTo(P2W(b.x,b.y,R))),d=Math.hypot(s.x-e.clientX,s.y-e.clientY);if(d<Math.max(rp*1.7,IS_TOUCH?24:14)&&d<bd){
         bd=d;best=b
@@ -2922,6 +3150,13 @@
       SFX.ui();setLook(!1);return
     }
     const p=tablePoint(e);if(p&&Math.abs(p.x)<G.T.hx&&Math.abs(p.y)<G.T.hy&&Math.hypot(p.x-c.x,p.y-c.y)>R*2)AIM.yaw=Math.atan2(p.y-c.y,p.x-c.x)
+  }
+  function pocketAt(e){
+    let best=null,bd=IS_TOUCH?46:34;TB.holes.forEach((h,i)=>{
+      const s=screenOf(h.x,h.y,TB.railTop),d=Math.hypot(s.x-e.clientX,s.y-e.clientY);if(d<bd){
+        bd=d;best=i
+      }
+    });return best
   }
   function pickTap(e){
     const R=G.T.R;let best=null,bd=IS_TOUCH?34:24;for(const b of onTable(G)){
@@ -3057,7 +3292,10 @@
       }
       
     }
-    updateDrops(dt);if(CAM.shotHold>0&&STATE!=='shot')CAM.shotHold-=dt;if(G){
+    updateDrops(dt);callMark.visible=!!G&&G.call!==null&&!!TB.holes;if(callMark.visible){
+      const h=TB.holes[G.call];callMark.position.copy(P2W(h.x,h.y,TB.railTop+.036))
+    }
+    if(CAM.shotHold>0&&STATE!=='shot')CAM.shotHold-=dt;if(G){
       if(!SIM)syncBalls(G.balls);updateCamera(dt);if(TB.lamp)TB.lamp.visible=camera.position.y<.98;const showAim=!G.pick&&(STATE==='aim'||STATE==='cpu'||(DEMO&&!SIM&&CPU&&CPU.plan))&&cueBall()&&cueBall().on;if(showAim){
         const c=cueBall(),d=dirOf(AIM.yaw);poseCue(c.x,c.y,d,.035+AIM.pull*.22+(STATE==='aim'&&!AIM.pull?Math.sin(now/600)*.004:0),AIM.a,AIM.h);const gm=DEMO?'off':(STATE==='cpu'?(SETTINGS.guide==='off'?'off':'short'):SETTINGS.guide);updateGuide(G,d,gm,MODES[G.mode].livre?null:legalFirst(G))
       } else if(STATE!=='shot'){
