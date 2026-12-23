@@ -45,7 +45,7 @@ O nível também muda a mão da CPU (`MAO`), que faz em média uns 35, 31 e 26 n
 - **Tacada:** botão TACADA ou Espaço para começar, fixar a força e, no terceiro toque, parar a agulha no verde. Segurar e soltar também fixa a força.
 - **Taco:** ◀ ▶, ↑ ↓ ou a roda do mouse.
 - **Efeito:** a bola branca, ou E. O ponto é onde o taco bate: embaixo freia, em cima rola mais, de um lado faz a curva para o outro.
-- **V** vê de cima, **C** abre o cartão, **R** repete no treino, **P** ou Esc pausa. Segurar o clique ou o Espaço acelera a bola.
+- **V** vê de cima, **M** mostra o mapa do campo (também no menu e na pausa; tocar num buraco mostra os dados dele), **C** abre o cartão, **R** repete no treino, **P** ou Esc pausa. Segurar o clique ou o Espaço acelera a bola.
 
 ## Regras
 

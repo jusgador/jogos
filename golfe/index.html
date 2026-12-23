@@ -83,6 +83,16 @@
   .ajuda p { margin: 0 0 9px; font-size: 14px; }
   .ajuda b { color: var(--ouro); }
 
+  /* Mapa do campo */
+  #campo .caixa { width: min(1080px, 100%); padding: 14px 16px; }
+  #campo h2 { margin: 0 0 8px; }
+  #campoCv { display: block; width: 100%; border-radius: 10px; cursor: pointer; touch-action: manipulation; }
+  #campoInfo { display: flex; align-items: center; gap: 12px; margin: 10px 0 2px; }
+  #campoInfo > div { flex: 1; min-width: 0; }
+  #campoInfo b { font: 700 18px/1.2 Georgia, serif; font-variant-numeric: lining-nums; }
+  #campoInfo p { margin: 2px 0 0; font-size: 13.5px; opacity: .88; }
+  #campoInfo .bt { width: auto; margin: 0; padding: 11px 16px; font-size: 15px; white-space: nowrap; }
+
   /* Cartão de pontos */
   #cartao .caixa, #fim .caixa { width: min(660px, 100%); }
   #fim { background: linear-gradient(rgba(8, 22, 14, 0) 35%, rgba(8, 22, 14, .5)); }
@@ -161,6 +171,9 @@
     #menu { background: rgba(8, 24, 14, .3); }
     #menu .caixa { margin: auto; }
     .caixa { padding: 16px; }
+    #campoInfo { flex-wrap: wrap; gap: 8px; }
+    #campoInfo > div { flex-basis: 100%; min-height: 62px; }
+    #campoInfo .bt { flex: 1; }
     .opcao > span { width: 62px; }
     .seg button { font-size: 12.5px; }
     h1 { font-size: 32px; }
@@ -186,6 +199,9 @@
     #efeito canvas { width: 130px; height: 130px; }
     #aviso { font-size: 30px; }
     .caixa { padding: 14px 18px; }
+    #campo h2 { display: none; }
+    #campo .caixa { padding: 8px 10px; }
+    #campoInfo { margin: 6px 0 0; }
     .bt { padding: 9px 12px; margin: 5px 0; }
     .sub { margin: 4px 0 8px; }
     #menu .caixa { width: min(780px, 100%); margin: auto; display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; align-items: center; }
@@ -246,7 +262,7 @@
     <div class="opcao"><span>Horário</span><div class="seg" id="segHora"><button data-v="manha">Manhã</button><button data-v="tarde">Fim de tarde</button><button data-v="noite">Noite</button></div></div>
     <p class="nota" id="mNota"></p>
     <button class="bt principal" id="mJogar">Jogar</button>
-    <div class="linhaBt"><button class="bt" id="mAjuda">Como jogar</button><button class="bt" id="mAjustes">Ajustes</button><button class="bt" id="mJogos">Jogos</button></div>
+    <div class="linhaBt"><button class="bt" id="mCampo">Mapa</button><button class="bt" id="mAjuda">Ajuda</button><button class="bt" id="mAjustes">Ajustes</button><button class="bt" id="mJogos">Jogos</button></div>
     <p class="nota" id="mRec"></p>
   </div>
 </div>
@@ -255,6 +271,7 @@
   <div class="caixa">
     <h2>Pausa</h2>
     <button class="bt principal" id="pContinuar">Continuar</button>
+    <button class="bt" id="pCampo">Mapa do campo</button>
     <button class="bt" id="pCartao">Cartão de pontos</button>
     <button class="bt" id="pAjuda">Como jogar</button>
     <button class="bt" id="pAjustes">Ajustes</button>
@@ -271,6 +288,14 @@
     <div class="opcao"><span>Gráficos</span><div class="seg" id="segGraf"><button data-v="alto">Altos</button><button data-v="medio">Médios</button><button data-v="baixo">Leves</button></div></div>
     <p class="nota" id="ajNota">Trocar os gráficos recarrega o jogo e encerra a volta em andamento.</p>
     <button class="bt principal" id="ajVoltar">Voltar</button>
+  </div>
+</div>
+
+<div id="campo" class="tela" hidden>
+  <div class="caixa">
+    <h2>Mapa do campo</h2>
+    <canvas id="campoCv" aria-label="Mapa com os nove buracos: toque num deles"></canvas>
+    <div id="campoInfo"><div><b id="campoNome"></b><p id="campoTxt"></p></div><button class="bt principal" id="campoTreinar">Treinar aqui</button><button class="bt" id="campoVoltar">Voltar</button></div>
   </div>
 </div>
 
@@ -305,7 +330,7 @@
     <p><b>Putt:</b> os pontinhos da grade correm para onde o gramado desce. Bola que passa rápido demais não cai.</p>
     <p><b>Penalidades:</b> água custa uma tacada, e a bola sai da margem. Fora do campo custa uma, e repete-se do mesmo lugar. Com dez tacadas, passa-se ao próximo buraco.</p>
     <p><b>Modos:</b> <i>Volta</i> soma as tacadas. Em <i>Skins</i>, cada buraco vale um ponto, e o empate acumula. <i>Bandeira</i> é uma tacada por buraco: vence quem somar menos distância. <i>Treino</i> é livre.</p>
-    <p><b>Teclado:</b> Espaço taca, V vê de cima, E abre o efeito, R repete no treino, C abre o cartão, P pausa. Segure o clique ou o Espaço para acelerar a bola.</p>
+    <p><b>Teclado:</b> Espaço taca, V vê de cima, E abre o efeito, R repete no treino, C abre o cartão, M mostra o mapa do campo, P pausa. Segure o clique ou o Espaço para acelerar a bola.</p>
     <button class="bt principal" id="aFechar">Entendi</button>
   </div>
 </div>
@@ -481,6 +506,18 @@ const RUAS = [
 ];
 const ORLA = pares('800,5 776,60 757,120 738,170 718,225 698,275 676,330 655,385 640,430 622,480 590,560 540,680');
 const POSTES = pares('402,193 440,189 472,188 508,194 548,203 598,216 626,240 616,272 576,284 541,260 500,254 452,257 412,262 380,244 242,350 296,334 345,331 398,339 452,338 504,328 556,331 584,352 577,380 528,391 474,386 412,388 372,397 322,394 262,376');
+
+const DESCRICOES = [
+  'O mais longo, na direção do mar: vento contra e um bunker em volta do green.',
+  'De volta do mar, com o laguinho no meio do caminho.',
+  'O bunker grande abraça o green como uma ferradura.',
+  'Green estreito no canto do campo, com um bunker logo na frente.',
+  'O tee fica na ponta do campo; à esquerda do green, um bunker comprido.',
+  'Dois bunkers enormes, um à esquerda do green e outro atrás.',
+  'O lago acompanha o lado direito, e a areia cerca o green.',
+  'Do outro lado do lago: a bola sai por cima da água.',
+  'O green mais largo, entre dois bunkers e a piscina.',
+];
 
 for (const [i, b] of BURACOS.entries()) {
   b.n = i + 1; b.par = 3;
@@ -2466,6 +2503,46 @@ const mapaBase = (() => {
   g.fillStyle = '#27461c'; for (const a of ARVORES) { g.beginPath(); g.arc(a.x / ESC + 430, a.z / ESC + 300, 1.15, 0, TAU); g.fill(); }
   return c;
 })();
+// Mapa do campo: os dois campos inteiros. Em tela estreita ele vira de lado, com o mar para cima.
+const CAMPO = { x0: 214, y0: 176, x1: 640, y1: 412, sel: 1, direto: false, emPe: false, e: 1 };
+const noCampo = (px, py) => CAMPO.emPe ? [(py - CAMPO.y0) * CAMPO.e, (CAMPO.x1 - px) * CAMPO.e] : [(px - CAMPO.x0) * CAMPO.e, (py - CAMPO.y0) * CAMPO.e];
+function desenharCampo() {
+  const cv = $('campoCv'), C = CAMPO, w = C.x1 - C.x0, h = C.y1 - C.y0, larg = cv.parentElement.clientWidth - 2 * parseFloat(getComputedStyle(cv.parentElement).paddingLeft);
+  const alt = Math.max(170, innerHeight - (innerHeight < 520 ? 96 : innerWidth <= 700 ? 250 : 170));
+  C.emPe = innerWidth < innerHeight * 0.8;
+  C.e = C.emPe ? Math.min(larg / h, alt / w) : Math.min(larg / w, alt / h);
+  const W = (C.emPe ? h : w) * C.e, H = (C.emPe ? w : h) * C.e;
+  cv.style.width = W + 'px'; cv.style.height = H + 'px'; cv.style.margin = '0 auto';
+  const [g] = telaDe(cv), k = mapaBase.width / RW, r = clamp(C.e * 6, 10, 15);
+  g.save(); g.imageSmoothingQuality = 'high';
+  if (C.emPe) { g.translate(0, H); g.rotate(-Math.PI / 2); }
+  g.drawImage(mapaBase, (C.x0 - RX0) * k, (C.y0 - RY0) * k, w * k, h * k, 0, 0, w * C.e, h * C.e);
+  g.restore();
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const passada of [0, 1]) for (const b of BURACOS) { // o escolhido fica por cima
+    const s = b.n === C.sel; if (s !== !!passada) continue;
+    const [ax, ay] = noCampo(...b.teePx), [bx, by] = noCampo(...b.pino), cor = s ? '#f2c14e' : '#fbf5e6';
+    g.lineCap = 'round'; g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = s ? 6 : 4; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+    g.strokeStyle = cor; g.lineWidth = s ? 3 : 1.8; g.stroke();
+    g.fillStyle = '#1d2a16'; g.beginPath(); g.arc(bx, by, 2.4, 0, TAU); g.fill();
+    g.strokeStyle = '#fff'; g.lineWidth = 1.8; g.beginPath(); g.moveTo(bx, by); g.lineTo(bx, by - r * 1.5); g.stroke();
+    g.fillStyle = '#e8362a'; g.beginPath(); g.moveTo(bx, by - r * 1.5); g.lineTo(bx + r * 0.95, by - r * 1.12); g.lineTo(bx, by - r * 0.75); g.fill();
+    g.fillStyle = cor; g.strokeStyle = '#162412'; g.lineWidth = 2; g.beginPath(); g.arc(ax, ay, s ? r * 1.15 : r, 0, TAU); g.fill(); g.stroke();
+    g.fillStyle = '#162412'; g.font = `700 ${Math.round(r * 1.25)}px Georgia, serif`; g.fillText(b.n, ax, ay + 1);
+  }
+  if (emJogo() && jog) { const [x, y] = noCampo(jog.x / ESC + 430, jog.z / ESC + 300); g.fillStyle = '#fff'; g.strokeStyle = '#d8302a'; g.lineWidth = 2.5; if (jog.tac > 0) { g.beginPath(); g.arc(x, y, 4.5, 0, TAU); g.fill(); g.stroke(); } }
+  { const t = 'MAR ' + (C.emPe ? '↑' : '→'); g.font = '700 12px system-ui, sans-serif'; const l = g.measureText(t).width + 14, x = W - l / 2 - 8; g.fillStyle = 'rgba(14,34,22,.8)'; g.beginPath(); g.roundRect(x - l / 2, 8, l, 22, 7); g.fill(); g.fillStyle = '#fbf5e6'; g.fillText(t, x, 19.5); }
+  const b = BURACOS[C.sel - 1], i = partida && partida.modo !== 'treino' ? partida.buracos.indexOf(C.sel - 1) : -1, eu = partida && partida.jogadores[0], v = i >= 0 && eu ? eu.cartao[i] : undefined;
+  $('campoNome').textContent = `${b.n}. ${b.nome} · ${emMetros(config) ? Math.round(b.jd * JD) + ' metros' : b.jd + ' jardas'} · par 3`;
+  $('campoTxt').textContent = DESCRICOES[C.sel - 1] + (v !== undefined ? partida.modo === 'perto' ? ` ${eu.nome}: ${v.toFixed(1).replace('.', ',')} m.` : ` ${eu.nome}: ${v} ${v === 1 ? 'tacada' : 'tacadas'}.` : '');
+  $('campoTreinar').hidden = !!emJogo();
+}
+function abrirCampo(direto) {
+  if (direto) pausar(true);
+  CAMPO.direto = direto; CAMPO.sel = emJogo() && B ? B.n : config.buraco;
+  sobre('campo'); desenharCampo();
+}
+function fecharCampo() { if (CAMPO.direto) pausar(false); else mostrarTela(volta); }
 const mapa = {};
 function prepararMapa() { mapa.dir = Math.atan2(pino.z - B.tz, pino.x - B.tx); }
 function desenharMapa() {
@@ -2496,7 +2573,7 @@ function atualizarRotulo() {
 // ============================================================
 // Telas e entrada
 // ============================================================
-const TELAS = ['menu', 'pausa', 'ajustes', 'cartao', 'fim', 'ajuda'];
+const TELAS = ['menu', 'pausa', 'campo', 'ajustes', 'cartao', 'fim', 'ajuda'];
 let volta = null;
 function mostrarTela(id) { for (const t of TELAS) $(t).hidden = t !== id; }
 const telaAberta = () => TELAS.find(t => !$(t).hidden) || null;
@@ -2511,6 +2588,13 @@ botao('bPausa', () => pausar(true)); botao('hCartao', verCartao); botao('pContin
 botao('pCartao', () => { if (partida.modo !== 'treino') verCartao(); }); botao('pAjuda', () => sobre('ajuda')); botao('mAjuda', () => sobre('ajuda')); botao('aFechar', () => mostrarTela(volta)); botao('mAjustes', () => { sobre('ajustes'); atualizarMenu(); }); botao('pAjustes', () => { sobre('ajustes'); atualizarMenu(); });
 botao('ajVoltar', () => { mostrarTela(volta); if (emJogo()) { atualizarTacoHud(); desenharMedidor(); } }); botao('mJogar', novaPartida); botao('fDeNovo', novaPartida); botao('fMenu', irMenu);
 botao('cOk', () => { mostrarTela(null); if (pausado) { pausado = false; return; } partida.ib++; iniciarBuraco(); });
+botao('mCampo', () => abrirCampo(false)); botao('pCampo', () => abrirCampo(false)); botao('campoVoltar', fecharCampo);
+botao('campoTreinar', () => { config.modo = 'treino'; config.buraco = CAMPO.sel; salvar(); novaPartida(); });
+$('campoCv').addEventListener('click', e => { // vale o buraco mais perto do toque
+  const q = e.currentTarget.getBoundingClientRect(), x = e.clientX - q.left, y = e.clientY - q.top; let m = 1e9;
+  for (const b of BURACOS) { const [ax, ay] = noCampo(...b.teePx), [bx, by] = noCampo(...b.pino), dx = bx - ax, dy = by - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy), 0, 1), d = Math.hypot(ax + dx * t - x, ay + dy * t - y); if (d < m) { m = d; CAMPO.sel = b.n; } }
+  iniciarAudio(); tocar('clique'); desenharCampo();
+});
 botao('bVista', () => alternarVista()); botao('mapa', () => alternarVista());
 botao('bTacoMenos', () => trocarTaco(1)); botao('bTacoMais', () => trocarTaco(-1));
 botao('bEfeito', () => { if (estado === 'mira') { $('efeito').hidden = !$('efeito').hidden; atualizarEfeitoHud(); } }); botao('efOk', () => { $('efeito').hidden = true; });
@@ -2546,13 +2630,14 @@ const teclas = { l: 0, r: 0, t: 0 };
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, aberta = telaAberta();
-  if (k === 'Escape' || k === 'p') { if (aberta === 'pausa') pausar(false); else if (aberta === 'ajuda' || aberta === 'ajustes') mostrarTela(volta); else if (aberta === 'cartao' && pausado) $('cOk').click(); else if (!aberta) pausar(true); return; }
+  if (k === 'Escape' || k === 'p') { if (aberta === 'pausa') pausar(false); else if (aberta === 'campo') fecharCampo(); else if (aberta === 'ajuda' || aberta === 'ajustes') mostrarTela(volta); else if (aberta === 'cartao' && pausado) $('cOk').click(); else if (!aberta) pausar(true); return; }
+  if (aberta === 'campo') { const n = +k; if (n >= 1 && n <= 9) { CAMPO.sel = n; desenharCampo(); } else if (k === 'm') fecharCampo(); return; }
   if (aberta) { if (k === ' ' && document.activeElement?.tagName !== 'BUTTON' && aberta === 'cartao') $('cOk').click(); return; }
   if (pausado || estado === 'menu') return;
   if (k === ' ' || k === 'Enter') { e.preventDefault(); iniciarAudio(); if (e.repeat) { if (estado === 'voo') acelerando = true; return; } if (estado === 'mira' || estado === 'medidor') acao(); else if (estado === 'intro') intro.t = intro.dur; else if (estado === 'voo') acelerando = true; else if (estado === 'parou') for (const a of agenda) a.t = Math.min(a.t, tempo + 0.15); return; }
   if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); teclas[k === 'ArrowLeft' ? 'l' : 'r'] = e.shiftKey ? 3 : 1; if (!e.repeat) teclas.t = 0; }
   else if (k === 'ArrowUp') { e.preventDefault(); trocarTaco(-1); } else if (k === 'ArrowDown') { e.preventDefault(); trocarTaco(1); }
-  else if (k === 'v') alternarVista(); else if (k === 'c') verCartao(); else if (k === 'e') $('bEfeito').click(); else if (k === 'r') repetirTacada();
+  else if (k === 'v') alternarVista(); else if (k === 'c') verCartao(); else if (k === 'm') abrirCampo(true); else if (k === 'e') $('bEfeito').click(); else if (k === 'r') repetirTacada();
 });
 addEventListener('keyup', e => { if (e.key === 'ArrowLeft') teclas.l = 0; if (e.key === 'ArrowRight') teclas.r = 0; if (e.key === ' ' || e.key === 'Enter') acelerando = false; });
 addEventListener('blur', () => { teclas.l = teclas.r = 0; acelerando = false; });
@@ -2587,6 +2672,7 @@ function redimensionar() {
   const w = innerWidth, h = innerHeight; renderer.setPixelRatio(prAtual); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   if (lago.getRenderTarget) lago.getRenderTarget().setSize(Math.max(64, w * prAtual * Q.reflexo | 0), Math.max(64, h * prAtual * Q.reflexo | 0));
   if (partida && jog) { atualizarCartaoHud(); desenharMedidor(); }
+  if (!$('campo').hidden) desenharCampo();
 }
 addEventListener('resize', redimensionar); document.addEventListener('fullscreenchange', () => setTimeout(redimensionar, 80));
 function animarCenario(dt) {
