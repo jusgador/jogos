@@ -1,0 +1,65 @@
+# Golf Ville
+
+Golfe 3D nos nove buracos do campo do Golf Ville. Um `index.html` só: three.js por CDN; relevo, texturas, cenário e sons feitos por código.
+
+## O campo
+
+Tudo saiu do mapa do condomínio (800x461): greens, tees, bunkers, lagos, trilhas, prédios, ruas, postes e coqueiros estão nas coordenadas do mapa, em pixels, no começo do script. Uma escala só serve para todos os buracos, **1 pixel = 1,55 jarda**, e o mundo é um só: do buraco 6 dá para ver o 7, o lago e o mar.
+
+| Buraco | Nome | Jardas |
+|---|---|---|
+| 1 | Rumo ao Mar | 198 |
+| 2 | Laguinho | 130 |
+| 3 | Ferradura | 137 |
+| 4 | Cantinho | 134 |
+| 5 | Contravento | 159 |
+| 6 | As Dunas | 168 |
+| 7 | Beira-lago | 155 |
+| 8 | Travessia | 123 |
+| 9 | A Piscina | 128 |
+
+Todos são par 3 (par 27). Os nomes foram inventados para o jogo. O texto do mapa está borrado: nos buracos 2, 4 e 6 a distância foi escolhida entre as leituras possíveis pelo comprimento da linha desenhada. Para corrigir uma delas, mude só o `jd` do buraco em `BURACOS`: o tee sai dele, medido a partir do pino.
+
+O relevo não está no mapa. As ondulações, o caimento de cada green, a fundura dos bunkers e a faixa de grama aparada foram criados para o jogo, sempre iguais.
+
+## Modos
+
+- **Volta:** soma das tacadas, nos nove buracos, só no sul (1 a 5) ou só no norte (6 a 9). De um a quatro jogadores; cada um da turma pode jogar, ser do computador ou ficar de fora.
+- **Skins:** cada buraco vale um ponto, e o empate acumula para o próximo.
+- **Bandeira:** uma tacada por buraco. Vence quem somar menos distância; água ou fora de campo contam 60 m.
+- **Treino:** um buraco, com repetição da última tacada.
+
+## Níveis
+
+| | Toques | Vento | Marca de força |
+|---|---|---|---|
+| Iniciante | 2 | 4 a 11 km/h | conta vento, caimento e rolagem |
+| Amador | 3 (2 no putt) | 8 a 19 km/h | só a distância |
+| Profissional | 3 | 12 a 28 km/h | não há |
+
+O nível também muda a mão da CPU (`MAO`), que faz em média uns 35, 31 e 26 na volta de nove buracos.
+
+## Controles
+
+- **Mirar:** arrastar para os lados, ou ← → (Shift: mais rápido).
+- **Tacada:** botão TACADA ou Espaço para começar, fixar a força e, no terceiro toque, parar a agulha no verde. Segurar e soltar também fixa a força.
+- **Taco:** ◀ ▶, ↑ ↓ ou a roda do mouse.
+- **Efeito:** a bola branca, ou E. O ponto é onde o taco bate: embaixo freia, em cima rola mais, de um lado faz a curva para o outro.
+- **V** vê de cima, **C** abre o cartão, **R** repete no treino, **P** ou Esc pausa. Segurar o clique ou o Espaço acelera a bola.
+
+## Regras
+
+Água: uma tacada de penalidade, e a bola sai da margem por onde entrou. Fora de campo (além da trilha que contorna o campo): uma tacada, do mesmo lugar. Limite de dez tacadas por buraco.
+
+## Código
+
+- `simular` calcula a jogada inteira de uma vez (arrasto, sustentação do efeito, vento, quique com atrito, rolamento, copo, haste, coqueiros e prédios) e devolve o caminho e os acontecimentos. O jogo só o reproduz, e por isso as câmeras sabem onde a bola vai cair.
+- As velocidades dos tacos são calibradas ao abrir, para a barra ser linear na distância (`TACOS`).
+- `resolver` acha a direção e a força para um alvo: serve à marca do Iniciante e à CPU.
+- `pintarSuperficies` pinta a mesma planta para a máscara do shader, para a física e para o mapinha.
+- Os bonecos vêm de `tenis/index.html`, pela Bocha; o swing, com os braços presos ao taco, é próprio (`animarFigura`).
+- Aberto com `#teste` no endereço, o jogo expõe `window.golfe`, para testar pelo console.
+
+## Dados salvos
+
+Prefixo `golfe-` no `localStorage`: `golfe-config` (modo, turma, nível, horário, som, unidade, gráficos) e `golfe-recordes` (melhor volta por nível, holes in one, maior putt, melhor Bandeira).
