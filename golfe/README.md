@@ -32,6 +32,7 @@ O relevo não está no mapa. As ondulações, o caimento de cada green, a fundur
 - **Skins:** cada buraco vale um ponto, e o empate acumula para o próximo.
 - **Bandeira:** uma tacada por buraco. Vence quem somar menos distância; água ou fora de campo contam 60 m.
 - **Treino:** um buraco, com repetição da última tacada.
+- **Putting:** nove putts, de 3 a 32 m, nos seis copos do putting green, que fica ao lado das quadras e não entra na volta. Par 18. Sozinho, dá para repetir o putt, mas aí a volta não conta para o recorde. Os copos e as saídas estão em `COPOS` e `PUTTS`; a forma do green e do bunker vem do satélite, e as ondulações foram criadas para o jogo.
 
 ## Níveis
 
@@ -66,4 +67,4 @@ O nível também muda a mão da CPU (`MAO`), que faz em média uns 35, 31 e 26 n
 
 ## Dados salvos
 
-Prefixo `golfe-` no `localStorage`: `golfe-config` (modo, turma, nível, horário, som, unidade, gráficos) e `golfe-recordes` (melhor volta por nível, holes in one, maior putt, melhor Bandeira).
+Prefixo `golfe-` no `localStorage`: `golfe-config` (modo, turma, nível, horário, som, unidade, gráficos) e `golfe-recordes` (melhor volta por nível, holes in one, maior putt, melhor Bandeira, melhor Putting por nível).

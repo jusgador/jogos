@@ -69,6 +69,7 @@
   .opcao > span { width: 74px; flex: none; font-size: 13px; opacity: .85; }
   .seg { display: flex; gap: 3px; background: rgba(0, 0, 0, .3); border-radius: 10px; padding: 3px; flex: 1; min-width: 0; }
   .seg button { flex: 1; border: 0; background: none; padding: 8px 3px; border-radius: 8px; font-size: 13.5px; white-space: nowrap; }
+  #segModo button { flex: 1 1 auto; }
   .seg button.on { background: var(--creme); color: var(--escuro); font-weight: 700; }
   #turma { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; flex: 1; }
   #turma button { border: 1px solid var(--linha); background: rgba(0, 0, 0, .25); border-radius: 10px; padding: 6px 2px; font-size: 13px; line-height: 1.25; opacity: .6; }
@@ -176,6 +177,7 @@
     #campoInfo .bt { flex: 1; }
     .opcao > span { width: 62px; }
     .seg button { font-size: 12.5px; }
+    #segModo button { font-size: 12px; padding: 8px 1px; }
     h1 { font-size: 32px; }
   }
   /* Celular deitado */
@@ -254,7 +256,7 @@
   <div class="caixa">
     <h1>GOLF VILLE</h1>
     <p class="sub">Nove buracos entre os prédios, o lago e o mar.</p>
-    <div class="opcao"><span>Modo</span><div class="seg" id="segModo"><button data-v="volta">Volta</button><button data-v="skins">Skins</button><button data-v="perto">Bandeira</button><button data-v="treino">Treino</button></div></div>
+    <div class="opcao"><span>Modo</span><div class="seg" id="segModo"><button data-v="volta">Volta</button><button data-v="skins">Skins</button><button data-v="perto">Bandeira</button><button data-v="treino">Treino</button><button data-v="putt">Putting</button></div></div>
     <div class="opcao" id="opTurma"><span>Quem joga</span><div id="turma"></div></div>
     <div class="opcao" id="opTrecho"><span>Buracos</span><div class="seg" id="segTrecho"><button data-v="todos">1 a 9</button><button data-v="sul">1 a 5</button><button data-v="norte">6 a 9</button></div></div>
     <div class="opcao" id="opBuraco"><span>Buraco</span><div id="gradeBuracos"></div></div>
@@ -329,7 +331,7 @@
     <p><b>Vento:</b> a seta é relativa à sua mira. Para cima, a favor; para baixo, contra. Ele quase sempre vem do mar.</p>
     <p><b>Putt:</b> os pontinhos da grade correm para onde o gramado desce. Bola que passa rápido demais não cai.</p>
     <p><b>Penalidades:</b> água custa uma tacada, e a bola sai da margem. Fora do campo custa uma, e repete-se do mesmo lugar. Com dez tacadas, passa-se ao próximo buraco.</p>
-    <p><b>Modos:</b> <i>Volta</i> soma as tacadas. Em <i>Skins</i>, cada buraco vale um ponto, e o empate acumula. <i>Bandeira</i> é uma tacada por buraco: vence quem somar menos distância. <i>Treino</i> é livre.</p>
+    <p><b>Modos:</b> <i>Volta</i> soma as tacadas. Em <i>Skins</i>, cada buraco vale um ponto, e o empate acumula. <i>Bandeira</i> é uma tacada por buraco: vence quem somar menos distância. <i>Treino</i> é livre. <i>Putting</i> são nove putts no putting green, fora da volta.</p>
     <p><b>Teclado:</b> Espaço taca, V vê de cima, E abre o efeito, R repete no treino, C abre o cartão, M mostra o mapa do campo, P pausa. Segure o clique ou o Espaço para acelerar a bola.</p>
     <button class="bt principal" id="aFechar">Entendi</button>
   </div>
@@ -492,8 +494,15 @@ const PISCINA = forma([...linhaSuave(BORDA), ...linhaSuave(pares('367.6,251 363,
 const PISCINA2 = forma(pares('335.5,244.6 339,242.6 351.8,242.4 352,249.6 335.8,249.6')), PISCINA3 = forma(curva('338,253 345,252.4 347.5,256 342,259 338,257.5'));
 const DECK = forma([[299, 195], [356, 195], [357, 219], [369, 220.2], ...linhaSuave(BORDA).map(([x, y]) => [x - 0.15, y]), [366.5, 257], [357, 262.5], [338, 262], [326, 257], [313, 246], [304.5, 238], [299.5, 228]]);
 const ALT_DECK = 6.25, SEDE = [327.5, 207.5]; // centro do prédio da sede
-const QUADRAS = [[290.5, 246, 0], [299.5, 254, 0], [309, 276.7, 1], [329.3, 276.7, 1]]; // 0: saibro · 1: azul
-const GRAMADO = almofada([240.5, 249, 50, 46]), AREIA_GRAMADO = almofada([260, 250, 5, 10]); // o putting green
+const QUADRAS = [[289.9, 249.1, 0], [299.8, 262.1, 0], [310.6, 273.6, 1], [329, 277, 1]], GIRO_QUADRA = 40.5; // 0: poliesportiva · 1: azul
+// O putting green, ao lado das quadras: fica fora da volta e serve ao modo Putting
+const GRAMADO = forma(curva('268.2,224.7 270.1,240.6 271.6,257 260.7,262.8 253.9,266.5 246.5,269.5 233.4,270.9 222,265.2 217.5,260.1 220,247.2 217,233.2 218.3,225.4 227.4,223.4 247.9,220.2 259.6,221')), AREIA_GRAMADO = forma(curva('262.5,244.9 262.7,250.2 261.6,253.4 258.5,254.9 255.7,253.4 256.2,250.3 258.7,245.4'));
+const PRATICA = { green: forma(curva('257.2,235.7 256.7,238.5 252.1,242.1 250.5,244.8 250.5,250.7 250.2,254.9 246.9,258.2 241.7,259.9 236.1,259.8 231.7,258.1 230,255.1 230.1,250.7 230.8,246.3 233.3,240.8 236.1,236.2 241.1,233 245.6,233.1 249.3,234.3 253.8,233.7', 3)) };
+const COPOS = [[252.6, 237.9], [243, 237.2], [235.2, 243.8], [234.6, 253.6], [242.6, 255.4], [246.3, 247.2]];
+const PUTTS = [[245, 249.2, 5], [244.6, 242.6, 1], [244.8, 236.6, 0], [250.4, 240.6, 5], [246.2, 249, 4], [238.6, 254.6, 3], [234.8, 252, 2], [236.4, 242.4, 1], [235.6, 254.4, 0]].map(([x, y, c], i) => { // saída e copo de cada putt
+  const tx = mx(x), tz = mz(y), px = mx(COPOS[c][0]), pz = mz(COPOS[c][1]), L = Math.hypot(px - tx, pz - tz);
+  return { n: i + 1, nome: 'Putting green', copo: c, green: PRATICA.green, tees: [], campo: GRAMADO, tx, tz, px, pz, ux: (px - tx) / L, uz: (pz - tz) / L, dist: L };
+});
 // Ao sul dos buracos 3 e 4 só há um muro e o terreno seco: os blocos do projeto não foram construídos
 const MURO_SUL = [[215, 376], [256, 389], [285, 397], [312, 402], [345, 407.5], [388, 406], [420, 398.5], [480, 398], [573, 402]];
 const yMuroSul = px => { const m = MURO_SUL; if (px <= m[0][0]) return m[0][1]; for (let i = 1; i < m.length; i++) if (px < m[i][0]) return lerp(m[i - 1][1], m[i][1], (px - m[i - 1][0]) / (m[i][0] - m[i - 1][0])); return m[m.length - 1][1]; };
@@ -504,15 +513,15 @@ const PREDIOS = [ // só os que existem na imagem de satélite, com a cor de tel
   [380, 280.5, 18, -1, 1], [408, 283, 20, -1, 0], [437, 283.5, 20, -1, 0], [464.4, 280, 20, -1, 1], [491.3, 274, 18, -1, 1], [519.4, 270.4, 28, -1, 0],
   [356.3, 316, 3, 1, 0], [385, 318.4, 3, 1, 1], [413, 322, 1, 1, 1], [441.9, 322.8, 0, 1, 0], [471.3, 318.4, -10, 1, 0], [497.5, 311.5, -10, 1, 1], [525, 308.4, 0, 1, 0], [552.5, 311.5, 8, 1, 1], [293, 319, -17, 1, 0], [265, 327.8, -17, 1, 1],
   [634, 171, 22, -1, 0], [607, 161, 22, -1, 0], [581, 152, 25, -1, 1], [552, 146, 20, -1, 1], [521, 139, 15, -1, 0], [492, 132, 10, -1, 0], [457, 130, 5, -1, 1], [428, 133, -5, -1, 0], [398, 137, -5, -1, 0],
-  [240, 291, 22, 1, 1], [271, 282, 28, 1, 0], [232, 214, -4, 1, 1], [259, 210, -4, 1, 0],
+  [247, 290, 27, 1, 1], [271, 280.5, 27, 1, 0], [232, 214, -4, 1, 1], [259, 210, -4, 1, 0],
 ];
 const RUAS = [
   pares('222,199 290,197 312,184 348,160 375,157 420,155 480,155 520,158.5 560,169 605,183 650,197'),
   pares('216,316 250,313 285,302 318,294 345,294.5 390,301.5 430,303.5 465,299 495,291.5 530,290 555,293 570,297'),
-  pares('300,293 287,280 274.5,254 272,226 274,200'),
+  pares('299,294 288,277 282.8,262.7 277.4,239 274.6,224 274,200'),
 ];
 const ORLA = pares('800,5 776,60 757,120 738,170 718,225 698,275 676,330 655,385 640,430 622,480 590,560 540,680');
-const POSTES = pares('402,193 440,189 472,188 508,194 548,203 598,216 626,240 616,272 576,284 541,260 500,254 452,257 412,262 380,244 242,350 296,334 345,331 398,339 452,338 504,328 556,331 584,352 577,380 528,391 474,386 412,388 372,397 322,394 262,376');
+const POSTES = pares('402,193 440,189 472,188 508,194 548,203 598,216 626,240 616,272 576,284 541,260 500,254 452,257 412,262 380,244 242,350 296,334 345,331 398,339 452,338 504,328 556,331 584,352 577,380 528,391 474,386 412,388 372,397 322,394 262,376 266,231 223,247 260,261');
 
 const DESCRICOES = [
   'O mais longo, na direção do mar: vento contra e um bunker em volta do green.',
@@ -587,6 +596,11 @@ function calcularAltura(x, z) {
     h += w * (0.55 * ruido(x / 31 + 9, z / 31) + 0.24 * ruido(x / 12, z / 12 + 5) + 1.5 * Math.max(0, ruido(x / 19 + 40, z / 19 + 3) - 0.25));
   }
   if (perto(DECK, x, z, 0)) { const s = sdf(DECK, x, z); if (s > 0) return lerp(h, ALT_DECK - 0.12, sstep(0.1, 1.5, s)); }
+  if (perto(PRATICA.green, x, z, 9)) { // ondulações próprias, para treinar a leitura
+    const w = sstep(-8, 0.6, sdf(PRATICA.green, x, z)), u = x - PRATICA.green.cx, v = z - PRATICA.green.cz;
+    if (w > 0) h = lerp(h, 5.4 + u * 0.007 - v * 0.009 + 0.17 * Math.sin(u * 0.21 + 0.6) * Math.cos(v * 0.16 - 0.4) + 0.12 * ruido(x / 7.5 + 30, z / 7.5), w);
+  }
+  if (perto(AREIA_GRAMADO, x, z, 4)) { const s = sdf(AREIA_GRAMADO, x, z); h += 0.15 * Math.exp(-((s + 1) ** 2) / 1.6) - 0.6 * sstep(-0.2, 3, s); }
   if (dc < -3) return h;
   for (const b of BURACOS) {
     for (const t of b.tees) if (perto(t, x, z, 5)) { const w = sstep(-4, 0.2, sdf(t, x, z)); if (w > 0) h = lerp(h, t.alt, w); }
@@ -659,6 +673,7 @@ function pintarSuperficies(g, C) { // C: a cor de cada superfície; null = não 
   if (C.trilha) {
     g.strokeStyle = C.trilha; g.lineWidth = 1.8;
     for (const f of DIVISA) { tracar(g, f.px); g.stroke(); }
+    g.lineWidth = 1.5; tracar(g, GRAMADO.px); g.stroke(); g.fillStyle = C.trilha; g.beginPath(); g.arc(221.5, 261.5, 3, 0, TAU); g.fill();
     g.lineWidth = 1.2; // trilhas de areia batida entre os tees e os greens, como nas fotos
     for (const t of ['503,358 512,368 508,380 500,392', '583,345 560,372 530,378 512,390', '386,389 400,378 430,372 455,374 470,384', '282,386 300,380 318,372 330,376', '240,350 262,347 290,344 318,346', '378,216 400,222 440,217 470,213 484,220', '517,234 511,240 498,239 470,244 440,246 428,240', '610,262 618,270 612,284', '520,194 512,200 509,212', '392,348 420,352 450,358 470,360'])
       { tracar(g, linhaSuave(pares(t)), false); g.stroke(); }
@@ -668,7 +683,7 @@ function pintarSuperficies(g, C) { // C: a cor de cada superfície; null = não 
     for (const r of RUAS) { g.lineWidth = 4.6; tracar(g, linhaSuave(r), false); g.stroke(); }
     for (const [x, y] of [[575, 299], [650, 201], [327, 171]]) { g.lineWidth = 3.4; g.beginPath(); g.arc(x, y, x === 327 ? 16 : 6.4, 0, TAU); g.stroke(); }
   }
-  if (C.green) for (const b of BURACOS) {
+  if (C.green) for (const b of [...BURACOS, PRATICA]) {
     g.save(); tracar(g, b.green.px); g.clip();
     encher(b.green, C.green); g.strokeStyle = C.raspado; g.lineWidth = 3.1; tracar(g, b.green.px); g.stroke();
     g.restore();
@@ -742,6 +757,8 @@ const celulas = new Map();
   for (let i = 0; i < 46; i++) por(640 + r() * 62, 205 + r() * 66, 1.15);
   for (let i = 0; i < 40; i++) { const t = r(); por(lerp(706, 652, t) + r() * 12, lerp(285, 430, t), 0.9); }
   for (let i = 0; i < 26; i++) { const t = r(); por(lerp(640, 574, t) + r() * 9, lerp(262, 440, t), 1); }
+  for (const [x, y] of pares('245.4,217.8 249.8,218.6 236.2,219.9 222.4,221.2 215.6,229 214.9,236 268.3,246 269,254.5 263.6,264 256,267.8 249,270.6 239.4,272.6 226,270 217.6,253')) // em volta do putting green
+    ARVORES.push({ x: mx(x), z: mz(y), alt: 5.6 * (0.85 + r() * 0.4), r: 0.17, gx: (r() - 0.5) * 1.4, gz: (r() - 0.5) * 1.4, giro: 0 });
   // amendoeiras: junto do muro do sul e em grupos entre os buracos
   const amendoeira = (px, py) => { const x = mx(px) + (r() - 0.5) * 3, z = mz(py) + (r() - 0.5) * 3; if (livre(x, z) && !ARVORES.concat(COPAS).some(a => Math.hypot(a.x - x, a.z - z) < 3)) COPAS.push({ x, z, alt: 3 + r() * 0.9, r: 0.17, gx: 0, gz: 0, giro: r() * TAU }); };
   for (const [x, y] of pares('325,358 329,361 333,357 321,361 407,357 412,354.5 417,357.5 422,355 478,362 483,364 487,361 303,362 299,359')) amendoeira(x, y);
@@ -1502,9 +1519,9 @@ diffuseColor.rgb *= 1.0 + 0.20 * smoothstep(0.16, 0.0, abs(na.x)) * (1.0 - smoot
   o.caixa(9, 0.4, 5, 0, 4.6, -16.6, BRANCO); for (const x of [-4, 4]) o.caixa(0.6, 4.6, 0.6, x, 0, -18.6, BRANCO); // entrada
   instancias(o.geo(), matObra(), [{ x: mx(SEDE[0]), z: mz(SEDE[1]), y: Y, giro: 0, cor: 0x5d626b }], true);
   // quadras de tênis
-  for (const t of [0, 1]) { const q = new Obra(), L = 0xf6f4ee; q.caixa(33, 0.06, 16.5, 0, 0, 0, t ? 0x7f90bd : 0xb77450).caixa(23.8, 0.03, 11, 0, 0.06, 0, t ? 0x4f67ab : 0xc07d55);
+  for (const t of [0, 1]) { const q = new Obra(), L = 0xf6f4ee; q.caixa(33, 0.06, 16.5, 0, 0, 0, t ? 0x708a62 : 0xa95f55).caixa(23.8, 0.03, 11, 0, 0.06, 0, t ? 0x6076b6 : 0x7c8b6c);
     for (const z of [-5.48, -4.1, 4.1, 5.48]) q.caixa(23.8, 0.02, 0.09, 0, 0.09, z, L); for (const x of [-11.9, -6.4, 6.4, 11.9]) q.caixa(0.09, 0.02, x * x > 100 ? 11 : 8.2, x, 0.09, 0, L); q.caixa(12.8, 0.02, 0.09, 0, 0.09, 0, L).caixa(0.05, 0.95, 12, 0, 0.09, 0, 0x2a2d30);
-    instancias(q.geo(), matObra(), QUADRAS.filter(c => c[2] === t).map(([x, y]) => ({ x: mx(x), z: mz(y), y: altura(mx(x), mz(y)), giro: 47.7 * GRAU }))); }
+    instancias(q.geo(), matObra(), QUADRAS.filter(c => c[2] === t).map(([x, y]) => ({ x: mx(x), z: mz(y), y: altura(mx(x), mz(y)), giro: GIRO_QUADRA * GRAU }))); }
   { // torres eólicas no morro, ao sul: as pás giram de frente para o vento do mar
     const mat = new THREE.MeshStandardMaterial({ color: 0xf4f6f7, roughness: 0.6 }), pas = []; for (let i = 0; i < 3; i++) pas.push(new THREE.ConeGeometry(1.15, 30, 5).scale(0.35, 1, 1).translate(0, 15.5, 0).rotateX(i * TAU / 3));
     pas.push(new THREE.SphereGeometry(1.5, 8, 6)); const gP = mergeGeometries(pas), gT = mergeGeometries([new THREE.CylinderGeometry(1.1, 2, 64, 10).translate(0, 32, 0), new THREE.CylinderGeometry(1.5, 1.5, 7, 8).rotateZ(Math.PI / 2).translate(-1, 64, 0)]);
@@ -2015,6 +2032,14 @@ const copo = new THREE.Group();
 copo.add(new THREE.Mesh(new THREE.CylinderGeometry(RC, RC, 0.16, 24, 1, true).translate(0, -0.08, 0), new THREE.MeshStandardMaterial({ color: 0x77776f, side: THREE.BackSide, roughness: 0.9 })));
 { const f = new THREE.Mesh(new THREE.CircleGeometry(RC, 24), new THREE.MeshBasicMaterial({ color: 0x14140f })); f.rotation.x = -Math.PI / 2; f.position.y = -0.155; copo.add(f); }
 cena.add(copo);
+const copinhos = COPOS.map(([x, y], i) => { // os copos do putting green, com bandeirinhas; o da vez dá lugar ao copo de verdade
+  const g = new THREE.Group(), X = mx(x), Z = mz(y), disco = new THREE.Mesh(new THREE.CircleGeometry(RC, 20), new THREE.MeshBasicMaterial({ color: 0x10140c, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -20 }));
+  disco.rotation.x = -Math.PI / 2; disco.position.y = 0.012;
+  const haste = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.95, 6).translate(0, 0.475, 0), new THREE.MeshStandardMaterial({ color: 0xf4f4ee, roughness: 0.5 }));
+  const f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.94, 0, 0, 0.70, 0, -0.34, 0.82, 0.05], 3)); f.computeVertexNormals();
+  const pano = new THREE.Mesh(f, new THREE.MeshStandardMaterial({ color: 0xf6c21c, side: THREE.DoubleSide, roughness: 0.7, emissive: 0xc08a00, emissiveIntensity: 0.35 }));
+  haste.castShadow = pano.castShadow = true; g.add(disco, haste, pano); g.position.set(X, altura(X, Z), Z); cena.add(g); return g;
+});
 const marcos = [0xffffff, 0xffffff].map(c => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 10), new THREE.MeshStandardMaterial({ color: c, roughness: 0.35 })); m.castShadow = true; cena.add(m); return m; });
 { for (const m of marcos) m.material.color.set(0x1f5fbf); }
 
@@ -2130,6 +2155,7 @@ function processarAgenda() { for (let i = 0; i < agenda.length; i++) if (agenda[
 const emMetros = config => config.un === 'm';
 const dist = m => emMetros(config) ? `${Math.round(m)} m` : `${Math.round(m / JD)} jd`;
 const distFina = m => m < 1 ? `${Math.max(1, Math.round(m * 100))} cm` : m < 12 ? `${m.toFixed(1).replace('.', ',')} m` : dist(m);
+const noPutt = () => partida?.modo === 'putt', PAR = () => noPutt() ? 2 : 3;
 const NIV = () => NIVEIS[config.nivel] || NIVEIS.amador;
 const dPino = p => Math.hypot(p.x - pino.x, p.z - pino.z);
 const humanos = () => partida.jogadores.filter(j => !j.cpu);
@@ -2140,11 +2166,11 @@ function novaPartida() {
   let quem = PERSONAGENS.filter(p => config.turma[p.id]).map(p => ({ id: p.id, cpu: config.turma[p.id] === 'cpu' }));
   quem.sort((a, b) => a.cpu - b.cpu);
   if (config.modo === 'treino') quem = quem.slice(0, 1).map(q => ({ ...q, cpu: false }));
-  partida = { modo: config.modo, buracos: config.modo === 'treino' ? [config.buraco - 1] : trechos[config.trecho] || trechos.todos, ib: 0, acumulado: 1, inicio: Date.now(),
+  partida = { modo: config.modo, buracos: config.modo === 'treino' ? [config.buraco - 1] : config.modo === 'putt' ? trechos.todos : trechos[config.trecho] || trechos.todos, ib: 0, acumulado: 1, inicio: Date.now(),
     jogadores: quem.map(q => ({ ...q, def: personagem(q.id), nome: personagem(q.id).curto, cartao: [], skins: 0, x: 0, z: 0, tac: 0, pronto: false })) };
   for (const k in bolas) bolas[k].visible = false;
   aplicarHora(config.hora);
-  mostrarTela(null); $('hud').hidden = false; $('treinoBar').hidden = config.modo !== 'treino';
+  mostrarTela(null); $('hud').hidden = false; $('treinoBar').hidden = config.modo !== 'treino' && !(config.modo === 'putt' && quem.length === 1); $('tTee').hidden = $('tProximo').hidden = $('hVento').hidden = config.modo === 'putt';
   iniciarBuraco();
 }
 function sortearVento() {
@@ -2153,9 +2179,11 @@ function sortearVento() {
   U.uVento.value.set(vento.x / 4, vento.z / 4);
 }
 function escolherPino() { // perto do pino do mapa, longe da borda e num lugar quase plano
-  let m = null;
+  let m = noPutt() ? { x: B.px, z: B.pz } : null;
+  copinhos.forEach((c, i) => { c.visible = !noPutt() || i !== B.copo; });
+  bandeira.scale.setScalar(noPutt() ? 0.55 : 1);
   const base = BURACOS[B.n - 1];
-  for (let i = 0; i < 60; i++) {
+  if (!m) for (let i = 0; i < 60; i++) {
     const r = (config.nivel === 'iniciante' ? 3 : 7.5) * Math.sqrt(Math.random()), a = Math.random() * TAU, x = base.px + Math.cos(a) * r, z = base.pz + Math.sin(a) * r, s = sdf(base.green, x, z), g = gradiente(x, z, 1.2), i2 = Math.hypot(g.x, g.z);
     const nota = Math.min(0, s - 5.5) * 10 - Math.max(0, i2 - 0.022) * 900 + Math.random();
     if (!m || nota > m.nota) m = { x, z, nota };
@@ -2165,18 +2193,19 @@ function escolherPino() { // perto do pino do mapa, longe da borda e num lugar q
   UT.uCopo.value.set(m.x, m.z, RC); copo.position.set(m.x, h, m.z); bandeira.position.set(m.x, h - 0.1, m.z); bandeira.userData.h = h;
 }
 function iniciarBuraco() {
-  B = BURACOS[partida.buracos[partida.ib]];
+  B = (noPutt() ? PUTTS : BURACOS)[partida.buracos[partida.ib]];
   sortearVento(); escolherPino();
   UT.uFaixa.value.set(B.ux, B.uz);
   for (const j of partida.jogadores) { j.x = B.tx; j.z = B.tz; j.tac = 0; j.pronto = false; j.falta = 0; j.ult = null; bolas[j.id].visible = false; figs[j.id].humor = null; }
-  marcos.forEach((m, i) => { const s = i ? 1 : -1, x = B.tx - B.uz * s * 2.1 + B.ux * 0.35, z = B.tz + B.ux * s * 2.1 + B.uz * 0.35; m.position.set(x, altura(x, z) + 0.06, z); });
+  marcos.forEach((m, i) => { const s = i ? 1 : -1, x = B.tx - B.uz * s * 2.1 + B.ux * 0.35, z = B.tz + B.ux * s * 2.1 + B.uz * 0.35; m.position.set(x, altura(x, z) + 0.06, z); m.visible = !noPutt(); });
   mostrarFigura(partida.jogadores[0].id);
   posicionarFigura(figs[partida.jogadores[0].id], B.tx, B.tz, Math.atan2(pino.z - B.tz, pino.x - B.tx), 4);
   figs[partida.jogadores[0].id].estado = 'parado';
   prepararMapa();
   jog = partida.jogadores[0]; mira = null; vista = false; jogada = null;
-  estado = 'intro'; intro.t = 0;
   esconderJogo();
+  if (noPutt()) { estado = 'pronto'; atualizarCartaoHud(); iniciarVez(); aviso(partida.jogadores.length > 1 ? `Vez de ${jog.nome}` : `Putt ${B.n} de 9`, `${partida.jogadores.length > 1 ? `Putt ${B.n} de 9 · ` : ''}${distFina(B.dist)}`, 1.5); return; }
+  estado = 'intro'; intro.t = 0;
   aviso(`${B.nome}`, `Buraco ${B.n} · Par 3 · ${emMetros(config) ? Math.round(B.jd * JD) + ' metros' : B.jd + ' jardas'}`, 3.2);
   atualizarCartaoHud(); atualizarVento();
 }
@@ -2197,7 +2226,7 @@ function lieDe(j) {
 const rendDe = (lie, taco) => { let a = lie.min, b = lie.max; if (lie.sup === AREIA && !TACOS[taco].putter) { const q = taco >= 8 ? 0.10 : taco >= 6 ? 0 : -0.14; a += q; b += q; } return [a, b]; };
 function sugerirTaco(j, lie) {
   const d = dPino(j);
-  if (lie.sup === GREEN) return PUTTER;
+  if (lie.sup === GREEN || noPutt()) return PUTTER;
   if (lie.sup === RASPADO && d < 13 && sdf(B.green, j.x, j.z) > -2) return PUTTER;
   if (d < 32) return PUTTER - 1;
   for (let i = PUTTER - 1; i >= 0; i--) { const [a, b] = rendDe(lie, i); if (TACOS[i].jd * JD * (a + b) / 2 >= d - 2) return i; }
@@ -2267,7 +2296,7 @@ function recalcularMira(soCaminho) {
   desenharMedidor();
 }
 function trocarTaco(k) {
-  if (estado !== 'mira') return;
+  if (estado !== 'mira' || noPutt()) return;
   mira.taco = clamp(mira.taco + k, 0, PUTTER); mira.alcance = alcancePara(dPino(jog)); mira.marca = null; mudouMira(true);
 }
 
@@ -2343,8 +2372,9 @@ function aoParar() {
   f.estado = 'olhando';
   if (s.fim === 'buraco') {
     j.pronto = true; j.x = pino.x; j.z = pino.z; bolas[j.id].visible = false;
-    const n = j.tac; f.humor = n <= 3 ? 'win' : null;
-    if (jogada.putt && !j.cpu && jogada.d0 > recordes.putt) { recordes.putt = jogada.d0; gravar('recordes', recordes); }
+    const n = j.tac; f.humor = n <= PAR() ? 'win' : null;
+    if (jogada.putt && !j.cpu && !noPutt() && jogada.d0 > recordes.putt) { recordes.putt = jogada.d0; gravar('recordes', recordes); }
+    if (noPutt()) { aviso(n === 1 ? 'De primeira!' : `${n} putts`, n === 1 ? distFina(jogada.d0) : '', 1.4); if (n === 1) { tocar('palmas', 26); tocar('acorde', [659, 784]); } depois(1.7, iniciarVez); return; }
     if (n === 1) { aviso('Hole in one!', `${j.nome}, buraco ${B.n}`, 4); festa(); if (!j.cpu) { recordes.aces.push({ b: B.n, quem: j.nome, d: new Date().toISOString().slice(0, 10), nivel: config.nivel }); gravar('recordes', recordes); } }
     else { aviso(NOMES[n] || `${n} tacadas`, jogada.putt && jogada.d0 > 5 ? `Putt de ${distFina(jogada.d0)}` : '', 2.2); if (n <= 3) { tocar('palmas', n === 2 ? 34 : 16); if (n === 2) tocar('acorde', [523, 659, 784]); } }
     if (bandeirada) j.cartao[partida.ib] = 0;
@@ -2365,10 +2395,10 @@ function aoParar() {
     else { msg = sup === GREEN ? (d < 2 ? 'Que tacada!' : 'No green') : sup === AREIA ? 'Na areia' : sup === MATO ? 'No mato' : ''; sub = `${distFina(d)} da bandeira`; if (sup === GREEN) tocar('palmas', d < 2 ? 30 : d < 5 ? 14 : 5); if (sup === AREIA) tocar('oh'); }
   }
   if (bandeirada) { const d = s.fim === 'ok' ? dPino(j) : 60; j.cartao[partida.ib] = d; j.pronto = true; if (s.fim !== 'ok') sub = 'Conta como 60 m'; }
-  else if (!treino && j.tac >= 10) { j.pronto = true; j.tac = 10; sub = 'Limite de dez tacadas'; }
+  else if (!treino && j.tac >= (noPutt() ? 6 : 10)) { j.pronto = true; j.tac = noPutt() ? 6 : 10; sub = noPutt() ? 'Limite de seis putts' : 'Limite de dez tacadas'; }
   aviso(msg || sub, msg ? sub : '', 1.9);
   if (treino) { $('tRepetir').disabled = false; }
-  depois(2.1, iniciarVez);
+  depois(noPutt() ? 1.3 : 2.1, iniciarVez);
 }
 function largada(p, j) { // recua da margem, sem chegar mais perto do buraco
   let x = p.x, z = p.z;
@@ -2392,6 +2422,7 @@ function fimBuraco() {
     else { P.acumulado++; sub = P.ib < P.buracos.length - 1 ? `Empate. O próximo vale ${P.acumulado}.` : 'Empate: ninguém leva.'; }
   } else if (P.jogadores.length > 1) { const m = Math.min(...P.jogadores.map(j => j.cartao[P.ib])), v = P.jogadores.filter(j => j.cartao[P.ib] === m); sub = v.length === 1 ? `Melhor no buraco: ${v[0].nome}.` : 'Empate no buraco.'; }
   if (P.ib >= P.buracos.length - 1) return fimPartida();
+  if (noPutt()) { P.ib++; return iniciarBuraco(); } // sem parar no cartão a cada putt
   $('cTit').textContent = titulo; $('cSub').textContent = sub; $('cTab').innerHTML = tabela(); $('cOk').textContent = 'Próximo buraco';
   mostrarTela('cartao');
 }
@@ -2399,13 +2430,13 @@ function total(j) { return j.cartao.reduce((a, b) => a + (b || 0), 0); }
 const contraPar = d => d === 0 ? 'par' : d > 0 ? `+${d}` : `−${-d}`;
 function tabela() {
   const P = partida, perto = P.modo === 'perto', feitos = P.jogadores[0].cartao.length;
-  let h = '<table><tr><th>Buraco</th>' + P.buracos.map(i => `<th>${i + 1}</th>`).join('') + `<th>${perto ? 'Soma' : 'Total'}</th>${perto ? '' : `<th>${P.modo === 'skins' ? 'Skins' : 'Par'}</th>`}</tr>`;
-  if (!perto) h += '<tr><td>Par</td>' + P.buracos.map(() => '<td>3</td>').join('') + `<td>${3 * P.buracos.length}</td><td></td></tr>`;
+  let h = '<table><tr><th>' + (noPutt() ? 'Putt' : 'Buraco') + '</th>' + P.buracos.map(i => `<th>${i + 1}</th>`).join('') + `<th>${perto ? 'Soma' : 'Total'}</th>${perto ? '' : `<th>${P.modo === 'skins' ? 'Skins' : 'Par'}</th>`}</tr>`;
+  if (!perto) h += '<tr><td>Par</td>' + P.buracos.map(() => `<td>${PAR()}</td>`).join('') + `<td>${PAR() * P.buracos.length}</td><td></td></tr>`;
   for (const j of P.jogadores) {
     h += `<tr><td>${j.nome}${j.cpu ? ' <small>cpu</small>' : ''}</td>`;
     P.buracos.forEach((_, i) => { const v = j.cartao[i]; if (v === undefined) { h += '<td></td>'; return; }
-      h += perto ? `<td>${v === 0 ? '<i class="ace">0</i>' : v.toFixed(1).replace('.', ',')}</td>` : `<td><i class="${v === 1 ? 'ace' : v < 3 ? 'abaixo' : v > 3 ? 'acima' : ''}">${v}</i>${j.ganhos && j.ganhos[i] ? '★' : ''}</td>`; });
-    h += perto ? `<td class="tot">${total(j).toFixed(1).replace('.', ',')} m</td></tr>` : `<td class="tot">${total(j) || ''}</td><td class="tot">${P.modo === 'skins' ? j.skins : j.cartao.length ? contraPar(total(j) - 3 * j.cartao.filter(v => v !== undefined).length) : ''}</td></tr>`;
+      h += perto ? `<td>${v === 0 ? '<i class="ace">0</i>' : v.toFixed(1).replace('.', ',')}</td>` : `<td><i class="${v < PAR() ? v === 1 && !noPutt() ? 'ace' : 'abaixo' : v > PAR() ? 'acima' : ''}">${v}</i>${j.ganhos && j.ganhos[i] ? '★' : ''}</td>`; });
+    h += perto ? `<td class="tot">${total(j).toFixed(1).replace('.', ',')} m</td></tr>` : `<td class="tot">${total(j) || ''}</td><td class="tot">${P.modo === 'skins' ? j.skins : j.cartao.length ? contraPar(total(j) - PAR() * j.cartao.filter(v => v !== undefined).length) : ''}</td></tr>`;
   }
   return h + '</table>';
 }
@@ -2418,6 +2449,7 @@ function fimPartida() {
   if (so) {
     const t = total(so);
     if (perto) { sub = `${t.toFixed(1).replace('.', ',')} metros no total.`; if (P.buracos.length === 9 && (!recordes.bandeira || t < recordes.bandeira)) { recordes.bandeira = t; sub += ' Seu recorde!'; } }
+    else if (noPutt()) { const u = so.cartao.filter(v => v === 1).length; sub = `${t} putts, ${u} de primeira.`; const k = config.nivel, m = recordes.putting = recordes.putting || {}; if (!P.repetiu && (!m[k] || t < m[k])) { m[k] = t; sub += ' Seu recorde!'; } }
     else { const p = t - 3 * P.buracos.length; sub = `${t} tacadas, ${p === 0 ? 'no par' : Math.abs(p) + (p > 0 ? ' acima do par' : ' abaixo do par')}.`; if (P.buracos.length === 9) { const k = config.nivel; if (!recordes.melhor[k] || t < recordes.melhor[k]) { recordes.melhor[k] = t; sub += ' Seu recorde!'; } } }
   }
   recordes.voltas++; gravar('recordes', recordes);
@@ -2428,7 +2460,8 @@ function fimPartida() {
 }
 function voltarAoTee() { if (partida?.modo !== 'treino') return; agenda.length = 0; iniciarBuraco(); }
 function repetirTacada() {
-  if (partida?.modo !== 'treino' || !jog?.ult || estado === 'intro') return;
+  if (partida?.modo !== 'treino' && !(noPutt() && partida.jogadores.length === 1) || !jog?.ult || estado === 'intro' || estado === 'fim') return;
+  partida.repetiu = true; // no Putting, repetir não conta para o recorde
   agenda.length = 0; const u = jog.ult; Object.assign(jog, { x: u.x, z: u.z, tac: u.tac, falta: u.falta, pronto: false }); $('aviso').classList.remove('ver'); iniciarVez();
 }
 
@@ -2546,9 +2579,9 @@ function atualizarCartaoHud() {
   if (!B || !partida) return;
   $('hNum').textContent = B.n;
   const P = partida, j = jog, n = j.tac + 1;
-  $('hT1').textContent = P.modo === 'treino' ? `Treino · Par 3` : P.jogadores.length > 1 ? `${j.nome} · ${P.modo === 'perto' ? 'à bandeira' : `${n}ª tacada`}` : P.modo === 'perto' ? 'Mais perto da bandeira' : `Par 3 · ${n}ª tacada`;
+  $('hT1').textContent = P.modo === 'treino' ? `Treino · Par 3` : noPutt() ? `${P.jogadores.length > 1 ? j.nome : 'Putting'} · ${n}º putt` : P.jogadores.length > 1 ? `${j.nome} · ${P.modo === 'perto' ? 'à bandeira' : `${n}ª tacada`}` : P.modo === 'perto' ? 'Mais perto da bandeira' : `Par 3 · ${n}ª tacada`;
   const feitos = j.cartao.filter(v => v !== undefined);
-  $('hT2').textContent = P.modo === 'treino' ? `${n}ª tacada` : P.modo === 'perto' ? `Soma: ${total(j).toFixed(1).replace('.', ',')} m` : P.modo === 'skins' ? `Skins: ${j.skins} · vale ${P.acumulado}` : P.jogadores.length > 1 ? P.jogadores.map(q => `${q.nome} ${q.cartao.length ? contraPar(total(q) - 3 * q.cartao.length) : '–'}`).slice(0, camera.aspect < 0.8 ? 3 : 4).join(' · ') : `${B.nome} · ${feitos.length ? 'volta: ' + contraPar(total(j) - 3 * feitos.length) : 'início'}`;
+  $('hT2').textContent = P.modo === 'treino' ? `${n}ª tacada` : noPutt() && P.jogadores.length === 1 ? `${B.n} de 9 · total: ${total(j)}` : P.modo === 'perto' ? `Soma: ${total(j).toFixed(1).replace('.', ',')} m` : P.modo === 'skins' ? `Skins: ${j.skins} · vale ${P.acumulado}` : P.jogadores.length > 1 ? P.jogadores.map(q => `${q.nome} ${q.cartao.length ? contraPar(total(q) - PAR() * q.cartao.length) : '–'}`).slice(0, camera.aspect < 0.8 ? 3 : 4).join(' · ') : `${B.nome} · ${feitos.length ? 'volta: ' + contraPar(total(j) - 3 * feitos.length) : 'início'}`;
 }
 function atualizarVento() {
   const k = Math.round(vento.v * 3.6), dir = mira ? mira.dir : Math.atan2(B.uz, B.ux), rel = Math.atan2(vento.z, vento.x) - dir;
@@ -2560,7 +2593,7 @@ function atualizarTacoHud() {
   const t = TACOS[mira.taco], [a, b] = rendDe(mira.lie, mira.taco);
   $('hTacoNome').textContent = t.nome; $('hTacoDist').textContent = t.putter ? `até ${mira.alcance} m` : `até ${dist(t.jd * JD)}`;
   $('hLie').textContent = mira.lie.nome ? `${mira.lie.nome} ${Math.round(a * 100)}–${Math.round(b * 100)}%` : '';
-  $('bTacoMenos').style.visibility = mira.taco < PUTTER ? '' : 'hidden'; $('bTacoMais').style.visibility = mira.taco > 0 ? '' : 'hidden';
+  $('bTacoMenos').style.visibility = mira.taco < PUTTER ? '' : 'hidden'; $('bTacoMais').style.visibility = mira.taco > 0 && !noPutt() ? '' : 'hidden';
   $('bEfeito').style.visibility = t.putter ? 'hidden' : ''; if (t.putter) $('efeito').hidden = true;
   textoBotao();
 }
@@ -2603,7 +2636,7 @@ const mapaBase = (() => {
   g.fillStyle = '#7d7348'; g.beginPath(); g.moveTo(RX0, RY0 + RH); g.lineTo(RX0, 372); for (const q of MURO_SUL) g.lineTo(q[0], q[1]); g.lineTo(555, 456); g.lineTo(552, RY0 + RH); g.fill();
   g.strokeStyle = '#e9e4d6'; g.lineWidth = 1; tracar(g, [[205, 372], ...MURO_SUL, [595, 352], [611, 313], [634, 247], [655, 255]], false); g.stroke();
   g.fillStyle = '#e4dac4'; tracar(g, DECK.px); g.fill();
-  for (const [x, y, t] of QUADRAS) { g.save(); g.translate(x, y); g.rotate(-47.7 * GRAU); g.fillStyle = t ? '#5f76b4' : '#b56a45'; g.fillRect(-12, -6, 24, 12); g.strokeStyle = '#fff'; g.lineWidth = 0.4; g.strokeRect(-8.4, -3.9, 16.8, 7.8); g.restore(); }
+  for (const [x, y, t] of QUADRAS) { g.save(); g.translate(x, y); g.rotate(-GIRO_QUADRA * GRAU); g.fillStyle = t ? '#5f76b4' : '#7d8a68'; g.fillRect(-12, -6, 24, 12); g.strokeStyle = '#fff'; g.lineWidth = 0.4; g.strokeRect(-8.4, -3.9, 16.8, 7.8); g.restore(); }
   g.fillStyle = '#3c86a8'; for (const f of LAGOS) { tracar(g, f.px); g.fill(); }
   g.fillStyle = '#23a5d8'; for (const f of [PISCINA, PISCINA2, PISCINA3]) { tracar(g, f.px); g.fill(); }
   g.fillStyle = '#5b6068'; g.fillRect(SEDE[0] - 27, SEDE[1] - 10, 54, 18.5); g.fillStyle = '#efe9dc'; g.fillRect(SEDE[0] - 17, SEDE[1] - 3.5, 34, 3);
@@ -2638,17 +2671,19 @@ function desenharCampo() {
     g.fillStyle = cor; g.strokeStyle = '#162412'; g.lineWidth = 2; g.beginPath(); g.arc(ax, ay, s ? r * 1.15 : r, 0, TAU); g.fill(); g.stroke();
     g.fillStyle = '#162412'; g.font = `700 ${Math.round(r * 1.25)}px Georgia, serif`; g.fillText(b.n, ax, ay + 1);
   }
-  { const [x, y] = noCampo(SEDE[0], SEDE[1] - 1), t = 'Sede'; g.font = '700 12px system-ui, sans-serif'; const l = g.measureText(t).width + 12; g.fillStyle = 'rgba(14,34,22,.8)'; g.beginPath(); g.roundRect(x - l / 2, y - 10, l, 20, 6); g.fill(); g.fillStyle = '#fbf5e6'; g.fillText(t, x, y + 0.5); }
+  for (const [x, y] of COPOS) { const [a, b] = noCampo(x, y); g.fillStyle = '#1d2a16'; g.beginPath(); g.arc(a, b, 1.7, 0, TAU); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1; g.beginPath(); g.moveTo(a, b); g.lineTo(a, b - 8); g.stroke(); g.fillStyle = '#f6c21c'; g.beginPath(); g.moveTo(a, b - 8); g.lineTo(a + 5, b - 6); g.lineTo(a, b - 4); g.fill(); }
+  for (const [px, py, t] of [[SEDE[0], SEDE[1] - 1, 'Sede'], [C.emPe ? 224 : 243, C.emPe ? 247 : 264.5, 'Putting']]) { const s = t === 'Putting' && C.sel === 0, [x, y] = noCampo(px, py); g.font = '700 12px system-ui, sans-serif'; const l = g.measureText(t).width + 12; g.fillStyle = s ? '#f2c14e' : 'rgba(14,34,22,.8)'; g.beginPath(); g.roundRect(x - l / 2, y - 10, l, 20, 6); g.fill(); g.fillStyle = s ? '#162412' : '#fbf5e6'; g.fillText(t, x, y + 0.5); }
   if (emJogo() && jog) { const [x, y] = noCampo(jog.x / ESC + 430, jog.z / ESC + 300); g.fillStyle = '#fff'; g.strokeStyle = '#d8302a'; g.lineWidth = 2.5; if (jog.tac > 0) { g.beginPath(); g.arc(x, y, 4.5, 0, TAU); g.fill(); g.stroke(); } }
   { const t = 'MAR ' + (C.emPe ? '↑' : '→'); g.font = '700 12px system-ui, sans-serif'; const l = g.measureText(t).width + 14, x = W - l / 2 - 8; g.fillStyle = 'rgba(14,34,22,.8)'; g.beginPath(); g.roundRect(x - l / 2, 8, l, 22, 7); g.fill(); g.fillStyle = '#fbf5e6'; g.fillText(t, x, 19.5); }
-  const b = BURACOS[C.sel - 1], i = partida && partida.modo !== 'treino' ? partida.buracos.indexOf(C.sel - 1) : -1, eu = partida && partida.jogadores[0], v = i >= 0 && eu ? eu.cartao[i] : undefined;
+  $('campoTreinar').hidden = !!emJogo();
+  if (C.sel === 0) { $('campoNome').textContent = 'Putting green'; $('campoTxt').textContent = 'Seis copos fora da volta, só para praticar: nove putts, de 3 a 32 metros.'; return; }
+  const b = BURACOS[C.sel - 1], i = partida && partida.modo !== 'treino' && !noPutt() ? partida.buracos.indexOf(C.sel - 1) : -1, eu = partida && partida.jogadores[0], v = i >= 0 && eu ? eu.cartao[i] : undefined;
   $('campoNome').textContent = `${b.n}. ${b.nome} · ${emMetros(config) ? Math.round(b.jd * JD) + ' metros' : b.jd + ' jardas'} · par 3`;
   $('campoTxt').textContent = DESCRICOES[C.sel - 1] + (v !== undefined ? partida.modo === 'perto' ? ` ${eu.nome}: ${v.toFixed(1).replace('.', ',')} m.` : ` ${eu.nome}: ${v} ${v === 1 ? 'tacada' : 'tacadas'}.` : '');
-  $('campoTreinar').hidden = !!emJogo();
 }
 function abrirCampo(direto) {
   if (direto) pausar(true);
-  CAMPO.direto = direto; CAMPO.sel = emJogo() && B ? B.n : config.buraco;
+  CAMPO.direto = direto; CAMPO.sel = emJogo() && B ? noPutt() ? 0 : B.n : config.modo === 'putt' ? 0 : config.buraco;
   sobre('campo'); desenharCampo();
 }
 function fecharCampo() { if (CAMPO.direto) pausar(false); else mostrarTela(volta); }
@@ -2671,7 +2706,7 @@ function desenharMapa() {
 function atualizarRotulo() {
   const r = $('rotPino');
   if (!B || estado === 'menu' || estado === 'cartao' || estado === 'fim' || estado === 'intro') { r.style.display = 'none'; return; }
-  vq.set(pino.x, bandeira.userData.h + (TACOS[mira?.taco]?.putter && !vista ? 2.35 : 2.6), pino.z).project(camera);
+  vq.set(pino.x, bandeira.userData.h + (noPutt() ? 1.35 : TACOS[mira?.taco]?.putter && !vista ? 2.35 : 2.6), pino.z).project(camera);
   const ok = vq.z < 1 && Math.abs(vq.x) < 0.97 && Math.abs(vq.y) < 0.97 && estado !== 'parou';
   r.style.display = ok ? '' : 'none'; if (!ok) return;
   const p = jogada && jogada.t >= 0 ? bolas[jog.id].position : jog, d = dPino(p), dh = altura(pino.x, pino.z) - altura(jog.x, jog.z), txt = d < 12 ? distFina(d) : dist(d), sub = !jogada && Math.abs(dh) > (d < 25 ? 0.08 : 0.8) ? (dh > 0 ? '▲ ' : '▼ ') + (Math.abs(dh) < 1 ? Math.round(Math.abs(dh) * 100) + ' cm' : Math.abs(dh).toFixed(1).replace('.', ',') + ' m') : '';
@@ -2698,10 +2733,11 @@ botao('pCartao', () => { if (partida.modo !== 'treino') verCartao(); }); botao('
 botao('ajVoltar', () => { mostrarTela(volta); if (emJogo()) { atualizarTacoHud(); desenharMedidor(); } }); botao('mJogar', novaPartida); botao('fDeNovo', novaPartida); botao('fMenu', irMenu);
 botao('cOk', () => { mostrarTela(null); if (pausado) { pausado = false; return; } partida.ib++; iniciarBuraco(); });
 botao('mCampo', () => abrirCampo(false)); botao('pCampo', () => abrirCampo(false)); botao('campoVoltar', fecharCampo);
-botao('campoTreinar', () => { config.modo = 'treino'; config.buraco = CAMPO.sel; salvar(); novaPartida(); });
+botao('campoTreinar', () => { if (CAMPO.sel === 0) config.modo = 'putt'; else { config.modo = 'treino'; config.buraco = CAMPO.sel; } salvar(); novaPartida(); });
 $('campoCv').addEventListener('click', e => { // vale o buraco mais perto do toque
   const q = e.currentTarget.getBoundingClientRect(), x = e.clientX - q.left, y = e.clientY - q.top; let m = 1e9;
   for (const b of BURACOS) { const [ax, ay] = noCampo(...b.teePx), [bx, by] = noCampo(...b.pino), dx = bx - ax, dy = by - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy), 0, 1), d = Math.hypot(ax + dx * t - x, ay + dy * t - y); if (d < m) { m = d; CAMPO.sel = b.n; } }
+  { const [a, b] = noCampo(243, 247); if (Math.hypot(a - x, b - y) < Math.max(26 * CAMPO.e, 30)) CAMPO.sel = 0; }
   iniciarAudio(); tocar('clique'); desenharCampo();
 });
 botao('bVista', () => alternarVista()); botao('mapa', () => alternarVista());
@@ -2740,7 +2776,7 @@ addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, aberta = telaAberta();
   if (k === 'Escape' || k === 'p') { if (aberta === 'pausa') pausar(false); else if (aberta === 'campo') fecharCampo(); else if (aberta === 'ajuda' || aberta === 'ajustes') mostrarTela(volta); else if (aberta === 'cartao' && pausado) $('cOk').click(); else if (!aberta) pausar(true); return; }
-  if (aberta === 'campo') { const n = +k; if (n >= 1 && n <= 9) { CAMPO.sel = n; desenharCampo(); } else if (k === 'm') fecharCampo(); return; }
+  if (aberta === 'campo') { const n = +k; if (n >= 0 && n <= 9 && k !== ' ') { CAMPO.sel = n; desenharCampo(); } else if (k === 'm') fecharCampo(); return; }
   if (aberta) { if (k === ' ' && document.activeElement?.tagName !== 'BUTTON' && aberta === 'cartao') $('cOk').click(); return; }
   if (pausado || estado === 'menu') return;
   if (k === ' ' || k === 'Enter') { e.preventDefault(); iniciarAudio(); if (e.repeat) { if (estado === 'voo') acelerando = true; return; } if (estado === 'mira' || estado === 'medidor') acao(); else if (estado === 'intro') intro.t = intro.dur; else if (estado === 'voo') acelerando = true; else if (estado === 'parou') for (const a of agenda) a.t = Math.min(a.t, tempo + 0.15); return; }
@@ -2764,10 +2800,10 @@ function atualizarMenu() {
   for (const [id, v] of [['segModo', config.modo], ['segTrecho', config.trecho], ['segNivel', config.nivel], ['segHora', config.hora], ['segSom', config.som ? '1' : '0'], ['segUn', config.un], ['segGraf', config.graf]]) for (const b of document.querySelectorAll(`#${id} button`)) b.classList.toggle('on', b.dataset.v === v);
   for (const b of $('turma').children) { const v = config.turma[b.dataset.id]; b.className = v || ''; b.querySelector('small').textContent = v === 'eu' ? 'joga' : v === 'cpu' ? 'computador' : 'fora'; }
   [...$('gradeBuracos').children].forEach((b, i) => b.classList.toggle('on', config.buraco === i + 1));
-  const treino = config.modo === 'treino'; $('opTrecho').hidden = treino; $('opBuraco').hidden = !treino; $('opTurma').hidden = false;
+  const treino = config.modo === 'treino'; $('opTrecho').hidden = treino || config.modo === 'putt'; $('opBuraco').hidden = !treino; $('opTurma').hidden = false;
   const b = BURACOS[config.buraco - 1];
-  $('mNota').textContent = { volta: 'Todos os buracos, somando as tacadas.', skins: 'Cada buraco vale um ponto. Empatou, acumula para o próximo.', perto: 'Uma tacada por buraco: vence quem somar menos distância até a bandeira.', treino: `${b.nome}: ${emMetros(config) ? Math.round(b.jd * JD) + ' metros' : b.jd + ' jardas'}. Repita quantas vezes quiser.` }[config.modo] + (config.modo !== 'treino' ? ' ' + { iniciante: 'Dois toques, vento fraco.', amador: 'Três toques, vento médio.', pro: 'Três toques rápidos, vento forte, sem marca de força.' }[config.nivel] : '');
-  const l = []; if (recordes.melhor[config.nivel]) l.push(`Melhor volta (${NIV().nome}): ${recordes.melhor[config.nivel]}`); if (recordes.bandeira) l.push(`Bandeira: ${recordes.bandeira.toFixed(1).replace('.', ',')} m`); if (recordes.aces.length) l.push(`Holes in one: ${recordes.aces.length}`); if (recordes.putt > 2) l.push(`Maior putt: ${distFina(recordes.putt)}`);
+  $('mNota').textContent = { volta: 'Todos os buracos, somando as tacadas.', skins: 'Cada buraco vale um ponto. Empatou, acumula para o próximo.', perto: 'Uma tacada por buraco: vence quem somar menos distância até a bandeira.', putt: 'Nove putts no putting green, de 3 a 32 metros. Vence quem usar menos.', treino: `${b.nome}: ${emMetros(config) ? Math.round(b.jd * JD) + ' metros' : b.jd + ' jardas'}. Repita quantas vezes quiser.` }[config.modo] + (config.modo !== 'treino' && config.modo !== 'putt' ? ' ' + { iniciante: 'Dois toques, vento fraco.', amador: 'Três toques, vento médio.', pro: 'Três toques rápidos, vento forte, sem marca de força.' }[config.nivel] : '');
+  const l = []; if (recordes.melhor[config.nivel]) l.push(`Melhor volta (${NIV().nome}): ${recordes.melhor[config.nivel]}`); if (recordes.bandeira) l.push(`Bandeira: ${recordes.bandeira.toFixed(1).replace('.', ',')} m`); if (recordes.aces.length) l.push(`Holes in one: ${recordes.aces.length}`); if (recordes.putting?.[config.nivel]) l.push(`Putting: ${recordes.putting[config.nivel]}`); if (recordes.putt > 2) l.push(`Maior putt: ${distFina(recordes.putt)}`);
   $('mRec').textContent = l.join(' · ');
 }
 
