@@ -20,6 +20,10 @@ Tudo saiu do mapa do condomínio (800x461): greens, tees, bunkers, lagos, trilha
 
 Todos são par 3 (par 27). Os nomes foram inventados para o jogo. O texto do mapa está borrado: nos buracos 2, 4 e 6 a distância foi escolhida entre as leituras possíveis pelo comprimento da linha desenhada. Para corrigir uma delas, mude só o `jd` do buraco em `BURACOS`: o tee sai dele, medido a partir do pino.
 
+O entorno segue a imagem de satélite, alinhada ao mapa por pontos comuns (prédios e lagos), e não o projeto: ao sul dos buracos 3 e 4 os blocos não foram construídos, e há só um muro, o terreno seco e, ao longe, as eólicas. A sede fica atrás do tee do 6 e do green do 9, com a piscina de borda infinita virada para o campo e as quadras (`construirSede`). O contorno das piscinas vem do satélite e das fotos; a fachada da sede foi imaginada.
+
+No satélite, parte do campo difere do mapa, e o jogo ainda segue o mapa: os bunkers têm outras formas, e a área do tee e do laguinho do buraco 2 é hoje um brejo.
+
 O relevo não está no mapa. As ondulações, o caimento de cada green, a fundura dos bunkers e a faixa de grama aparada foram criados para o jogo, sempre iguais.
 
 ## Modos
