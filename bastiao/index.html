@@ -984,6 +984,7 @@ const MODS_DIARIOS = [
 // =====================================================================
 const Som = (() => {
   let ctx = null;
+  let bus = null;
   let mudo = false;
   let ultimoTiro = 0;
 
@@ -993,13 +994,22 @@ const Som = (() => {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       ctx = new AC();
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -16;
+      comp.knee.value = 18;
+      comp.ratio.value = 6;
+      comp.connect(ctx.destination);
+      const master = ctx.createGain();
+      master.gain.value = 0.88;
+      master.connect(comp);
+      bus = master;
     }
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     return ctx;
   }
 
-  function ruido(dur, freq, q = 1, ganho = 0.08, tipo = 'bandpass') {
-    const c = init(); if (!c) return;
+  function ruido(dur, freq, q = 1, ganho = 0.22, tipo = 'bandpass') {
+    const c = init(); if (!c || !bus) return;
     const len = Math.max(1, Math.floor(c.sampleRate * dur));
     const buf = c.createBuffer(1, len, c.sampleRate);
     const d = buf.getChannelData(0);
@@ -1009,66 +1019,74 @@ const Som = (() => {
     const g = c.createGain();
     g.gain.setValueAtTime(ganho, c.currentTime);
     g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
-    src.connect(flt); flt.connect(g); g.connect(c.destination);
+    src.connect(flt); flt.connect(g); g.connect(bus);
     src.start();
   }
 
-  function tom(f0, f1, dur, tipo = 'triangle', ganho = 0.08, atraso = 0) {
-    const c = init(); if (!c) return;
+  function tom(f0, f1, dur, tipo = 'triangle', ganho = 0.22, atraso = 0) {
+    const c = init(); if (!c || !bus) return;
     const t = c.currentTime + atraso;
     const o = c.createOscillator(); o.type = tipo;
     o.frequency.setValueAtTime(f0, t);
     if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
     const g = c.createGain();
     g.gain.setValueAtTime(0.001, t);
-    g.gain.linearRampToValueAtTime(ganho, t + 0.01);
+    g.gain.linearRampToValueAtTime(ganho, t + 0.008);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g); g.connect(c.destination);
-    o.start(t); o.stop(t + dur + 0.02);
+    o.connect(g); g.connect(bus);
+    o.start(t); o.stop(t + dur + 0.025);
   }
 
   return {
     get mudo() { return mudo; },
     setMudo(v) { mudo = !!v; },
     desbloquear() { init(); },
+    clique() { tom(420, 560, 0.055, 'triangle', 0.14); },
+    onda() {
+      tom(293.66, 293.66, 0.14, 'triangle', 0.22, 0);
+      tom(440, 440, 0.2, 'triangle', 0.24, 0.08);
+    },
     tiro(tipo) {
       const agora = performance.now();
       if (agora - ultimoTiro < 45) return;
       ultimoTiro = agora;
-      if (tipo === 'balista') { ruido(0.05, 1600, 2.2, 0.04); tom(320, 170, 0.055, 'triangle', 0.035); }
-      else if (tipo === 'morteiro') { ruido(0.16, 220, 0.8, 0.09, 'lowpass'); tom(130, 48, 0.16, 'sine', 0.09); }
-      else if (tipo === 'gelo') { tom(980, 1320, 0.12, 'sine', 0.04); tom(1480, 1180, 0.1, 'triangle', 0.025, 0.02); }
-      else if (tipo === 'tesla') { ruido(0.07, 3200, 1.5, 0.045, 'highpass'); tom(620, 240, 0.07, 'sawtooth', 0.028); }
-      else if (tipo === 'forja') { ruido(0.09, 600, 0.9, 0.045, 'lowpass'); }
+      if (tipo === 'balista') { ruido(0.055, 1600, 2.0, 0.14); tom(340, 175, 0.06, 'triangle', 0.14); }
+      else if (tipo === 'morteiro') { ruido(0.18, 240, 0.8, 0.28, 'lowpass'); tom(135, 48, 0.18, 'sine', 0.28); }
+      else if (tipo === 'gelo') { tom(980, 1340, 0.13, 'sine', 0.14); tom(1480, 1180, 0.11, 'triangle', 0.1, 0.02); }
+      else if (tipo === 'tesla') { ruido(0.08, 3000, 1.4, 0.16, 'highpass'); tom(620, 240, 0.08, 'sawtooth', 0.1); }
+      else if (tipo === 'forja') { ruido(0.11, 620, 0.9, 0.16, 'lowpass'); }
     },
-    explosao() { ruido(0.22, 180, 0.7, 0.1, 'lowpass'); tom(96, 36, 0.2, 'sine', 0.09); },
-    construir() { tom(240, 360, 0.09, 'triangle', 0.07); ruido(0.06, 900, 1.4, 0.04); },
+    explosao() { ruido(0.24, 190, 0.7, 0.3, 'lowpass'); tom(100, 36, 0.22, 'sine', 0.28); },
+    construir() { tom(240, 380, 0.1, 'triangle', 0.22); ruido(0.065, 900, 1.4, 0.14); },
     fundir(nv) {
       const notas = [330, 392, 440, 523.25, 659.25, 783.99];
       const base = Math.min(nv - 2, 3);
-      tom(notas[base], notas[base], 0.16, 'triangle', 0.08, 0);
-      tom(notas[base + 1], notas[base + 1], 0.18, 'triangle', 0.08, 0.06);
-      tom(notas[base + 2], notas[base + 2] * 1.01, 0.28, 'sine', 0.09, 0.12);
+      tom(notas[base], notas[base], 0.18, 'triangle', 0.24, 0);
+      tom(notas[base + 1], notas[base + 1], 0.2, 'triangle', 0.24, 0.06);
+      tom(notas[base + 2], notas[base + 2] * 1.01, 0.3, 'sine', 0.26, 0.12);
     },
-    vender() { tom(520, 740, 0.08, 'sine', 0.05); tom(740, 920, 0.1, 'sine', 0.045, 0.05); },
-    danoBastiao() { tom(140, 62, 0.24, 'sawtooth', 0.08); ruido(0.18, 280, 1, 0.07, 'lowpass'); },
+    vender() { tom(520, 740, 0.09, 'sine', 0.18); tom(740, 920, 0.11, 'sine', 0.16, 0.05); },
+    danoBastiao() { tom(145, 62, 0.26, 'sawtooth', 0.24); ruido(0.2, 280, 1, 0.22, 'lowpass'); },
     poder(idx) {
-      if (idx === 0) { ruido(0.35, 340, 0.6, 0.12, 'lowpass'); tom(180, 55, 0.34, 'sine', 0.1); }
-      else if (idx === 1) { tom(760, 1480, 0.3, 'sine', 0.07); ruido(0.32, 2200, 1.8, 0.06); }
-      else { tom(293.66, 293.66, 0.18, 'triangle', 0.08, 0); tom(440, 440, 0.28, 'triangle', 0.09, 0.1); }
+      if (idx === 0) { ruido(0.36, 340, 0.6, 0.34, 'lowpass'); tom(180, 55, 0.35, 'sine', 0.3); }
+      else if (idx === 1) { tom(760, 1480, 0.32, 'sine', 0.22); ruido(0.34, 2200, 1.6, 0.2); }
+      else { tom(293.66, 293.66, 0.18, 'triangle', 0.25, 0); tom(440, 440, 0.3, 'triangle', 0.28, 0.1); }
     },
     chefe() {
-      tom(146.8, 138.6, 0.45, 'sawtooth', 0.075, 0);
-      tom(110, 103.8, 0.6, 'sawtooth', 0.08, 0.32);
+      tom(146.8, 138.6, 0.48, 'sawtooth', 0.24, 0);
+      tom(110, 103.8, 0.62, 'sawtooth', 0.26, 0.32);
     },
     vitoria() {
-      [392, 493.88, 587.33, 783.99].forEach((f, i) => tom(f, f, 0.28, 'triangle', 0.08, i * 0.09));
+      [392, 493.88, 587.33, 783.99].forEach((f, i) => tom(f, f, 0.3, 'triangle', 0.24, i * 0.09));
     },
     derrota() {
-      [293.66, 261.63, 220, 174.61].forEach((f, i) => tom(f, f * 0.96, 0.3, 'triangle', 0.075, i * 0.12));
+      [293.66, 261.63, 220, 174.61].forEach((f, i) => tom(f, f * 0.96, 0.32, 'triangle', 0.22, i * 0.12));
     }
   };
 })();
+
+window.addEventListener('pointerdown', () => Som.desbloquear(), { passive: true });
+window.addEventListener('keydown', () => Som.desbloquear(), { passive: true });
 
 // =====================================================================
 // 3. PERSISTÊNCIA (prefixo exclusivo "bastiao-")
@@ -1586,6 +1604,7 @@ function iniciarProximaOnda() {
     Som.chefe();
     mostrarBanner(`👑 CHEFE: ${J.bioma.chefeNome}!`, 3.0);
   } else {
+    Som.onda();
     mostrarBanner(`⚔️ Onda ${J.ondaIdx}${J.modo === 'infinito' ? '' : '/' + J.totalOndas}`, 1.8);
   }
   atualizarHUD();
@@ -2847,6 +2866,7 @@ function alternarSom() {
   const ico = Som.mudo ? '🔇' : '🔊';
   document.getElementById('btn-som').textContent = ico;
   document.getElementById('btn-som-menu').textContent = ico;
+  if (!Som.mudo) Som.clique();
 }
 
 function alternarVelocidade() {
