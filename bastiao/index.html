@@ -1,0 +1,3128 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icone-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#0a1220">
+<title>Bastião do Norte</title>
+<style>
+  :root {
+    --seguro-topo: env(safe-area-inset-top, 0px);
+    --seguro-base: env(safe-area-inset-bottom, 0px);
+    --seguro-esq: env(safe-area-inset-left, 0px);
+    --seguro-dir: env(safe-area-inset-right, 0px);
+    --bg: #080f1a;
+    --painel: rgba(13, 23, 38, 0.94);
+    --painel-claro: rgba(22, 37, 60, 0.92);
+    --borda: rgba(124, 198, 255, 0.26);
+    --gelo: #62d8ff;
+    --ouro: #ffd15c;
+    --fogo: #ff7a3d;
+    --verde: #6cf0a3;
+    --perigo: #ff5768;
+    --texto: #eef6ff;
+    --fraco: #9db4cf;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; width: 100%; height: 100%; overflow: hidden;
+    background: radial-gradient(circle at 50% 15%, #162944 0%, #0a1220 60%, #050911 100%);
+    color: var(--texto);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    user-select: none; -webkit-user-select: none;
+  }
+
+  #app {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    gap: 18px;
+    padding: var(--seguro-topo) var(--seguro-dir) var(--seguro-base) var(--seguro-esq);
+  }
+
+  #palco-wrap {
+    position: relative;
+    display: flex; flex-direction: column;
+    height: 100%; max-height: 880px;
+    width: min(100%, 490px);
+    background: #0b1424;
+    border-radius: 16px;
+    border: 1px solid rgba(124, 198, 255, 0.24);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(98, 216, 255, 0.08);
+    overflow: hidden;
+  }
+  @media (max-width: 560px) {
+    #app { padding: 0; }
+    #palco-wrap {
+      width: 100%; height: 100%; max-height: none;
+      border-radius: 0; border: 0; box-shadow: none;
+      padding-top: var(--seguro-topo);
+      padding-bottom: var(--seguro-base);
+    }
+  }
+
+  /* Painéis laterais em telas largas (PC) */
+  .lateral {
+    display: none;
+    width: 248px; max-height: 92vh; overflow-y: auto;
+    background: var(--painel);
+    border: 1px solid var(--borda);
+    border-radius: 16px;
+    padding: 15px;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+    flex-direction: column; gap: 11px;
+  }
+  @media (min-width: 1020px) {
+    .lateral { display: flex; }
+  }
+  .lateral h3 {
+    margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .1em;
+    color: var(--gelo); border-bottom: 1px solid rgba(124, 198, 255, 0.2); padding-bottom: 6px;
+  }
+  .dica-item { font-size: 12.5px; color: var(--fraco); line-height: 1.42; }
+  .dica-item b { color: var(--texto); }
+  .tecla {
+    display: inline-block; padding: 1px 6px; border-radius: 5px;
+    background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+    color: #fff; font-size: 11px; font-weight: 700; font-family: ui-monospace, Consolas, monospace;
+  }
+  .legenda-row { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: var(--fraco); line-height: 1.35; }
+  .legenda-dot {
+    width: 22px; height: 22px; border-radius: 6px; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 800; color: #fff;
+    border: 1px solid rgba(255,255,255,0.22);
+  }
+  .reliquias-lista { display: flex; flex-wrap: wrap; gap: 5px; }
+  .rel-tag {
+    font-size: 11px; padding: 3px 7px; border-radius: 8px;
+    background: rgba(255, 209, 92, 0.14); border: 1px solid rgba(255, 209, 92, 0.35);
+    color: var(--ouro); font-weight: 600;
+  }
+
+  /* HUD superior */
+  #hud-topo {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 8px 10px;
+    background: linear-gradient(180deg, #132238 0%, #0d1829 100%);
+    border-bottom: 1px solid rgba(124, 198, 255, 0.18);
+    flex-shrink: 0;
+  }
+  .hud-stats { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+  .stat-pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 4px 8px; border-radius: 9px;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+    font-size: 13px; font-weight: 800; white-space: nowrap;
+  }
+  .stat-pill.ouro { color: var(--ouro); border-color: rgba(255, 209, 92, 0.32); }
+  .stat-pill.vida { color: #ff808e; border-color: rgba(255, 87, 104, 0.32); }
+  .stat-pill.onda { color: var(--gelo); border-color: rgba(98, 216, 255, 0.28); }
+  .hud-acoes { display: flex; align-items: center; gap: 5px; }
+  .btn-hud {
+    background: rgba(255,255,255,0.08); color: var(--texto);
+    border: 1px solid rgba(255,255,255,0.18); border-radius: 8px;
+    min-width: 34px; height: 32px; padding: 0 8px;
+    font-size: 12.5px; font-weight: 800; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: background .12s, border-color .12s, transform .1s;
+  }
+  .btn-hud:hover { background: rgba(98, 216, 255, 0.2); border-color: var(--gelo); }
+  .btn-hud:active { transform: scale(0.94); }
+  .btn-hud.ativo { background: rgba(255, 209, 92, 0.22); border-color: var(--ouro); color: var(--ouro); }
+
+  /* Barra de chefe / aviso */
+  #barra-chefe {
+    display: none; align-items: center; gap: 8px;
+    padding: 5px 10px;
+    background: linear-gradient(90deg, rgba(145, 20, 42, 0.85), rgba(82, 16, 36, 0.92));
+    border-bottom: 1px solid rgba(255, 110, 128, 0.45);
+    font-size: 11.5px; font-weight: 800; flex-shrink: 0;
+  }
+  #barra-chefe.ver { display: flex; }
+  .chefe-nome { white-space: nowrap; color: #ffe5e9; }
+  .chefe-trilha { flex: 1; height: 8px; border-radius: 99px; background: rgba(0,0,0,0.45); overflow: hidden; }
+  .chefe-fill { height: 100%; background: linear-gradient(90deg, #ff3e55, #ff9642); width: 100%; transition: width .12s; }
+
+  /* Área do Canvas */
+  #campo-wrap {
+    position: relative; flex: 1; min-height: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: #08111e;
+    overflow: hidden;
+  }
+  canvas#jogo {
+    display: block; width: 100%; height: 100%;
+    touch-action: none;
+    cursor: pointer;
+  }
+  #banner-flutuante {
+    position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+    pointer-events: none; z-index: 8;
+    padding: 6px 14px; border-radius: 99px;
+    background: rgba(8, 17, 30, 0.86);
+    border: 1px solid rgba(98, 216, 255, 0.45);
+    color: #fff; font-size: 12.5px; font-weight: 800; letter-spacing: 0.02em;
+    white-space: nowrap; opacity: 0; transition: opacity .22s;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+  }
+  #banner-flutuante.ver { opacity: 1; }
+
+  /* Inspetor contextual da torre selecionada (flutuante sobre o fundo do canvas) */
+  #inspetor {
+    position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 9;
+    display: none; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 10px; border-radius: 12px;
+    background: rgba(11, 20, 35, 0.94);
+    border: 1px solid rgba(98, 216, 255, 0.42);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.55);
+  }
+  #inspetor.ver { display: flex; }
+  .insp-info { min-width: 0; flex: 1; }
+  .insp-titulo { font-size: 13px; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 6px; }
+  .insp-nv {
+    font-size: 10.5px; padding: 1px 6px; border-radius: 6px;
+    background: rgba(255, 209, 92, 0.2); color: var(--ouro); border: 1px solid rgba(255, 209, 92, 0.4);
+  }
+  .insp-stats { font-size: 11px; color: var(--fraco); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .insp-btns { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+  .btn-mini {
+    border-radius: 8px; padding: 6px 8px; font-size: 11.5px; font-weight: 800;
+    cursor: pointer; border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(255,255,255,0.08); color: var(--texto);
+  }
+  .btn-mini.vender { background: rgba(255, 87, 104, 0.18); border-color: rgba(255, 87, 104, 0.45); color: #ff9da7; }
+  .btn-mini:active { transform: scale(0.95); }
+
+  /* Bandeja inferior de comando */
+  #hud-base {
+    flex-shrink: 0;
+    background: linear-gradient(180deg, #0d1829 0%, #091220 100%);
+    border-top: 1px solid rgba(124, 198, 255, 0.2);
+    padding: 7px 8px 8px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .linha-acao {
+    display: grid; grid-template-columns: 1.25fr 1fr 1fr 1fr 1.15fr; gap: 5px;
+  }
+  .btn-invocar {
+    border: 0; border-radius: 10px; padding: 6px 6px;
+    background: linear-gradient(135deg, #27a9ff 0%, #2468e8 100%);
+    color: #fff; font-weight: 800; font-size: 11.5px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15;
+    box-shadow: 0 3px 12px rgba(36, 104, 232, 0.4);
+    transition: transform .1s, filter .12s;
+  }
+  .btn-invocar:hover { filter: brightness(1.1); }
+  .btn-invocar:active { transform: scale(0.95); }
+  .btn-invocar:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.4); }
+  .btn-invocar .sub { font-size: 10.5px; color: #ffe799; font-weight: 800; }
+
+  .btn-poder {
+    position: relative; overflow: hidden;
+    border-radius: 10px; padding: 5px 4px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.18);
+    color: var(--texto); font-size: 10.5px; font-weight: 800; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    transition: border-color .12s, transform .1s, background .12s;
+  }
+  .btn-poder .ico { font-size: 15px; line-height: 1; }
+  .btn-poder .cd { font-size: 10px; color: var(--fraco); }
+  .btn-poder.pronto { border-color: rgba(98, 216, 255, 0.55); background: rgba(98, 216, 255, 0.14); }
+  .btn-poder.armado { border-color: var(--ouro); background: rgba(255, 209, 92, 0.25); box-shadow: 0 0 12px rgba(255, 209, 92, 0.35); }
+  .btn-poder:disabled { opacity: 0.52; cursor: not-allowed; }
+  .btn-poder:active:not(:disabled) { transform: scale(0.95); }
+
+  .btn-onda {
+    border: 0; border-radius: 10px; padding: 6px 5px;
+    background: linear-gradient(135deg, #32c978 0%, #1d8a55 100%);
+    color: #fff; font-weight: 800; font-size: 11px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15;
+    box-shadow: 0 3px 12px rgba(29, 138, 85, 0.38);
+  }
+  .btn-onda.ativo { background: linear-gradient(135deg, #f39638 0%, #d45424 100%); box-shadow: 0 3px 12px rgba(212, 84, 36, 0.4); }
+  .btn-onda:disabled { opacity: 0.42; cursor: not-allowed; }
+  .btn-onda:active:not(:disabled) { transform: scale(0.95); }
+  .btn-onda .sub { font-size: 10px; color: rgba(255,255,255,0.9); }
+
+  .linha-torres {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px;
+  }
+  .btn-torre {
+    border-radius: 10px; padding: 5px 3px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.14);
+    color: var(--texto); cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    transition: transform .1s, border-color .12s, background .12s;
+  }
+  .btn-torre .t-ico { font-size: 15px; line-height: 1.05; }
+  .btn-torre .t-nome { font-size: 10px; font-weight: 800; }
+  .btn-torre .t-preco { font-size: 10px; font-weight: 800; color: var(--ouro); }
+  .btn-torre.sel {
+    border-color: var(--ouro); background: rgba(255, 209, 92, 0.2);
+    box-shadow: 0 0 12px rgba(255, 209, 92, 0.28);
+  }
+  .btn-torre.sem-ouro { opacity: 0.46; }
+  .btn-torre:active { transform: scale(0.95); }
+
+  /* Overlays */
+  .overlay {
+    position: absolute; inset: 0; z-index: 30;
+    display: none; flex-direction: column;
+    background: linear-gradient(180deg, rgba(10, 19, 34, 0.96) 0%, rgba(6, 12, 23, 0.98) 100%);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    padding: calc(14px + var(--seguro-topo)) calc(14px + var(--seguro-dir)) calc(14px + var(--seguro-base)) calc(14px + var(--seguro-esq));
+    overflow-y: auto;
+  }
+  .overlay.ativo { display: flex; }
+  .ov-topo {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 10px; flex-shrink: 0;
+  }
+  .btn-topo {
+    background: rgba(255,255,255,0.08); color: var(--texto);
+    border: 1px solid rgba(255,255,255,0.2); border-radius: 10px;
+    padding: 7px 12px; font-size: 13px; font-weight: 700; cursor: pointer;
+    text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+    transition: transform .12s, background .12s, border-color .12s;
+  }
+  .btn-topo:hover, .btn-topo:focus-visible {
+    background: rgba(98, 216, 255, 0.22); border-color: var(--gelo); outline: none;
+  }
+  .btn-topo:active { transform: scale(0.96); }
+
+  .hero-emblema {
+    display: flex; justify-content: center; margin: 2px 0 6px;
+  }
+  .titulo-logo {
+    text-align: center; margin: 0 0 3px;
+    font-size: 27px; font-weight: 900; letter-spacing: 0.04em;
+    background: linear-gradient(180deg, #ffffff 0%, #8be8ff 52%, #ffd15c 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 4px 16px rgba(98, 216, 255, 0.35));
+  }
+  .subtitulo {
+    text-align: center; color: var(--fraco); font-size: 12.5px; margin: 0 0 12px; line-height: 1.4;
+  }
+  .menu-btns { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+  .btn-primario, .btn-secundario {
+    width: 100%; border-radius: 13px; padding: 11px 14px;
+    font-size: 14.5px; font-weight: 800; cursor: pointer; text-align: left;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    transition: transform .12s, filter .12s, border-color .12s;
+  }
+  .btn-primario {
+    border: 0;
+    background: linear-gradient(135deg, #27a9ff 0%, #1d64dc 55%, #1648a8 100%);
+    color: #fff; box-shadow: 0 6px 20px rgba(29, 100, 220, 0.42);
+  }
+  .btn-primario.ouro {
+    background: linear-gradient(135deg, #ffbc42 0%, #e67628 100%);
+    color: #1c1005; box-shadow: 0 6px 20px rgba(230, 118, 40, 0.36);
+  }
+  .btn-secundario {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(124, 198, 255, 0.24);
+    color: var(--texto);
+  }
+  .btn-primario:hover, .btn-secundario:hover { filter: brightness(1.1); }
+  .btn-primario:active, .btn-secundario:active { transform: scale(0.98); }
+  .btn-sub { display: block; font-size: 11.5px; font-weight: 600; opacity: 0.82; margin-top: 2px; }
+
+  .resumo-progresso {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+    margin-bottom: 10px;
+  }
+  .caixa-stat {
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 11px; padding: 8px; text-align: center;
+  }
+  .caixa-stat .val { font-size: 17px; font-weight: 900; color: var(--ouro); }
+  .caixa-stat .rot { font-size: 10.5px; color: var(--fraco); margin-top: 2px; }
+
+  /* Grade de campanha */
+  .bioma-bloco { margin-bottom: 12px; }
+  .bioma-cab {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12.5px; font-weight: 800; color: var(--gelo);
+    margin: 0 0 6px; padding-bottom: 4px;
+    border-bottom: 1px solid rgba(124, 198, 255, 0.18);
+  }
+  .fases-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+  .fase-card {
+    border-radius: 11px; padding: 9px 7px; text-align: center;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.16);
+    color: var(--texto); cursor: pointer; display: flex; flex-direction: column; gap: 3px;
+    transition: transform .1s, border-color .12s, background .12s;
+  }
+  .fase-card:hover:not(:disabled) { border-color: var(--gelo); background: rgba(98, 216, 255, 0.14); }
+  .fase-card:active:not(:disabled) { transform: scale(0.96); }
+  .fase-card:disabled { opacity: 0.36; cursor: not-allowed; }
+  .fase-card .f-num { font-size: 11px; color: var(--fraco); font-weight: 700; }
+  .fase-card .f-nome { font-size: 12px; font-weight: 800; line-height: 1.2; }
+  .fase-card .f-est { font-size: 13px; letter-spacing: 1px; color: var(--ouro); }
+
+  /* Modal de Relíquias (escolha entre ondas) */
+  .reliquias-cards { display: flex; flex-direction: column; gap: 9px; margin: 10px 0; }
+  .carta-rel {
+    width: 100%; text-align: left; cursor: pointer;
+    border-radius: 13px; padding: 12px 13px;
+    background: linear-gradient(135deg, rgba(25, 44, 72, 0.95), rgba(14, 24, 42, 0.98));
+    border: 1px solid rgba(255, 209, 92, 0.38);
+    color: var(--texto);
+    display: flex; align-items: center; gap: 12px;
+    transition: transform .12s, border-color .12s, box-shadow .12s;
+  }
+  .carta-rel:hover { border-color: var(--ouro); box-shadow: 0 0 18px rgba(255, 209, 92, 0.25); transform: translateY(-1px); }
+  .carta-rel:active { transform: scale(0.98); }
+  .carta-ico {
+    width: 42px; height: 42px; border-radius: 11px; flex-shrink: 0;
+    background: rgba(255, 209, 92, 0.16); border: 1px solid rgba(255, 209, 92, 0.4);
+    display: flex; align-items: center; justify-content: center; font-size: 21px;
+  }
+  .carta-txt b { display: block; font-size: 14px; color: var(--ouro); margin-bottom: 2px; }
+  .carta-txt span { font-size: 12px; color: var(--fraco); line-height: 1.35; display: block; }
+
+  /* Resultado / Guia */
+  .resultado-box {
+    text-align: center; padding: 14px 10px; margin: 6px 0 12px;
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 14px;
+  }
+  .resultado-estrelas { font-size: 32px; letter-spacing: 5px; margin: 4px 0 8px; color: var(--ouro); }
+  .resultado-titulo { margin: 0 0 6px; font-size: 24px; font-weight: 900; }
+  .resultado-desc { margin: 0; font-size: 13px; color: var(--fraco); line-height: 1.45; }
+
+  .guia-secao {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px; padding: 11px 12px; margin-bottom: 9px;
+  }
+  .guia-secao h4 { margin: 0 0 6px; font-size: 13px; color: var(--gelo); }
+  .guia-secao p, .guia-secao li { margin: 0; font-size: 12.5px; color: var(--fraco); line-height: 1.45; }
+  .guia-secao ul { margin: 4px 0 0; padding-left: 17px; display: flex; flex-direction: column; gap: 4px; }
+
+  .diario-mod {
+    padding: 9px 11px; border-radius: 10px; margin-bottom: 10px;
+    background: rgba(255, 209, 92, 0.11); border: 1px solid rgba(255, 209, 92, 0.32);
+    font-size: 12px; color: var(--texto); line-height: 1.4;
+  }
+  .diario-mod b { color: var(--ouro); }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- Painel esquerdo (PC) -->
+  <aside class="lateral" aria-label="Guia de Torres">
+    <h3>As 5 Torres</h3>
+    <div class="legenda-row"><span class="legenda-dot" style="background:#3a7be0">🏹</span><div><b>Balista (45g)</b><br>Tiro rápido de longo alcance. Nv 3+ dispara flechas múltiplas com crítico.</div></div>
+    <div class="legenda-row"><span class="legenda-dot" style="background:#c9572b">💣</span><div><b>Morteiro (55g)</b><br>Explosão em área que perfura armadura. Nv 3+ deixa chão em chamas.</div></div>
+    <div class="legenda-row"><span class="legenda-dot" style="background:#1c9eb8">❄️</span><div><b>Obelisco (50g)</b><br>Desacelera em área e aumenta dano sofrido. Nv 3+ congela inimigos.</div></div>
+    <div class="legenda-row"><span class="legenda-dot" style="background:#7e4ae0">⚡</span><div><b>Tesla (60g)</b><br>Raio em cadeia entre inimigos, forte contra blindados. Nv 3+ até 6 saltos.</div></div>
+    <div class="legenda-row"><span class="legenda-dot" style="background:#d98b1c">🔥</span><div><b>Forja (55g)</b><br>Queima inimigos próximos e <b>fortalece torres vizinhas</b> (+vel e +dano).</div></div>
+
+    <h3>Fusão (Merge)</h3>
+    <div class="dica-item">Arraste uma torre sobre <b>outra igual do mesmo nível</b> para fundir (até <b>Nv 5 Mítica</b>). O salto de poder compensa muito mais que duas torres soltas!</div>
+    <div class="dica-item">Arraste para um espaço livre para <b>reposicionar</b> ou sobre outra torre para <b>trocar de lugar</b>.</div>
+  </aside>
+
+  <!-- Palco principal -->
+  <div id="palco-wrap">
+    <div id="hud-topo">
+      <div class="hud-stats">
+        <div class="stat-pill ouro" title="Ouro">🪙 <span id="hud-ouro">120</span></div>
+        <div class="stat-pill vida" title="Vidas do Bastião">🛡️ <span id="hud-vidas">20</span></div>
+        <div class="stat-pill onda" title="Onda atual">⚔️ <span id="hud-onda">1/6</span></div>
+      </div>
+      <div class="hud-acoes">
+        <button class="btn-hud" id="btn-vel" title="Velocidade (Espaço)">1×</button>
+        <button class="btn-hud" id="btn-som" title="Som (M)">🔊</button>
+        <button class="btn-hud" id="btn-pausa" title="Pausa (P)">⏸</button>
+      </div>
+    </div>
+
+    <div id="barra-chefe">
+      <span class="chefe-nome" id="chefe-nome">👑 Chefe</span>
+      <div class="chefe-trilha"><div class="chefe-fill" id="chefe-fill"></div></div>
+    </div>
+
+    <div id="campo-wrap">
+      <canvas id="jogo"></canvas>
+      <div id="banner-flutuante"></div>
+      <div id="inspetor">
+        <div class="insp-info">
+          <div class="insp-titulo"><span id="insp-nome">Balista</span> <span class="insp-nv" id="insp-nv">Nv 1</span></div>
+          <div class="insp-stats" id="insp-stats">Dano 18 · Alcance 2.7</div>
+        </div>
+        <div class="insp-btns">
+          <button class="btn-mini" id="btn-alvo" title="Prioridade de alvo">🎯 Primeiro</button>
+          <button class="btn-mini vender" id="btn-vender" title="Vender torre">Vender</button>
+          <button class="btn-mini" id="btn-fechar-insp" aria-label="Fechar">✕</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="hud-base">
+      <div class="linha-acao">
+        <button class="btn-invocar" id="btn-invocar" title="Invocar torre Nv 1 aleatória (I)">
+          <span>🎲 Invocar</span>
+          <span class="sub" id="preco-invocar">35g</span>
+        </button>
+        <button class="btn-poder" id="btn-p0" title="Chuva de Brasas (Q)">
+          <span class="ico">☄️</span>
+          <span>Brasas</span>
+          <span class="cd" id="cd-p0">Pronto</span>
+        </button>
+        <button class="btn-poder" id="btn-p1" title="Nevasca Polar (W)">
+          <span class="ico">❄️</span>
+          <span>Nevasca</span>
+          <span class="cd" id="cd-p1">Pronto</span>
+        </button>
+        <button class="btn-poder" id="btn-p2" title="Grito de Guerra (E)">
+          <span class="ico">📯</span>
+          <span>Grito</span>
+          <span class="cd" id="cd-p2">Pronto</span>
+        </button>
+        <button class="btn-onda" id="btn-onda" title="Chamar próxima onda (Enter)">
+          <span id="onda-txt">▶ Onda</span>
+          <span class="sub" id="onda-sub">Iniciar</span>
+        </button>
+      </div>
+      <div class="linha-torres" id="barra-torres"></div>
+    </div>
+
+    <!-- OVERLAY: MENU PRINCIPAL -->
+    <div class="overlay ativo" id="ov-menu">
+      <div class="ov-topo">
+        <a class="btn-topo" href="../" id="btn-jogos-menu">← Jogos</a>
+        <div style="display:flex;gap:6px">
+          <button class="btn-topo" id="btn-guia-menu">Guia</button>
+          <button class="btn-topo" id="btn-som-menu">🔊</button>
+        </div>
+      </div>
+      <div class="hero-emblema">
+        <svg width="86" height="62" viewBox="0 0 86 62" aria-hidden="true">
+          <defs>
+            <linearGradient id="g-torre" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#8be8ff"/>
+              <stop offset="100%" stop-color="#2c63b8"/>
+            </linearGradient>
+          </defs>
+          <path d="M10 54h66l-5-10H15Z" fill="#1b3152" stroke="#62d8ff" stroke-width="1.5"/>
+          <path d="M22 44V16h10v6h6v-6h10v6h6v-6h10v28Z" fill="url(#g-torre)" stroke="#dff6ff" stroke-width="1.4" stroke-linejoin="round"/>
+          <rect x="37" y="30" width="12" height="14" rx="6" fill="#0d1a2e"/>
+          <circle cx="43" cy="24" r="5" fill="#ffd15c"/>
+          <path d="M43 4l3 7-3 3-3-3Z" fill="#ff8442"/>
+        </svg>
+      </div>
+      <h1 class="titulo-logo">BASTIÃO DO NORTE</h1>
+      <p class="subtitulo">Defesa tática com fusão de torres, relíquias entre ondas, poderes de comando e chefes de cerco.</p>
+
+      <div class="resumo-progresso">
+        <div class="caixa-stat"><div class="val" id="stat-estrelas">0/36</div><div class="rot">Estrelas</div></div>
+        <div class="caixa-stat"><div class="val" id="stat-streak">0</div><div class="rot">Seq. Diária</div></div>
+        <div class="caixa-stat"><div class="val" id="stat-infinito">0</div><div class="rot">Melhor Onda ∞</div></div>
+      </div>
+
+      <div class="menu-btns">
+        <button class="btn-primario" id="btn-jogar-campanha">
+          <div><span>⚔️ Campanha</span><span class="btn-sub" id="sub-campanha">4 biomas · 12 fases artesanais</span></div>
+          <span>›</span>
+        </button>
+        <button class="btn-primario ouro" id="btn-jogar-diario">
+          <div><span>📅 Desafio Diário</span><span class="btn-sub" id="sub-diario">Mapa e modificador inéditos hoje</span></div>
+          <span>›</span>
+        </button>
+        <button class="btn-secundario" id="btn-jogar-infinito">
+          <div><span>♾️ Sobrevivência Infinita</span><span class="btn-sub">Ondas sem fim com relíquias crescentes</span></div>
+          <span>›</span>
+        </button>
+      </div>
+
+      <div class="guia-secao" style="margin-top:auto">
+        <h4>Como jogar em 10 segundos</h4>
+        <p>Use <b>🎲 Invocar</b> ou escolha uma torre na barra e toque num espaço claro. <b>Arraste duas torres iguais do mesmo nível</b> para fundi-las até o Nv 5 e deter o cerco!</p>
+      </div>
+    </div>
+
+    <!-- OVERLAY: SELETOR DE CAMPANHA -->
+    <div class="overlay" id="ov-campanha">
+      <div class="ov-topo">
+        <button class="btn-topo" id="btn-voltar-camp">← Menu</button>
+        <span style="font-weight:800;color:var(--ouro);font-size:14px">Campanha</span>
+        <a class="btn-topo" href="../">Jogos</a>
+      </div>
+      <div id="lista-biomas"></div>
+    </div>
+
+    <!-- OVERLAY: INFINITO (ESCOLHA DE BIOMA) -->
+    <div class="overlay" id="ov-infinito">
+      <div class="ov-topo">
+        <button class="btn-topo" id="btn-voltar-inf">← Menu</button>
+        <span style="font-weight:800;color:var(--gelo);font-size:14px">Sobrevivência Infinita</span>
+        <a class="btn-topo" href="../">Jogos</a>
+      </div>
+      <p class="subtitulo" style="margin-top:4px">Escolha o campo de batalha. Quanto mais ondas sobreviver, maior seu recorde.</p>
+      <div class="menu-btns" id="lista-infinito"></div>
+    </div>
+
+    <!-- OVERLAY: ESCOLHA DE RELÍQUIA -->
+    <div class="overlay" id="ov-reliquia">
+      <div style="text-align:center;margin-top:10px">
+        <div style="font-size:12px;font-weight:800;letter-spacing:.1em;color:var(--gelo);text-transform:uppercase">Relíquia de Comando</div>
+        <h2 style="margin:4px 0 4px;font-size:22px;color:var(--ouro)">Escolha 1 Melhoria</h2>
+        <p class="subtitulo" style="margin-bottom:6px">Válida pelo resto desta batalha.</p>
+      </div>
+      <div class="reliquias-cards" id="reliquias-opcoes"></div>
+    </div>
+
+    <!-- OVERLAY: PAUSA -->
+    <div class="overlay" id="ov-pausa">
+      <div class="ov-topo">
+        <a class="btn-topo" href="../">← Jogos</a>
+        <span style="font-weight:800;color:var(--gelo)">Pausa</span>
+        <button class="btn-topo" id="btn-guia-pausa">Guia</button>
+      </div>
+      <div class="resultado-box" style="margin-top:18px">
+        <div class="resultado-titulo" id="pausa-titulo">Batalha Pausada</div>
+        <p class="resultado-desc" id="pausa-desc"></p>
+      </div>
+      <div class="menu-btns">
+        <button class="btn-primario" id="btn-retomar"><span>▶ Retomar Batalha</span><span></span></button>
+        <button class="btn-secundario" id="btn-reiniciar-pausa"><span>↻ Reiniciar Fase</span><span></span></button>
+        <button class="btn-secundario" id="btn-menu-pausa"><span>🏠 Voltar ao Menu</span><span></span></button>
+      </div>
+    </div>
+
+    <!-- OVERLAY: RESULTADO -->
+    <div class="overlay" id="ov-fim">
+      <div class="ov-topo">
+        <a class="btn-topo" href="../">← Jogos</a>
+        <span style="font-weight:800;color:var(--ouro)" id="fim-tag">Fim da Batalha</span>
+        <button class="btn-topo" id="btn-menu-fim">Menu</button>
+      </div>
+      <div class="resultado-box">
+        <div class="resultado-estrelas" id="fim-estrelas">★★★</div>
+        <h2 class="resultado-titulo" id="fim-titulo">Vitória!</h2>
+        <p class="resultado-desc" id="fim-desc"></p>
+      </div>
+      <div class="resumo-progresso" id="fim-stats"></div>
+      <div class="menu-btns" id="fim-acoes"></div>
+    </div>
+
+    <!-- OVERLAY: GUIA -->
+    <div class="overlay" id="ov-guia">
+      <div class="ov-topo">
+        <button class="btn-topo" id="btn-fechar-guia">← Voltar</button>
+        <span style="font-weight:800;color:var(--gelo)">Guia Tático</span>
+        <a class="btn-topo" href="../">Jogos</a>
+      </div>
+      <div class="guia-secao">
+        <h4>1. Construção e Fusão (Merge)</h4>
+        <ul>
+          <li><b>Invocar (35g):</b> cria uma torre Nv 1 aleatória num espaço vazio — ótimo para acelerar fusões gastando menos ouro.</li>
+          <li><b>Escolha direta (45g–60g):</b> selecione uma das 5 torres na barra inferior e toque num espaço claro do mapa.</li>
+          <li><b>Fundir:</b> arraste uma torre sobre outra <b>do mesmo tipo e mesmo nível</b>. Torres compatíveis brilham em dourado ao arrastar! Níveis vão de <b>1 a 5</b>.</li>
+          <li><b>Reposicionar:</b> arraste para qualquer espaço livre ou sobre outra torre diferente para trocar posições.</li>
+        </ul>
+      </div>
+      <div class="guia-secao">
+        <h4>2. Os 5 Arquétipos</h4>
+        <ul>
+          <li><b>🏹 Balista:</b> rápida e precisa; Nv 3+ dispara flechas extras e críticos.</li>
+          <li><b>💣 Morteiro:</b> explosão em área, perfura armadura; Nv 3+ incendeia o chão.</li>
+          <li><b>❄️ Obelisco:</b> desacelera e aumenta o dano recebido; Nv 3+ congela.</li>
+          <li><b>⚡ Tesla:</b> raio em cadeia entre vários inimigos, bônus contra blindados.</li>
+          <li><b>🔥 Forja:</b> queima inimigos próximos e <b>dá bônus de velocidade e dano às 8 células vizinhas</b>.</li>
+        </ul>
+      </div>
+      <div class="guia-secao">
+        <h4>3. Poderes e Relíquias</h4>
+        <ul>
+          <li><b>☄️ Chuva de Brasas:</b> toque no botão e depois no caminho para bombardear a área.</li>
+          <li><b>❄️ Nevasca Polar:</b> congela todos os inimigos do mapa instantaneamente.</li>
+          <li><b>📯 Grito de Guerra:</b> dobra a cadência de todas as torres por 6 segundos.</li>
+          <li>A cada 3 ondas você escolhe uma <b>Relíquia de Comando</b> com bônus permanentes na partida.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Painel direito (PC) -->
+  <aside class="lateral" aria-label="Status e Atalhos">
+    <h3>Batalha Atual</h3>
+    <div class="dica-item" id="lat-fase">Selecione uma fase no menu para começar.</div>
+    <div class="dica-item" id="lat-mod" style="display:none"></div>
+
+    <h3>Relíquias Ativas</h3>
+    <div class="reliquias-lista" id="lat-reliquias">
+      <span class="dica-item">Nenhuma relíquia ainda.</span>
+    </div>
+
+    <h3>Atalhos (PC)</h3>
+    <div class="dica-item"><span class="tecla">1</span>–<span class="tecla">5</span> Selecionar torre</div>
+    <div class="dica-item"><span class="tecla">I</span> Invocar torre aleatória</div>
+    <div class="dica-item"><span class="tecla">Q</span> <span class="tecla">W</span> <span class="tecla">E</span> Poderes do Comandante</div>
+    <div class="dica-item"><span class="tecla">Enter</span> Chamar onda · <span class="tecla">Espaço</span> 1× / 2×</div>
+    <div class="dica-item"><span class="tecla">P</span> / <span class="tecla">Esc</span> Pausa · <span class="tecla">M</span> Som</div>
+  </aside>
+</div>
+
+<script>
+'use strict';
+
+// =====================================================================
+// 1. CONSTANTES, GRADE E DEFINIÇÕES DE TORRES / INIMIGOS / BIOMAS
+// =====================================================================
+const COLS = 9;
+const ROWS = 11;
+const CEL = 48;
+const MARGEM_X = 18;
+const MARGEM_Y = 14;
+const MUNDO_W = COLS * CEL + MARGEM_X * 2; // 468
+const MUNDO_H = ROWS * CEL + MARGEM_Y * 2; // 556
+
+const PRECO_INVOCAR_BASE = 35;
+const NIVEL_MAX = 5;
+
+const TORRES_DEF = {
+  balista: {
+    id: 'balista', nome: 'Balista', ico: '🏹', preco: 45,
+    cor: '#3a7be0', corClara: '#8bc3ff',
+    dano: 19, cadencia: 1.48, alcance: 2.75,
+    desc: 'Rápida e precisa; Nv 3+ dispara múltiplas flechas.'
+  },
+  morteiro: {
+    id: 'morteiro', nome: 'Morteiro', ico: '💣', preco: 55,
+    cor: '#c9572b', corClara: '#ff9d6e',
+    dano: 38, cadencia: 0.56, alcance: 3.15, raio: 1.18,
+    desc: 'Explosão em área que perfura armadura; Nv 3+ cria fogo.'
+  },
+  gelo: {
+    id: 'gelo', nome: 'Obelisco', ico: '❄️', preco: 50,
+    cor: '#1c9eb8', corClara: '#8df0ff',
+    dano: 12, cadencia: 0.95, alcance: 2.25, lento: 0.34,
+    desc: 'Desacelera em área e aumenta dano sofrido; Nv 3+ congela.'
+  },
+  tesla: {
+    id: 'tesla', nome: 'Tesla', ico: '⚡', preco: 60,
+    cor: '#7e4ae0', corClara: '#cba6ff',
+    dano: 23, cadencia: 0.92, alcance: 2.55, saltos: 3,
+    desc: 'Raio em cadeia entre inimigos, bônus contra blindados.'
+  },
+  forja: {
+    id: 'forja', nome: 'Forja', ico: '🔥', preco: 55,
+    cor: '#d98b1c', corClara: '#ffd778',
+    dano: 15, cadencia: 1.25, alcance: 1.95, buffVel: 0.18, buffDano: 0.12,
+    desc: 'Queima próximos e fortalece torres nas 8 células vizinhas.'
+  }
+};
+const TORRE_ORDEM = ['balista', 'morteiro', 'gelo', 'tesla', 'forja'];
+
+const INIMIGOS_DEF = {
+  saqueador: { nome: 'Saqueador', hp: 58, vel: 1.16, ouro: 8, arm: 0, raio: 11, vidas: 1, cor: '#d64545', borda: '#591616' },
+  lobo:      { nome: 'Lobo Veloz', hp: 38, vel: 1.88, ouro: 7, arm: 0, raio: 9, vidas: 1, cor: '#94a6b8', borda: '#2c3a47' },
+  blindado:  { nome: 'Escudeiro', hp: 130, vel: 0.78, ouro: 14, arm: 0.42, raio: 13, vidas: 1, cor: '#496585', borda: '#c2d8f0' },
+  xama:      { nome: 'Xamã', hp: 86, vel: 0.96, ouro: 15, arm: 0.05, raio: 11, vidas: 1, cor: '#3cc77f', borda: '#0f472a', cura: true },
+  golem:     { nome: 'Golem', hp: 160, vel: 0.72, ouro: 16, arm: 0.18, raio: 14, vidas: 2, cor: '#9c7853', borda: '#4a3621', divide: true },
+  minigolem: { nome: 'Fragmento', hp: 46, vel: 1.38, ouro: 5, arm: 0.1, raio: 8, vidas: 1, cor: '#b5926b', borda: '#4a3621' },
+  espectro:  { nome: 'Espectro', hp: 76, vel: 1.48, ouro: 13, arm: 0, raio: 10, vidas: 1, cor: '#b366ff', borda: '#3a1466', imuneLento: true },
+  ariete:    { nome: 'Aríete', hp: 390, vel: 0.62, ouro: 36, arm: 0.28, raio: 16, vidas: 3, cor: '#993d2b', borda: '#ffd15c' },
+  chefe:     { nome: 'Chefe de Cerco', hp: 1150, vel: 0.50, ouro: 95, arm: 0.22, raio: 20, vidas: 5, cor: '#b81d38', borda: '#ffd15c', chefe: true },
+};
+
+const BIOMAS = {
+  tundra: {
+    id: 'tundra', nome: 'Tundra Congelada', ico: '❄️',
+    fundo1: '#17293f', fundo2: '#1f3652',
+    caminho: '#4b6582', caminhoBorda: '#7ea2c4',
+    slot: 'rgba(130, 200, 245, 0.16)', slotBorda: 'rgba(155, 224, 255, 0.34)',
+    clima: 'neve', corClima: 'rgba(230,248,255,0.75)',
+    chefeNome: 'Mamute Blindado', chefeHab: 'escudo'
+  },
+  desfiladeiro: {
+    id: 'desfiladeiro', nome: 'Desfiladeiro Rubro', ico: '🏜️',
+    fundo1: '#3b211a', fundo2: '#4d2b20',
+    caminho: '#7c533c', caminhoBorda: '#b8825e',
+    slot: 'rgba(255, 198, 130, 0.15)', slotBorda: 'rgba(255, 206, 145, 0.34)',
+    clima: 'poeira', corClima: 'rgba(255,212,158,0.45)',
+    chefeNome: 'Colosso de Obsidiana', chefeHab: 'invocar'
+  },
+  arquipelago: {
+    id: 'arquipelago', nome: 'Arquipélago Tempestuoso', ico: '🌊',
+    fundo1: '#113347', fundo2: '#17455e',
+    caminho: '#876846', caminhoBorda: '#bfa074',
+    slot: 'rgba(116, 232, 186, 0.16)', slotBorda: 'rgba(140, 245, 200, 0.35)',
+    clima: 'chuva', corClima: 'rgba(170,225,255,0.45)',
+    chefeNome: 'Kraken de Ferro', chefeHab: 'impulso'
+  },
+  cidadela: {
+    id: 'cidadela', nome: 'Cidadela de Cinzas', ico: '🌋',
+    fundo1: '#23141c', fundo2: '#331c24',
+    caminho: '#574852', caminhoBorda: '#ff7a3d',
+    slot: 'rgba(255, 138, 84, 0.15)', slotBorda: 'rgba(255, 168, 110, 0.35)',
+    clima: 'brasas', corClima: 'rgba(255,154,68,0.75)',
+    chefeNome: 'Senhor do Cerco', chefeHab: 'todos'
+  }
+};
+
+// 12 Fases artesanais (4 biomas x 3 fases)
+const FASES = [
+  // Bioma 1: Tundra Congelada
+  {
+    id: 0, bioma: 'tundra', nome: 'Posto Avançado', ouro: 135, vidas: 20, escHp: 1.0,
+    caminhos: [[[1,0],[1,2],[7,2],[7,5],[1,5],[1,8],[7,8],[7,10],[4,10]]],
+    enfeites: [[0,0],[8,0],[8,1],[0,4],[8,7],[0,10],[8,10]],
+    ondas: [
+      [['saqueador', 8, 0.85]],
+      [['saqueador', 7, 0.78], ['lobo', 5, 0.55]],
+      [['blindado', 4, 1.15], ['saqueador', 8, 0.7]],
+      [['lobo', 10, 0.48], ['xama', 3, 1.1]],
+      [['blindado', 6, 1.0], ['saqueador', 10, 0.6], ['xama', 3, 1.0]],
+      [['saqueador', 8, 0.65], ['ariete', 1, 1.8], ['lobo', 6, 0.45]],
+    ]
+  },
+  {
+    id: 1, bioma: 'tundra', nome: 'Curva do Glacial', ouro: 145, vidas: 20, escHp: 1.15,
+    caminhos: [[[4,0],[4,2],[1,2],[1,6],[4,6],[4,4],[7,4],[7,8],[4,8],[4,10]]],
+    enfeites: [[0,0],[8,0],[0,10],[8,10],[0,4],[8,6]],
+    ondas: [
+      [['saqueador', 10, 0.78]],
+      [['lobo', 9, 0.52], ['blindado', 3, 1.1]],
+      [['saqueador', 8, 0.65], ['golem', 3, 1.3]],
+      [['xama', 4, 0.95], ['blindado', 6, 0.95], ['lobo', 6, 0.45]],
+      [['espectro', 8, 0.6], ['golem', 4, 1.2]],
+      [['blindado', 6, 0.9], ['xama', 4, 0.9], ['ariete', 2, 2.0]],
+      [['saqueador', 10, 0.55], ['golem', 4, 1.1], ['ariete', 2, 1.8], ['lobo', 8, 0.4]],
+    ]
+  },
+  {
+    id: 2, bioma: 'tundra', nome: 'Muralha de Gelo', ouro: 155, vidas: 20, escHp: 1.32,
+    caminhos: [[[0,1],[6,1],[6,4],[2,4],[2,7],[7,7],[7,9],[4,9],[4,10]]],
+    enfeites: [[8,0],[8,1],[0,3],[0,6],[8,6],[0,9],[1,10],[8,10]],
+    ondas: [
+      [['saqueador', 10, 0.72], ['lobo', 4, 0.5]],
+      [['blindado', 6, 0.95], ['xama', 3, 1.0]],
+      [['golem', 5, 1.15], ['lobo', 8, 0.45]],
+      [['espectro', 10, 0.55], ['blindado', 5, 0.9]],
+      [['ariete', 2, 1.8], ['xama', 5, 0.85], ['saqueador', 10, 0.55]],
+      [['golem', 6, 1.0], ['espectro', 8, 0.5], ['blindado', 6, 0.85]],
+      [['chefe', 1, 2.2], ['blindado', 5, 0.95], ['xama', 4, 0.9], ['lobo', 8, 0.45]],
+    ]
+  },
+
+  // Bioma 2: Desfiladeiro Rubro
+  {
+    id: 3, bioma: 'desfiladeiro', nome: 'Passo da Poeira', ouro: 160, vidas: 20, escHp: 1.48,
+    caminhos: [[[7,0],[7,2],[2,2],[2,5],[6,5],[6,8],[1,8],[1,10],[4,10]]],
+    enfeites: [[0,0],[1,0],[8,4],[0,6],[8,9],[7,10]],
+    ondas: [
+      [['lobo', 10, 0.48], ['saqueador', 8, 0.65]],
+      [['blindado', 7, 0.9], ['xama', 4, 0.95]],
+      [['golem', 6, 1.1], ['espectro', 7, 0.55]],
+      [['ariete', 2, 1.8], ['saqueador', 12, 0.5], ['xama', 4, 0.9]],
+      [['blindado', 8, 0.82], ['golem', 5, 1.05], ['lobo', 10, 0.4]],
+      [['espectro', 12, 0.48], ['ariete', 3, 1.6]],
+      [['blindado', 8, 0.8], ['xama', 5, 0.8], ['golem', 6, 1.0], ['ariete', 2, 1.6]],
+    ]
+  },
+  {
+    id: 4, bioma: 'desfiladeiro', nome: 'Espiral de Pedra', ouro: 165, vidas: 20, escHp: 1.65,
+    caminhos: [[[1,0],[1,8],[7,8],[7,2],[3,2],[3,6],[5,6],[5,4],[4,4],[4,10]]],
+    enfeites: [[0,0],[8,0],[0,10],[8,10],[8,5],[0,5]],
+    ondas: [
+      [['saqueador', 12, 0.65], ['blindado', 4, 0.9]],
+      [['lobo', 12, 0.42], ['espectro', 6, 0.55]],
+      [['golem', 7, 1.0], ['xama', 5, 0.85]],
+      [['ariete', 3, 1.6], ['blindado', 7, 0.8]],
+      [['espectro', 14, 0.45], ['xama', 5, 0.8], ['lobo', 10, 0.38]],
+      [['golem', 8, 0.95], ['ariete', 3, 1.5], ['blindado', 6, 0.8]],
+      [['saqueador', 14, 0.45], ['golem', 6, 0.9], ['ariete', 4, 1.45]],
+    ]
+  },
+  {
+    id: 5, bioma: 'desfiladeiro', nome: 'Trono do Colosso', ouro: 175, vidas: 20, escHp: 1.85,
+    caminhos: [[[2,0],[2,3],[7,3],[7,6],[1,6],[1,9],[4,9],[4,10]]],
+    enfeites: [[0,0],[8,0],[0,2],[8,2],[8,8],[7,10],[0,10]],
+    ondas: [
+      [['blindado', 7, 0.85], ['lobo', 8, 0.45]],
+      [['golem', 6, 1.0], ['xama', 5, 0.85]],
+      [['espectro', 12, 0.48], ['blindado', 6, 0.8]],
+      [['ariete', 3, 1.5], ['xama', 6, 0.8], ['saqueador', 12, 0.48]],
+      [['golem', 8, 0.92], ['espectro', 10, 0.46], ['lobo', 10, 0.38]],
+      [['ariete', 4, 1.4], ['blindado', 9, 0.75], ['xama', 5, 0.8]],
+      [['golem', 8, 0.88], ['ariete', 3, 1.4], ['espectro', 12, 0.45]],
+      [['chefe', 1, 2.2], ['golem', 5, 0.95], ['xama', 5, 0.8], ['blindado', 6, 0.8]],
+    ]
+  },
+
+  // Bioma 3: Arquipélago Tempestuoso
+  {
+    id: 6, bioma: 'arquipelago', nome: 'Pontes da Maré', ouro: 180, vidas: 20, escHp: 2.05,
+    caminhos: [[[4,0],[4,1],[1,1],[1,4],[7,4],[7,7],[2,7],[2,9],[4,9],[4,10]]],
+    enfeites: [[0,0],[8,0],[0,6],[8,2],[8,9],[0,10],[8,10]],
+    ondas: [
+      [['lobo', 14, 0.4], ['espectro', 6, 0.5]],
+      [['blindado', 9, 0.78], ['xama', 5, 0.82]],
+      [['golem', 8, 0.92], ['saqueador', 12, 0.45]],
+      [['ariete', 3, 1.45], ['espectro', 12, 0.44]],
+      [['blindado', 10, 0.75], ['xama', 6, 0.78], ['golem', 6, 0.9]],
+      [['lobo', 16, 0.35], ['ariete', 4, 1.35], ['espectro', 10, 0.44]],
+      [['golem', 9, 0.85], ['blindado', 8, 0.72], ['xama', 6, 0.75], ['ariete', 3, 1.4]],
+    ]
+  },
+  {
+    id: 7, bioma: 'arquipelago', nome: 'Farol Partido', ouro: 190, vidas: 20, escHp: 2.25,
+    caminhos: [[[1,0],[1,3],[4,3],[4,6],[1,6],[1,9],[4,9],[4,10]], [[7,0],[7,3],[4,3],[4,6],[7,6],[7,9],[4,9],[4,10]]],
+    enfeites: [[0,0],[8,0],[0,5],[8,5],[0,10],[8,10]],
+    ondas: [
+      [['saqueador', 14, 0.55], ['lobo', 8, 0.42]],
+      [['blindado', 10, 0.75], ['xama', 6, 0.8]],
+      [['golem', 8, 0.9], ['espectro', 10, 0.46]],
+      [['ariete', 4, 1.4], ['lobo', 14, 0.36]],
+      [['blindado', 10, 0.72], ['golem', 8, 0.86], ['xama', 6, 0.75]],
+      [['espectro', 16, 0.4], ['ariete', 4, 1.35], ['blindado', 8, 0.72]],
+      [['golem', 10, 0.82], ['ariete', 5, 1.3], ['xama', 6, 0.72]],
+    ]
+  },
+  {
+    id: 8, bioma: 'arquipelago', nome: 'Enseada do Kraken', ouro: 200, vidas: 20, escHp: 2.5,
+    caminhos: [[[0,2],[3,2],[3,5],[1,5],[1,8],[4,8],[4,10]], [[8,2],[5,2],[5,5],[7,5],[7,8],[4,8],[4,10]]],
+    enfeites: [[4,0],[0,0],[8,0],[0,10],[8,10]],
+    ondas: [
+      [['lobo', 14, 0.38], ['blindado', 6, 0.78]],
+      [['golem', 8, 0.88], ['xama', 6, 0.76]],
+      [['espectro', 14, 0.42], ['ariete', 3, 1.4]],
+      [['blindado', 12, 0.7], ['xama', 6, 0.74], ['lobo', 12, 0.36]],
+      [['golem', 10, 0.82], ['espectro', 14, 0.4]],
+      [['ariete', 5, 1.3], ['blindado', 10, 0.7], ['xama', 6, 0.72]],
+      [['golem', 10, 0.8], ['espectro', 14, 0.38], ['ariete', 4, 1.3]],
+      [['chefe', 1, 2.2], ['ariete', 3, 1.4], ['xama', 6, 0.74], ['espectro', 10, 0.42]],
+    ]
+  },
+
+  // Bioma 4: Cidadela de Cinzas
+  {
+    id: 9, bioma: 'cidadela', nome: 'Portão de Lava', ouro: 210, vidas: 20, escHp: 2.8,
+    caminhos: [[[1,0],[1,4],[4,4],[4,7],[2,7],[2,9],[4,9],[4,10]], [[7,0],[7,4],[4,4],[4,7],[6,7],[6,9],[4,9],[4,10]]],
+    enfeites: [[0,0],[8,0],[4,1],[0,6],[8,6],[0,10],[8,10]],
+    ondas: [
+      [['blindado', 10, 0.72], ['espectro', 10, 0.44]],
+      [['golem', 10, 0.82], ['xama', 6, 0.75]],
+      [['ariete', 4, 1.35], ['lobo', 16, 0.34]],
+      [['blindado', 12, 0.68], ['golem', 8, 0.8], ['xama', 7, 0.72]],
+      [['espectro', 18, 0.38], ['ariete', 5, 1.25]],
+      [['golem', 12, 0.78], ['blindado', 10, 0.68], ['xama', 7, 0.7]],
+      [['ariete', 6, 1.2], ['espectro', 16, 0.38], ['golem', 8, 0.8]],
+      [['ariete', 6, 1.15], ['blindado', 12, 0.65], ['xama', 8, 0.68], ['lobo', 16, 0.32]],
+    ]
+  },
+  {
+    id: 10, bioma: 'cidadela', nome: 'Fosso das Brasas', ouro: 220, vidas: 20, escHp: 3.15,
+    caminhos: [[[2,0],[2,2],[0,2],[0,6],[4,6],[4,10]], [[6,0],[6,2],[8,2],[8,6],[4,6],[4,10]]],
+    enfeites: [[4,0],[4,2],[1,9],[7,9],[0,10],[8,10]],
+    ondas: [
+      [['espectro', 14, 0.42], ['blindado', 10, 0.7]],
+      [['golem', 10, 0.8], ['ariete', 3, 1.35]],
+      [['lobo', 20, 0.32], ['xama', 8, 0.7]],
+      [['blindado', 14, 0.65], ['golem', 10, 0.76], ['espectro', 10, 0.4]],
+      [['ariete', 6, 1.2], ['xama', 8, 0.68], ['blindado', 10, 0.65]],
+      [['golem', 12, 0.74], ['espectro', 18, 0.36], ['lobo', 14, 0.32]],
+      [['ariete', 7, 1.15], ['golem', 10, 0.75], ['xama', 8, 0.66]],
+      [['ariete', 6, 1.1], ['blindado', 14, 0.62], ['espectro', 18, 0.36]],
+    ]
+  },
+  {
+    id: 11, bioma: 'cidadela', nome: 'Coração do Cerco', ouro: 240, vidas: 20, escHp: 3.55,
+    caminhos: [[[1,0],[1,2],[4,2],[4,5],[1,5],[1,8],[4,8],[4,10]], [[7,0],[7,2],[4,2],[4,5],[7,5],[7,8],[4,8],[4,10]]],
+    enfeites: [[0,0],[8,0],[0,4],[8,4],[0,10],[8,10]],
+    ondas: [
+      [['blindado', 12, 0.68], ['lobo', 14, 0.36]],
+      [['golem', 10, 0.78], ['xama', 8, 0.7]],
+      [['espectro', 18, 0.38], ['ariete', 4, 1.3]],
+      [['blindado', 14, 0.64], ['golem', 10, 0.75], ['xama', 8, 0.68]],
+      [['ariete', 6, 1.2], ['espectro', 16, 0.36], ['lobo', 16, 0.32]],
+      [['golem', 14, 0.72], ['blindado', 12, 0.64], ['xama', 8, 0.66]],
+      [['ariete', 7, 1.15], ['espectro', 18, 0.35], ['golem', 10, 0.72]],
+      [['chefe', 1, 2.5], ['ariete', 4, 1.25], ['xama', 8, 0.68], ['blindado', 10, 0.65]],
+      [['chefe', 1, 2.2], ['golem', 10, 0.75], ['espectro', 16, 0.36], ['ariete', 5, 1.2]],
+    ]
+  }
+];
+
+const RELIQUIAS = [
+  { id: 'juros',      ico: '💰', nome: 'Cofre da Cidadela',    desc: '+15% de ouro bônus ao fim de cada onda.' },
+  { id: 'desconto',   ico: '🎲', nome: 'Invocação Econômica',  desc: 'Invocar torre aleatória custa -7g (mín. 22g).' },
+  { id: 'fusaoOuro',  ico: '✨', nome: 'Alquimia da Fusão',    desc: 'Fundir torres devolve 20g imediatamente.' },
+  { id: 'balistaCrit',ico: '🏹', nome: 'Pontas de Aço',        desc: 'Balistas ganham +30% de dano e +15% de crítico.' },
+  { id: 'morteiroGelo',ico:'💣', nome: 'Pólvora Glacial',      desc: 'Morteiros ganham +25% de raio e desaceleram inimigos.' },
+  { id: 'geloForte',  ico: '❄️', nome: 'Gelo Perpétuo',        desc: 'Obeliscos aumentam em +20% a vulnerabilidade e duram mais.' },
+  { id: 'teslaSalto', ico: '⚡', nome: 'Sobrecarga Tesla',     desc: 'Bobinas Tesla saltam para +2 alvos extras e +20% dano.' },
+  { id: 'forjaAura',  ico: '🔥', nome: 'Fole Mestre',          desc: 'Torres Forja ampliam sua aura de apoio em +18%.' },
+  { id: 'recarga',    ico: '📯', nome: 'Corneta Veloz',        desc: 'Poderes do Comandante recarregam 30% mais rápido.' },
+  { id: 'muralha',    ico: '🛡️', nome: 'Reparo da Muralha',    desc: 'Recupera +5 vidas do Bastião agora e +15% dano global.' },
+  { id: 'cadencia',   ico: '⏱️', nome: 'Mecanismo Suíço',      desc: 'Todas as torres atacam 16% mais rápido.' },
+  { id: 'cacaChefe',  ico: '👑', nome: 'Matador de Gigantes',  desc: '+35% de dano contra Aríetes, Golens e Chefes.' },
+];
+
+const MODS_DIARIOS = [
+  { id: 'ouro',      nome: 'Corrida do Ouro',       desc: 'Começa com +80g extras, mas inimigos têm +25% de vida.' },
+  { id: 'veloz',     nome: 'Cerco Relâmpago',       desc: 'Inimigos 18% mais rápidos; todas as torres atacam 20% mais rápido.' },
+  { id: 'aleatorio', nome: 'Destino da Forja',      desc: 'Invocação aleatória custa só 25g, escolha direta +15g.' },
+  { id: 'reliquias', nome: 'Bênção do Comandante',  desc: 'Começa com 1 Relíquia extra; inimigos têm +20% de vida.' },
+  { id: 'gelo',      nome: 'Inverno Rigoroso',      desc: 'Poder Nevasca recarrega 40% mais rápido; +2 ondas extras.' },
+  { id: 'elite',     nome: 'Vanguarda de Elite',    desc: 'Começa com 2 torres Nv 2 no campo, mas só 12 vidas no Bastião.' },
+];
+
+// =====================================================================
+// 2. ÁUDIO PROCEDURAL (Web Audio API — timbres orgânicos sem bipes)
+// =====================================================================
+const Som = (() => {
+  let ctx = null;
+  let mudo = false;
+  let ultimoTiro = 0;
+
+  function init() {
+    if (mudo) return null;
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      ctx = new AC();
+    }
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    return ctx;
+  }
+
+  function ruido(dur, freq, q = 1, ganho = 0.08, tipo = 'bandpass') {
+    const c = init(); if (!c) return;
+    const len = Math.max(1, Math.floor(c.sampleRate * dur));
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.35));
+    const src = c.createBufferSource(); src.buffer = buf;
+    const flt = c.createBiquadFilter(); flt.type = tipo; flt.frequency.value = freq; flt.Q.value = q;
+    const g = c.createGain();
+    g.gain.setValueAtTime(ganho, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+    src.connect(flt); flt.connect(g); g.connect(c.destination);
+    src.start();
+  }
+
+  function tom(f0, f1, dur, tipo = 'triangle', ganho = 0.08, atraso = 0) {
+    const c = init(); if (!c) return;
+    const t = c.currentTime + atraso;
+    const o = c.createOscillator(); o.type = tipo;
+    o.frequency.setValueAtTime(f0, t);
+    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(ganho, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+
+  return {
+    get mudo() { return mudo; },
+    setMudo(v) { mudo = !!v; },
+    desbloquear() { init(); },
+    tiro(tipo) {
+      const agora = performance.now();
+      if (agora - ultimoTiro < 45) return;
+      ultimoTiro = agora;
+      if (tipo === 'balista') { ruido(0.05, 1600, 2.2, 0.04); tom(320, 170, 0.055, 'triangle', 0.035); }
+      else if (tipo === 'morteiro') { ruido(0.16, 220, 0.8, 0.09, 'lowpass'); tom(130, 48, 0.16, 'sine', 0.09); }
+      else if (tipo === 'gelo') { tom(980, 1320, 0.12, 'sine', 0.04); tom(1480, 1180, 0.1, 'triangle', 0.025, 0.02); }
+      else if (tipo === 'tesla') { ruido(0.07, 3200, 1.5, 0.045, 'highpass'); tom(620, 240, 0.07, 'sawtooth', 0.028); }
+      else if (tipo === 'forja') { ruido(0.09, 600, 0.9, 0.045, 'lowpass'); }
+    },
+    explosao() { ruido(0.22, 180, 0.7, 0.1, 'lowpass'); tom(96, 36, 0.2, 'sine', 0.09); },
+    construir() { tom(240, 360, 0.09, 'triangle', 0.07); ruido(0.06, 900, 1.4, 0.04); },
+    fundir(nv) {
+      const notas = [330, 392, 440, 523.25, 659.25, 783.99];
+      const base = Math.min(nv - 2, 3);
+      tom(notas[base], notas[base], 0.16, 'triangle', 0.08, 0);
+      tom(notas[base + 1], notas[base + 1], 0.18, 'triangle', 0.08, 0.06);
+      tom(notas[base + 2], notas[base + 2] * 1.01, 0.28, 'sine', 0.09, 0.12);
+    },
+    vender() { tom(520, 740, 0.08, 'sine', 0.05); tom(740, 920, 0.1, 'sine', 0.045, 0.05); },
+    danoBastiao() { tom(140, 62, 0.24, 'sawtooth', 0.08); ruido(0.18, 280, 1, 0.07, 'lowpass'); },
+    poder(idx) {
+      if (idx === 0) { ruido(0.35, 340, 0.6, 0.12, 'lowpass'); tom(180, 55, 0.34, 'sine', 0.1); }
+      else if (idx === 1) { tom(760, 1480, 0.3, 'sine', 0.07); ruido(0.32, 2200, 1.8, 0.06); }
+      else { tom(293.66, 293.66, 0.18, 'triangle', 0.08, 0); tom(440, 440, 0.28, 'triangle', 0.09, 0.1); }
+    },
+    chefe() {
+      tom(146.8, 138.6, 0.45, 'sawtooth', 0.075, 0);
+      tom(110, 103.8, 0.6, 'sawtooth', 0.08, 0.32);
+    },
+    vitoria() {
+      [392, 493.88, 587.33, 783.99].forEach((f, i) => tom(f, f, 0.28, 'triangle', 0.08, i * 0.09));
+    },
+    derrota() {
+      [293.66, 261.63, 220, 174.61].forEach((f, i) => tom(f, f * 0.96, 0.3, 'triangle', 0.075, i * 0.12));
+    }
+  };
+})();
+
+// =====================================================================
+// 3. PERSISTÊNCIA (prefixo exclusivo "bastiao-")
+// =====================================================================
+const STORAGE = {
+  progresso: 'bastiao-progresso',
+  config:    'bastiao-config',
+  diario:    'bastiao-diario',
+  infinito:  'bastiao-infinito',
+};
+
+function lerJSON(chave, padrao) {
+  try { return Object.assign({}, padrao, JSON.parse(localStorage.getItem(chave) || '{}')); }
+  catch (e) { return Object.assign({}, padrao); }
+}
+function gravarJSON(chave, obj) {
+  try { localStorage.setItem(chave, JSON.stringify(obj)); } catch (e) {}
+}
+
+const dadosProg = lerJSON(STORAGE.progresso, { estrelas: {}, desbloqueada: 0 });
+const dadosCfg  = lerJSON(STORAGE.config, { mudo: false });
+const dadosDia  = lerJSON(STORAGE.diario, { ultimaData: '', streak: 0, recordes: {} });
+const dadosInf  = lerJSON(STORAGE.infinito, { melhorOnda: 0, melhorPontos: 0, porBioma: {} });
+
+Som.setMudo(dadosCfg.mudo);
+
+function hojeISO() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const dia = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${dia}`;
+}
+
+function hashSeed(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+function criarRNG(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function obterDesafioDiario() {
+  const data = hojeISO();
+  const rng = criarRNG(hashSeed('bastiao-' + data));
+  const faseBase = FASES[Math.floor(rng() * FASES.length)];
+  const mod = MODS_DIARIOS[Math.floor(rng() * MODS_DIARIOS.length)];
+  return { data, faseBase, mod, rng };
+}
+
+// =====================================================================
+// 4. ESTADO DO JOGO & SIMULAÇÃO
+// =====================================================================
+const canvas = document.getElementById('jogo');
+const ctx = canvas.getContext('2d');
+
+const J = {
+  tela: 'menu',       // menu | campanha | infinito | jogando | pausa | reliquia | fim
+  telaAntesGuia: 'menu',
+  modo: 'campanha',   // campanha | diario | infinito
+  faseIdx: 0,
+  fase: null,
+  bioma: null,
+  modDiario: null,
+
+  ouro: 135,
+  vidas: 20,
+  vidasMax: 20,
+  velocidade: 1,
+  ondaIdx: 0,         // 0-based da próxima onda a iniciar / em andamento
+  totalOndas: 6,
+  emOnda: false,
+  autoOndaTimer: 0,
+  pontos: 0,
+  abates: 0,
+  fusoes: 0,
+  tempo: 0,
+
+  celulas: [],        // 2D [row][col]: 'caminho' | 'enfeite' | 'slot' | 'portal' | 'bastiao'
+  rotasPx: [],        // rotas convertidas em [{x,y}, ...]
+  torres: [],         // {id, col, row, tipo, nivel, cd, ang, alvoModo, investido, buffVel, buffDano, pulso}
+  inimigos: [],
+  projeteis: [],
+  zonas: [],          // zonas de fogo no chão
+  raios: [],          // efeitos visuais de raio
+  particulas: [],
+  flutuantes: [],     // textos de dano / +ouro / FUSÃO!
+  clima: [],          // partículas de neve/chuva/brasas
+
+  filaSpawn: [],      // [{t, tipo, rotaIdx}]
+  spawnTimer: 0,
+
+  reliquias: [],      // ids ativos
+  poderes: [
+    { nome: 'Brasas',  cdMax: 20, cd: 0, ativo: 0 },
+    { nome: 'Nevasca', cdMax: 26, cd: 0, ativo: 0 },
+    { nome: 'Grito',   cdMax: 24, cd: 0, ativo: 0 },
+  ],
+  poderArmado: -1,    // 0 para Brasas esperando clique no mapa
+  torreArmada: null,  // tipo selecionado na barra para construir
+  torreSelId: null,   // id da torre selecionada para inspeção
+  arraste: null,      // {torreId, x, y, iniX, iniY, moveu}
+  hoverCel: null,     // {col, row}
+  tremor: 0,
+  nextId: 1,
+  rng: Math.random,
+  bannerTimer: 0,
+};
+
+function temReliquia(id) { return J.reliquias.includes(id); }
+function contaReliquia(id) { return J.reliquias.filter(r => r === id).length; }
+
+function celParaPx(col, row) {
+  return { x: MARGEM_X + (col + 0.5) * CEL, y: MARGEM_Y + (row + 0.5) * CEL };
+}
+function pxParaCel(x, y) {
+  const col = Math.floor((x - MARGEM_X) / CEL);
+  const row = Math.floor((y - MARGEM_Y) / CEL);
+  if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return null;
+  return { col, row };
+}
+
+function precoInvocar() {
+  let p = PRECO_INVOCAR_BASE;
+  if (J.modDiario && J.modDiario.id === 'aleatorio') p = 25;
+  p -= contaReliquia('desconto') * 7;
+  return Math.max(20, p);
+}
+function precoTorre(tipo) {
+  let p = TORRES_DEF[tipo].preco;
+  if (J.modDiario && J.modDiario.id === 'aleatorio') p += 15;
+  return p;
+}
+
+function construirGradeMapa(fase) {
+  const g = Array.from({ length: ROWS }, () => Array(COLS).fill('slot'));
+  const rotasPx = [];
+
+  for (const rota of fase.caminhos) {
+    const pts = [];
+    for (let i = 0; i < rota.length; i++) {
+      const [c, r] = rota[i];
+      g[r][c] = 'caminho';
+      pts.push(celParaPx(c, r));
+      if (i > 0) {
+        const [pc, pr] = rota[i - 1];
+        const dc = Math.sign(c - pc), dr = Math.sign(r - pr);
+        let cc = pc, cr = pr;
+        while (cc !== c || cr !== r) {
+          cc += dc; cr += dr;
+          g[cr][cc] = 'caminho';
+        }
+      }
+    }
+    const [sc, sr] = rota[0];
+    const [ec, er] = rota[rota.length - 1];
+    g[sr][sc] = 'portal';
+    g[er][ec] = 'bastiao';
+    rotasPx.push(pts);
+  }
+
+  for (const [ec, er] of (fase.enfeites || [])) {
+    if (g[er] && g[er][ec] === 'slot') g[er][ec] = 'enfeite';
+  }
+  return { g, rotasPx };
+}
+
+function inicializarClima() {
+  J.clima = [];
+  for (let i = 0; i < 42; i++) {
+    J.clima.push({
+      x: Math.random() * MUNDO_W,
+      y: Math.random() * MUNDO_H,
+      v: 18 + Math.random() * 44,
+      r: 1.2 + Math.random() * 2.2,
+      fase: Math.random() * Math.PI * 2
+    });
+  }
+}
+
+function mostrarBanner(texto, dur = 2.2) {
+  const el = document.getElementById('banner-flutuante');
+  el.textContent = texto;
+  el.classList.add('ver');
+  J.bannerTimer = dur;
+}
+
+function iniciarPartida(modo, idxFase) {
+  Som.desbloquear();
+  J.modo = modo;
+  J.modDiario = null;
+  J.rng = Math.random;
+
+  let faseObj;
+  if (modo === 'diario') {
+    const d = obterDesafioDiario();
+    faseObj = d.faseBase;
+    J.modDiario = d.mod;
+    J.faseIdx = faseObj.id;
+    J.rng = criarRNG(hashSeed('bastiao-run-' + d.data));
+  } else if (modo === 'infinito') {
+    const biomaIds = Object.keys(BIOMAS);
+    const biomaId = biomaIds[idxFase] || 'tundra';
+    const fasesDoBioma = FASES.filter(f => f.bioma === biomaId);
+    faseObj = fasesDoBioma[fasesDoBioma.length - 1];
+    J.faseIdx = idxFase;
+  } else {
+    J.faseIdx = idxFase;
+    faseObj = FASES[idxFase];
+  }
+
+  J.fase = faseObj;
+  J.bioma = BIOMAS[faseObj.bioma];
+  const { g, rotasPx } = construirGradeMapa(faseObj);
+  J.celulas = g;
+  J.rotasPx = rotasPx;
+
+  J.ouro = faseObj.ouro;
+  J.vidas = faseObj.vidas;
+  J.vidasMax = faseObj.vidas;
+  J.velocidade = 1;
+  J.ondaIdx = 0;
+  J.totalOndas = modo === 'infinito' ? 999 : faseObj.ondas.length + (J.modDiario && J.modDiario.id === 'gelo' ? 2 : 0);
+  J.emOnda = false;
+  J.autoOndaTimer = 0;
+  J.pontos = 0;
+  J.abates = 0;
+  J.fusoes = 0;
+  J.tempo = 0;
+  J.torres = [];
+  J.inimigos = [];
+  J.projeteis = [];
+  J.zonas = [];
+  J.raios = [];
+  J.particulas = [];
+  J.flutuantes = [];
+  J.filaSpawn = [];
+  J.reliquias = [];
+  J.poderArmado = -1;
+  J.torreArmada = null;
+  J.torreSelId = null;
+  J.arraste = null;
+  J.tremor = 0;
+
+  J.poderes.forEach((p, idx) => {
+    p.cd = 0; p.ativo = 0;
+    p.cdMax = idx === 0 ? 19 : idx === 1 ? 25 : 23;
+  });
+
+  // Aplicar modificadores diários iniciais
+  if (J.modDiario) {
+    if (J.modDiario.id === 'ouro') J.ouro += 80;
+    if (J.modDiario.id === 'elite') {
+      J.vidas = 12; J.vidasMax = 12;
+      for (let k = 0; k < 2; k++) {
+        const livres = listarSlotsLivres();
+        if (livres.length) {
+          const s = livres[Math.floor(J.rng() * livres.length)];
+          const tipo = TORRE_ORDEM[Math.floor(J.rng() * TORRE_ORDEM.length)];
+          criarTorre(s.col, s.row, tipo, 2, 0);
+        }
+      }
+    }
+    if (J.modDiario.id === 'reliquias') {
+      const r = RELIQUIAS[Math.floor(J.rng() * RELIQUIAS.length)];
+      aplicarReliquia(r.id);
+    }
+  }
+
+  inicializarClima();
+  recalcularBuffs();
+  fecharOverlays();
+  J.tela = 'jogando';
+  atualizarHUD();
+  atualizarPainelLateral();
+  mostrarBanner(`${J.bioma.ico} ${faseObj.nome} — Prepare suas defesas!`, 2.6);
+}
+
+function listarSlotsLivres() {
+  const res = [];
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (J.celulas[r][c] === 'slot' && !torreEm(c, r)) {
+        res.push({ col: c, row: r });
+      }
+    }
+  }
+  return res;
+}
+
+function torreEm(col, row) {
+  return J.torres.find(t => t.col === col && t.row === row) || null;
+}
+
+function criarTorre(col, row, tipo, nivel = 1, custo = 0) {
+  const t = {
+    id: J.nextId++,
+    col, row, tipo, nivel,
+    cd: 0.15,
+    ang: -Math.PI / 2,
+    alvoModo: 'primeiro', // primeiro | forte | perto
+    investido: custo,
+    buffVel: 1,
+    buffDano: 1,
+    pulso: 1,
+  };
+  J.torres.push(t);
+  recalcularBuffs();
+  const p = celParaPx(col, row);
+  gerarParticulas(p.x, p.y, TORRES_DEF[tipo].corClara, 10, 80);
+  return t;
+}
+
+function statsTorre(t) {
+  const def = TORRES_DEF[t.tipo];
+  // Escala de fusão: cada nível ~2.18x DPS (recompensa forte para Merge!)
+  const multDano = Math.pow(1.92, t.nivel - 1);
+  const multCad = 1 + (t.nivel - 1) * 0.16;
+  const multAlc = 1 + (t.nivel - 1) * 0.085;
+
+  let dano = def.dano * multDano * t.buffDano;
+  let cad = def.cadencia * multCad * t.buffVel;
+  let alc = def.alcance * multAlc;
+
+  if (temReliquia('balistaCrit') && t.tipo === 'balista') dano *= 1 + 0.3 * contaReliquia('balistaCrit');
+  if (temReliquia('teslaSalto') && t.tipo === 'tesla') dano *= 1 + 0.2 * contaReliquia('teslaSalto');
+  if (temReliquia('muralha')) dano *= 1 + 0.15 * contaReliquia('muralha');
+  if (temReliquia('cadencia')) cad *= 1 + 0.16 * contaReliquia('cadencia');
+  if (J.modDiario && J.modDiario.id === 'veloz') cad *= 1.2;
+  if (J.poderes[2].ativo > 0) cad *= 2.0;
+
+  return { dano, cad, alcPx: alc * CEL, alcCel: alc };
+}
+
+function recalcularBuffs() {
+  for (const t of J.torres) { t.buffVel = 1; t.buffDano = 1; }
+  const extraAura = 1 + 0.18 * contaReliquia('forjaAura');
+  for (const f of J.torres) {
+    if (f.tipo !== 'forja') continue;
+    const def = TORRES_DEF.forja;
+    const bv = (def.buffVel + (f.nivel - 1) * 0.09) * extraAura;
+    const bd = (def.buffDano + (f.nivel - 1) * 0.07) * extraAura;
+    for (const o of J.torres) {
+      if (o.id === f.id) continue;
+      if (Math.abs(o.col - f.col) <= 1 && Math.abs(o.row - f.row) <= 1) {
+        o.buffVel = Math.max(o.buffVel, 1 + bv);
+        o.buffDano = Math.max(o.buffDano, 1 + bd);
+      }
+    }
+  }
+}
+
+function invocarAleatoria() {
+  if (J.tela !== 'jogando') return;
+  const custo = precoInvocar();
+  if (J.ouro < custo) { mostrarBanner('Ouro insuficiente!', 1.2); return; }
+  const livres = listarSlotsLivres();
+  if (!livres.length) { mostrarBanner('Sem espaços livres — funda torres!', 1.5); return; }
+
+  // Prioriza ligeiramente slots próximos ao caminho para melhor experiência
+  livres.sort((a, b) => distAoCaminho(a.col, a.row) - distAoCaminho(b.col, b.row));
+  const pool = livres.slice(0, Math.max(1, Math.ceil(livres.length * 0.65)));
+  const alvo = pool[Math.floor(J.rng() * pool.length)];
+  const tipo = TORRE_ORDEM[Math.floor(J.rng() * TORRE_ORDEM.length)];
+
+  J.ouro -= custo;
+  const t = criarTorre(alvo.col, alvo.row, tipo, 1, custo);
+  J.torreSelId = t.id;
+  J.torreArmada = null;
+  Som.construir();
+  atualizarHUD();
+  atualizarInspetor();
+}
+
+function distAoCaminho(col, row) {
+  let melhor = 99;
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (J.celulas[r][c] === 'caminho') {
+        const d = Math.abs(c - col) + Math.abs(r - row);
+        if (d < melhor) melhor = d;
+      }
+    }
+  }
+  return melhor;
+}
+
+function construirDireta(col, row, tipo) {
+  const custo = precoTorre(tipo);
+  if (J.ouro < custo) { mostrarBanner('Ouro insuficiente!', 1.2); return false; }
+  if (J.celulas[row][col] !== 'slot' || torreEm(col, row)) return false;
+  J.ouro -= custo;
+  const t = criarTorre(col, row, tipo, 1, custo);
+  J.torreSelId = t.id;
+  Som.construir();
+  atualizarHUD();
+  atualizarInspetor();
+  return true;
+}
+
+function fundirTorres(origem, destino) {
+  if (!origem || !destino || origem.id === destino.id) return false;
+  if (origem.tipo !== destino.tipo || origem.nivel !== destino.nivel) return false;
+  if (destino.nivel >= NIVEL_MAX) return false;
+
+  destino.nivel += 1;
+  destino.investido += origem.investido;
+  destino.pulso = 1.6;
+  J.torres = J.torres.filter(t => t.id !== origem.id);
+  J.fusoes++;
+  J.pontos += destino.nivel * 45;
+
+  const p = celParaPx(destino.col, destino.row);
+  gerarParticulas(p.x, p.y, '#ffd15c', 22, 130);
+  gerarParticulas(p.x, p.y, TORRES_DEF[destino.tipo].corClara, 14, 95);
+  adicionarFlutuante(p.x, p.y - 16, `FUSÃO Nv ${destino.nivel}!`, '#ffd15c', 14);
+
+  if (temReliquia('fusaoOuro')) {
+    const ganho = 20 * contaReliquia('fusaoOuro');
+    J.ouro += ganho;
+    adicionarFlutuante(p.x, p.y - 32, `+${ganho}g`, '#7cf2a6', 12);
+  }
+
+  Som.fundir(destino.nivel);
+  recalcularBuffs();
+  J.torreSelId = destino.id;
+  atualizarHUD();
+  atualizarInspetor();
+  return true;
+}
+
+function venderSelecionada() {
+  const t = J.torres.find(x => x.id === J.torreSelId);
+  if (!t) return;
+  const retorno = Math.max(15, Math.round(t.investido * 0.75));
+  J.ouro += retorno;
+  const p = celParaPx(t.col, t.row);
+  gerarParticulas(p.x, p.y, '#ffd15c', 12, 70);
+  adicionarFlutuante(p.x, p.y - 10, `+${retorno}g`, '#ffd15c', 13);
+  J.torres = J.torres.filter(x => x.id !== t.id);
+  J.torreSelId = null;
+  Som.vender();
+  recalcularBuffs();
+  atualizarHUD();
+  atualizarInspetor();
+}
+
+// =====================================================================
+// 5. ONDAS, INIMIGOS E PODERES
+// =====================================================================
+function gerarOndaInfinita(n) {
+  // n >= 1
+  const grupos = [];
+  const baseQtd = 9 + Math.floor(n * 1.6);
+  grupos.push(['saqueador', Math.floor(baseQtd * 0.45), Math.max(0.28, 0.72 - n * 0.015)]);
+  if (n >= 2) grupos.push(['lobo', 5 + Math.floor(n * 0.8), Math.max(0.25, 0.48 - n * 0.01)]);
+  if (n >= 3) grupos.push(['blindado', 3 + Math.floor(n * 0.7), Math.max(0.45, 0.85 - n * 0.012)]);
+  if (n >= 4) grupos.push(['xama', 2 + Math.floor(n * 0.4), 0.85]);
+  if (n >= 5) grupos.push(['golem', 2 + Math.floor(n * 0.55), 0.9]);
+  if (n >= 6) grupos.push(['espectro', 4 + Math.floor(n * 0.7), 0.42]);
+  if (n >= 7) grupos.push(['ariete', 1 + Math.floor((n - 5) / 2), 1.3]);
+  if (n % 5 === 0) grupos.unshift(['chefe', 1 + Math.floor(n / 15), 2.5]);
+  return grupos;
+}
+
+function iniciarProximaOnda() {
+  if (J.tela !== 'jogando' || J.emOnda) return;
+  if (J.ondaIdx >= J.totalOndas) return;
+
+  // Bônus por chamar onda cedo
+  if (J.ondaIdx > 0 && J.autoOndaTimer > 1.5) {
+    const bonus = Math.min(25, Math.round(J.autoOndaTimer * 2.5));
+    if (bonus > 0) {
+      J.ouro += bonus;
+      adicionarFlutuante(MUNDO_W / 2, 44, `Onda antecipada +${bonus}g`, '#7cf2a6', 13);
+    }
+  }
+
+  let grupos;
+  if (J.modo === 'infinito') {
+    grupos = gerarOndaInfinita(J.ondaIdx + 1);
+  } else {
+    const orig = J.fase.ondas;
+    if (J.ondaIdx < orig.length) grupos = orig[J.ondaIdx];
+    else grupos = gerarOndaInfinita(J.ondaIdx + 3);
+  }
+
+  J.filaSpawn = [];
+  let tAcum = 0.25;
+  let temChefe = false;
+  for (const [tipo, qtd, intervalo] of grupos) {
+    if (tipo === 'chefe') temChefe = true;
+    for (let i = 0; i < qtd; i++) {
+      const rotaIdx = (i + J.ondaIdx) % J.rotasPx.length;
+      J.filaSpawn.push({ t: tAcum, tipo, rotaIdx });
+      tAcum += intervalo;
+    }
+    tAcum += 0.45;
+  }
+  J.spawnTimer = 0;
+  J.emOnda = true;
+  J.ondaIdx++;
+
+  if (temChefe) {
+    Som.chefe();
+    mostrarBanner(`👑 CHEFE: ${J.bioma.chefeNome}!`, 3.0);
+  } else {
+    mostrarBanner(`⚔️ Onda ${J.ondaIdx}${J.modo === 'infinito' ? '' : '/' + J.totalOndas}`, 1.8);
+  }
+  atualizarHUD();
+}
+
+function criarInimigo(tipo, rotaIdx, overrides = null) {
+  const def = INIMIGOS_DEF[tipo];
+  const rota = J.rotasPx[rotaIdx];
+  let esc = J.fase.escHp * (1 + (J.ondaIdx - 1) * 0.22);
+  if (J.modo === 'infinito') esc = 1.05 * Math.pow(1.19, J.ondaIdx - 1);
+  if (J.modDiario && (J.modDiario.id === 'ouro' || J.modDiario.id === 'reliquias')) esc *= 1.22;
+
+  let vel = def.vel * CEL;
+  if (J.modDiario && J.modDiario.id === 'veloz') vel *= 1.18;
+
+  const hpMax = Math.round(def.hp * esc);
+  const inim = {
+    id: J.nextId++,
+    tipo,
+    nome: def.chefe ? J.bioma.chefeNome : def.nome,
+    rotaIdx,
+    segIdx: overrides ? overrides.segIdx : 0,
+    x: overrides ? overrides.x : rota[0].x,
+    y: overrides ? overrides.y : rota[0].y,
+    progresso: overrides ? overrides.progresso : 0,
+    hp: overrides && overrides.hp ? overrides.hp : hpMax,
+    hpMax: overrides && overrides.hp ? overrides.hp : hpMax,
+    vel,
+    arm: def.arm,
+    ouro: def.ouro,
+    raio: def.raio,
+    vidas: def.vidas,
+    cor: def.cor,
+    borda: def.borda,
+    lentoT: 0, lentoF: 0,
+    vulnT: 0, vulnF: 0,
+    congT: 0,
+    queimaT: 0, queimaDps: 0,
+    escudo: 0,
+    habCd: def.chefe ? 5.5 : 3.2,
+    hitFlash: 0,
+    chefe: !!def.chefe,
+  };
+  J.inimigos.push(inim);
+  return inim;
+}
+
+function aplicarDano(inim, bruto, opts = {}) {
+  if (!inim || inim.hp <= 0) return;
+  let dmg = bruto;
+
+  // Armadura (Morteiro e Tesla ignoram parte/toda armadura)
+  const armEfetiva = inim.arm * (opts.perfura !== undefined ? (1 - opts.perfura) : 1);
+  dmg *= (1 - armEfetiva);
+
+  if (opts.bonusBlindado && inim.arm > 0.1) dmg *= 1.35;
+  if (inim.vulnT > 0) dmg *= (1 + inim.vulnF);
+  if (temReliquia('cacaChefe') && (inim.chefe || inim.tipo === 'ariete' || inim.tipo === 'golem')) {
+    dmg *= 1 + 0.35 * contaReliquia('cacaChefe');
+  }
+
+  if (inim.escudo > 0) {
+    const abs = Math.min(inim.escudo, dmg);
+    inim.escudo -= abs;
+    dmg -= abs;
+  }
+
+  inim.hp -= dmg;
+  inim.hitFlash = 0.12;
+
+  if (opts.critico) {
+    adicionarFlutuante(inim.x, inim.y - 14, `${Math.round(dmg)}!`, '#ffe066', 12);
+  }
+
+  if (inim.hp <= 0) {
+    matarInimigo(inim);
+  }
+}
+
+function matarInimigo(inim) {
+  J.ouro += inim.ouro;
+  J.abates++;
+  J.pontos += inim.ouro * 10 + (inim.chefe ? 400 : 0);
+  gerarParticulas(inim.x, inim.y, inim.cor, inim.chefe ? 30 : 10, inim.chefe ? 150 : 85);
+  adicionarFlutuante(inim.x, inim.y - 8, `+${inim.ouro}g`, '#ffd15c', 11);
+
+  // Redução pequena de cooldown dos poderes a cada abate
+  const red = 0.22 * (1 + 0.3 * contaReliquia('recarga'));
+  for (const p of J.poderes) p.cd = Math.max(0, p.cd - red);
+
+  // Golem se divide em 2 fragmentos
+  if (INIMIGOS_DEF[inim.tipo].divide) {
+    for (let k = -1; k <= 1; k += 2) {
+      criarInimigo('minigolem', inim.rotaIdx, {
+        segIdx: inim.segIdx,
+        x: inim.x + k * 8,
+        y: inim.y + k * 5,
+        progresso: inim.progresso,
+        hp: Math.round(inim.hpMax * 0.28)
+      });
+    }
+  }
+  atualizarHUD();
+}
+
+function acionarPoder(idx, alvoX, alvoY) {
+  const p = J.poderes[idx];
+  if (!p || p.cd > 0) return;
+
+  const multRec = 1 / (1 + 0.3 * contaReliquia('recarga'));
+  let cdBase = p.cdMax * multRec;
+  if (idx === 1 && J.modDiario && J.modDiario.id === 'gelo') cdBase *= 0.6;
+
+  if (idx === 0) {
+    // Chuva de Brasas no ponto clicado
+    const raio = 1.95 * CEL;
+    const danoBase = 95 * (1 + (J.ondaIdx * 0.28));
+    J.zonas.push({ x: alvoX, y: alvoY, raio: raio * 0.8, dps: danoBase * 0.35, t: 3.4, maxT: 3.4, cor: '#ff6d2e' });
+    for (const inim of [...J.inimigos]) {
+      if (Math.hypot(inim.x - alvoX, inim.y - alvoY) <= raio + inim.raio) {
+        aplicarDano(inim, danoBase, { perfura: 0.7 });
+      }
+    }
+    gerarParticulas(alvoX, alvoY, '#ff8e3c', 28, 150);
+    gerarParticulas(alvoX, alvoY, '#ffe066', 14, 110);
+    J.tremor = 0.25;
+    J.poderArmado = -1;
+    p.cd = cdBase;
+    Som.poder(0);
+    mostrarBanner('☄️ Chuva de Brasas!', 1.2);
+  } else if (idx === 1) {
+    // Nevasca Polar global
+    const danoGelo = 35 * (1 + J.ondaIdx * 0.2);
+    for (const inim of [...J.inimigos]) {
+      inim.congT = Math.max(inim.congT, inim.chefe ? 1.8 : 3.5);
+      inim.lentoT = Math.max(inim.lentoT, 5.5);
+      inim.lentoF = Math.max(inim.lentoF, 0.45);
+      aplicarDano(inim, danoGelo, { perfura: 0.5 });
+      gerarParticulas(inim.x, inim.y, '#8df0ff', 7, 70);
+    }
+    p.ativo = 3.5;
+    p.cd = cdBase;
+    Som.poder(1);
+    mostrarBanner('❄️ Nevasca Polar — Inimigos congelados!', 1.6);
+  } else if (idx === 2) {
+    // Grito de Guerra global
+    p.ativo = 6.0;
+    p.cd = cdBase;
+    for (const t of J.torres) {
+      const pos = celParaPx(t.col, t.row);
+      gerarParticulas(pos.x, pos.y, '#ffd15c', 8, 70);
+    }
+    Som.poder(2);
+    mostrarBanner('📯 Grito de Guerra — 2× velocidade das torres!', 1.8);
+  }
+  atualizarHUD();
+}
+
+function aplicarReliquia(id) {
+  J.reliquias.push(id);
+  if (id === 'muralha') {
+    J.vidas = Math.min(J.vidasMax + 5, J.vidas + 5);
+    J.vidasMax = Math.max(J.vidasMax, J.vidas);
+  }
+  recalcularBuffs();
+  atualizarHUD();
+  atualizarPainelLateral();
+}
+
+function abrirEscolhaReliquia() {
+  const pool = [...RELIQUIAS].sort(() => J.rng() - 0.5).slice(0, 3);
+  const cont = document.getElementById('reliquias-opcoes');
+  cont.innerHTML = '';
+  for (const r of pool) {
+    const btn = document.createElement('button');
+    btn.className = 'carta-rel';
+    btn.innerHTML = `<div class="carta-ico">${r.ico}</div><div class="carta-txt"><b>${r.nome}</b><span>${r.desc}</span></div>`;
+    btn.addEventListener('click', () => {
+      aplicarReliquia(r.id);
+      Som.fundir(3);
+      fecharOverlays();
+      J.tela = 'jogando';
+      mostrarBanner(`${r.ico} ${r.nome} ativada!`, 2.0);
+    });
+    cont.appendChild(btn);
+  }
+  J.tela = 'reliquia';
+  abrirOverlay('ov-reliquia');
+}
+
+// =====================================================================
+// 6. ATUALIZAÇÃO FRAME A FRAME
+// =====================================================================
+function atualizar(dtReal) {
+  if (J.bannerTimer > 0) {
+    J.bannerTimer -= dtReal;
+    if (J.bannerTimer <= 0) document.getElementById('banner-flutuante').classList.remove('ver');
+  }
+  if (J.tela !== 'jogando') return;
+
+  const dt = Math.min(0.05, dtReal) * J.velocidade;
+  J.tempo += dt;
+  if (J.tremor > 0) J.tremor = Math.max(0, J.tremor - dtReal);
+
+  // Clima
+  for (const c of J.clima) {
+    if (J.bioma.clima === 'brasas') {
+      c.y -= c.v * 0.7 * dt;
+      c.x += Math.sin(J.tempo * 2 + c.fase) * 14 * dt;
+      if (c.y < -8) { c.y = MUNDO_H + 8; c.x = Math.random() * MUNDO_W; }
+    } else if (J.bioma.clima === 'chuva') {
+      c.y += c.v * 3.8 * dt;
+      c.x -= c.v * 0.7 * dt;
+      if (c.y > MUNDO_H + 10) { c.y = -10; c.x = Math.random() * (MUNDO_W + 60); }
+    } else {
+      c.y += c.v * dt;
+      c.x += Math.sin(J.tempo + c.fase) * 12 * dt;
+      if (c.y > MUNDO_H + 8) { c.y = -8; c.x = Math.random() * MUNDO_W; }
+    }
+  }
+
+  // Cooldowns de poderes
+  for (const p of J.poderes) {
+    if (p.cd > 0) p.cd = Math.max(0, p.cd - dt);
+    if (p.ativo > 0) p.ativo = Math.max(0, p.ativo - dt);
+  }
+
+  // Spawn de inimigos
+  if (J.emOnda) {
+    J.spawnTimer += dt;
+    while (J.filaSpawn.length && J.filaSpawn[0].t <= J.spawnTimer) {
+      const ev = J.filaSpawn.shift();
+      criarInimigo(ev.tipo, ev.rotaIdx);
+    }
+  } else if (J.ondaIdx > 0 && J.ondaIdx < J.totalOndas) {
+    // Contagem regressiva opcional suave entre ondas
+    J.autoOndaTimer -= dt;
+    if (J.autoOndaTimer <= 0) iniciarProximaOnda();
+  }
+
+  // Atualizar inimigos
+  for (const inim of J.inimigos) {
+    if (inim.hp <= 0) continue;
+    if (inim.hitFlash > 0) inim.hitFlash -= dt;
+    if (inim.lentoT > 0) inim.lentoT -= dt;
+    if (inim.vulnT > 0) inim.vulnT -= dt;
+    if (inim.congT > 0) inim.congT -= dt;
+    if (inim.queimaT > 0) {
+      inim.queimaT -= dt;
+      aplicarDano(inim, inim.queimaDps * dt, { perfura: 0.6 });
+      if (inim.hp <= 0) continue;
+    }
+
+    // Habilidades especiais (Xamã / Chefe)
+    inim.habCd -= dt;
+    if (inim.habCd <= 0) {
+      if (INIMIGOS_DEF[inim.tipo].cura) {
+        inim.habCd = 3.2;
+        for (const ali of J.inimigos) {
+          if (ali.hp > 0 && Math.hypot(ali.x - inim.x, ali.y - inim.y) < 1.8 * CEL) {
+            ali.hp = Math.min(ali.hpMax, ali.hp + ali.hpMax * 0.12);
+          }
+        }
+        gerarParticulas(inim.x, inim.y, '#6cf0a3', 7, 50);
+      } else if (inim.chefe) {
+        inim.habCd = 6.2;
+        const h = J.bioma.chefeHab;
+        if (h === 'escudo' || h === 'todos') {
+          inim.escudo = Math.round(inim.hpMax * 0.16);
+          adicionarFlutuante(inim.x, inim.y - 22, '🛡️ Escudo!', '#8be8ff', 12);
+        }
+        if (h === 'invocar' || h === 'todos') {
+          for (let k = 0; k < 2; k++) {
+            criarInimigo('lobo', inim.rotaIdx, { segIdx: inim.segIdx, x: inim.x, y: inim.y, progresso: inim.progresso });
+          }
+          adicionarFlutuante(inim.x, inim.y - 22, '🐺 Lacaios!', '#ff9d6e', 12);
+        }
+        if (h === 'impulso') {
+          inim.congT = 0; inim.lentoT = 0;
+          adicionarFlutuante(inim.x, inim.y - 22, '🌊 Impulso!', '#62d8ff', 12);
+        }
+      }
+    }
+
+    // Movimento na rota
+    if (inim.congT <= 0) {
+      let fatorVel = 1;
+      if (inim.lentoT > 0) {
+        const l = INIMIGOS_DEF[inim.tipo].imuneLento ? inim.lentoF * 0.45 : inim.lentoF;
+        fatorVel = Math.max(0.28, 1 - l);
+      }
+      const distPasso = inim.vel * fatorVel * dt;
+      const rota = J.rotasPx[inim.rotaIdx];
+      let rest = distPasso;
+      while (rest > 0 && inim.segIdx < rota.length - 1) {
+        const alvo = rota[inim.segIdx + 1];
+        const dx = alvo.x - inim.x, dy = alvo.y - inim.y;
+        const d = Math.hypot(dx, dy);
+        if (d <= rest) {
+          inim.x = alvo.x; inim.y = alvo.y;
+          inim.segIdx++;
+          inim.progresso += d;
+          rest -= d;
+        } else {
+          inim.x += (dx / d) * rest;
+          inim.y += (dy / d) * rest;
+          inim.progresso += rest;
+          rest = 0;
+        }
+      }
+      if (inim.segIdx >= rota.length - 1) {
+        // Chegou ao Bastião!
+        inim.hp = 0;
+        J.vidas = Math.max(0, J.vidas - inim.vidas);
+        J.tremor = 0.25;
+        Som.danoBastiao();
+        const b = rota[rota.length - 1];
+        gerarParticulas(b.x, b.y, '#ff5768', 16, 120);
+        adicionarFlutuante(b.x, b.y - 16, `-${inim.vidas} 🛡️`, '#ff5768', 14);
+        atualizarHUD();
+        if (J.vidas <= 0) {
+          finalizarPartida(false);
+          return;
+        }
+      }
+    }
+  }
+  J.inimigos = J.inimigos.filter(i => i.hp > 0);
+
+  // Zonas de fogo
+  for (const z of J.zonas) {
+    z.t -= dt;
+    for (const inim of J.inimigos) {
+      if (Math.hypot(inim.x - z.x, inim.y - z.y) <= z.raio + inim.raio) {
+        aplicarDano(inim, z.dps * dt, { perfura: 0.5 });
+      }
+    }
+  }
+  J.zonas = J.zonas.filter(z => z.t > 0);
+
+  // Atualizar torres e disparos
+  for (const t of J.torres) {
+    if (t.pulso > 0) t.pulso = Math.max(0, t.pulso - dt * 2.4);
+    t.cd -= dt;
+    if (t.cd > 0) continue;
+
+    const st = statsTorre(t);
+    const pos = celParaPx(t.col, t.row);
+    const noAlcance = J.inimigos.filter(i => Math.hypot(i.x - pos.x, i.y - pos.y) <= st.alcPx + i.raio);
+    if (!noAlcance.length) continue;
+
+    // Selecionar alvo conforme prioridade
+    noAlcance.sort((a, b) => {
+      if (t.alvoModo === 'forte') return b.hp - a.hp;
+      if (t.alvoModo === 'perto') return Math.hypot(a.x - pos.x, a.y - pos.y) - Math.hypot(b.x - pos.x, b.y - pos.y);
+      return b.progresso - a.progresso;
+    });
+    const alvo = noAlcance[0];
+    t.ang = Math.atan2(alvo.y - pos.y, alvo.x - pos.x);
+    t.cd = 1 / st.cad;
+
+    if (t.tipo === 'balista') {
+      const qtd = t.nivel >= 5 ? 3 : t.nivel >= 3 ? 2 : 1;
+      for (let k = 0; k < Math.min(qtd, noAlcance.length); k++) {
+        const a = noAlcance[k];
+        const chanceCrit = (t.nivel >= 3 ? 0.2 : 0.08) + 0.15 * contaReliquia('balistaCrit');
+        const crit = Math.random() < chanceCrit;
+        J.projeteis.push({
+          tipo: 'balista', x: pos.x, y: pos.y, alvoId: a.id, tx: a.x, ty: a.y,
+          vel: 440, dano: st.dano * (crit ? 1.85 : 1), crit, cor: '#9ed0ff'
+        });
+      }
+      Som.tiro('balista');
+    } else if (t.tipo === 'morteiro') {
+      const raio = (TORRES_DEF.morteiro.raio + (t.nivel - 1) * 0.12) * CEL * (1 + 0.25 * contaReliquia('morteiroGelo'));
+      J.projeteis.push({
+        tipo: 'morteiro', x: pos.x, y: pos.y, sx: pos.x, sy: pos.y,
+        tx: alvo.x, ty: alvo.y, prog: 0, dur: 0.48,
+        dano: st.dano, raio, nivel: t.nivel, cor: '#ff9654'
+      });
+      Som.tiro('morteiro');
+    } else if (t.tipo === 'gelo') {
+      const maxAlvos = 2 + t.nivel;
+      const lento = Math.min(0.58, TORRES_DEF.gelo.lento + (t.nivel - 1) * 0.05);
+      const vuln = 0.16 + (t.nivel - 1) * 0.05 + 0.2 * contaReliquia('geloForte');
+      const dur = 2.3 + 0.7 * contaReliquia('geloForte');
+      for (let k = 0; k < Math.min(maxAlvos, noAlcance.length); k++) {
+        const a = noAlcance[k];
+        a.lentoT = Math.max(a.lentoT, dur);
+        a.lentoF = Math.max(a.lentoF, lento);
+        a.vulnT = Math.max(a.vulnT, dur);
+        a.vulnF = Math.max(a.vulnF, vuln);
+        if (t.nivel >= 3 && !a.chefe && Math.random() < (0.14 + (t.nivel - 3) * 0.08)) {
+          a.congT = Math.max(a.congT, 1.15);
+        }
+        aplicarDano(a, st.dano, { perfura: 0.35 });
+        J.raios.push({ x1: pos.x, y1: pos.y, x2: a.x, y2: a.y, t: 0.16, cor: '#8df0ff', largura: 2.2 });
+      }
+      t.pulso = 0.65;
+      Som.tiro('gelo');
+    } else if (t.tipo === 'tesla') {
+      const saltos = TORRES_DEF.tesla.saltos + (t.nivel - 1) + 2 * contaReliquia('teslaSalto');
+      const atingidos = new Set();
+      let atual = alvo;
+      let px = pos.x, py = pos.y;
+      let fator = 1;
+      for (let s = 0; s < saltos && atual; s++) {
+        atingidos.add(atual.id);
+        aplicarDano(atual, st.dano * fator, { perfura: 0.8, bonusBlindado: true });
+        J.raios.push({ x1: px, y1: py, x2: atual.x, y2: atual.y, t: 0.18, cor: '#d3adff', largura: 2.6, raioEletrico: true });
+        px = atual.x; py = atual.y;
+        fator *= 0.86;
+        let prox = null, minD = 2.2 * CEL;
+        for (const cand of J.inimigos) {
+          if (cand.hp <= 0 || atingidos.has(cand.id)) continue;
+          const d = Math.hypot(cand.x - px, cand.y - py);
+          if (d < minD) { minD = d; prox = cand; }
+        }
+        atual = prox;
+      }
+      Som.tiro('tesla');
+    } else if (t.tipo === 'forja') {
+      for (const a of noAlcance) {
+        aplicarDano(a, st.dano, { perfura: 0.4 });
+        a.queimaT = Math.max(a.queimaT, 2.0);
+        a.queimaDps = Math.max(a.queimaDps, st.dano * 0.45);
+      }
+      t.pulso = 0.7;
+      gerarParticulas(pos.x, pos.y, '#ffb347', 6, 55);
+      Som.tiro('forja');
+    }
+  }
+
+  // Projéteis
+  for (const pr of J.projeteis) {
+    if (pr.tipo === 'balista') {
+      const alvo = J.inimigos.find(i => i.id === pr.alvoId);
+      if (alvo) { pr.tx = alvo.x; pr.ty = alvo.y; }
+      const dx = pr.tx - pr.x, dy = pr.ty - pr.y;
+      const d = Math.hypot(dx, dy);
+      const passo = pr.vel * dt;
+      if (d <= passo + 6) {
+        if (alvo && alvo.hp > 0) aplicarDano(alvo, pr.dano, { critico: pr.crit });
+        pr.fim = true;
+        gerarParticulas(pr.tx, pr.ty, pr.cor, 4, 55);
+      } else {
+        pr.x += (dx / d) * passo;
+        pr.y += (dy / d) * passo;
+      }
+    } else if (pr.tipo === 'morteiro') {
+      pr.prog += dt / pr.dur;
+      if (pr.prog >= 1) {
+        pr.fim = true;
+        for (const inim of [...J.inimigos]) {
+          if (Math.hypot(inim.x - pr.tx, inim.y - pr.ty) <= pr.raio + inim.raio) {
+            aplicarDano(inim, pr.dano, { perfura: 0.65 });
+            if (temReliquia('morteiroGelo')) {
+              inim.lentoT = Math.max(inim.lentoT, 2.0);
+              inim.lentoF = Math.max(inim.lentoF, 0.3);
+            }
+          }
+        }
+        if (pr.nivel >= 3) {
+          J.zonas.push({ x: pr.tx, y: pr.ty, raio: pr.raio * 0.72, dps: pr.dano * 0.35, t: 2.6, maxT: 2.6, cor: '#ff7a3d' });
+        }
+        gerarParticulas(pr.tx, pr.ty, '#ff9654', 16, 110);
+        Som.explosao();
+      } else {
+        pr.x = pr.sx + (pr.tx - pr.sx) * pr.prog;
+        pr.y = pr.sy + (pr.ty - pr.sy) * pr.prog - Math.sin(pr.prog * Math.PI) * 52;
+      }
+    }
+  }
+  J.projeteis = J.projeteis.filter(p => !p.fim);
+
+  // Raios, partículas e textos flutuantes
+  for (const r of J.raios) r.t -= dt;
+  J.raios = J.raios.filter(r => r.t > 0);
+  for (const p of J.particulas) {
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.vx *= 0.94; p.vy *= 0.94;
+    p.t -= dt;
+  }
+  J.particulas = J.particulas.filter(p => p.t > 0);
+  for (const f of J.flutuantes) { f.y -= 26 * dt; f.t -= dt; }
+  J.flutuantes = J.flutuantes.filter(f => f.t > 0);
+
+  // Checar fim de onda
+  if (J.emOnda && J.filaSpawn.length === 0 && J.inimigos.length === 0) {
+    J.emOnda = false;
+    const bonusOnda = 22 + J.ondaIdx * 5;
+    let juros = 0;
+    if (temReliquia('juros')) juros = Math.round(J.ouro * 0.15 * contaReliquia('juros'));
+    J.ouro += bonusOnda + juros;
+    J.pontos += J.ondaIdx * 100;
+    adicionarFlutuante(MUNDO_W / 2, MUNDO_H / 2 - 20, `Onda limpa! +${bonusOnda + juros}g`, '#7cf2a6', 14);
+
+    if (J.modo !== 'infinito' && J.ondaIdx >= J.totalOndas) {
+      finalizarPartida(true);
+      return;
+    }
+
+    J.autoOndaTimer = 11;
+    atualizarHUD();
+
+    // Relíquia a cada 3 ondas (e na onda 2 no modo infinito para engatar rápido)
+    if (J.ondaIdx % 3 === 0 || (J.modo === 'infinito' && J.ondaIdx === 2)) {
+      abrirEscolhaReliquia();
+    }
+  }
+
+  atualizarBarraChefe();
+  atualizarBotoesAcao();
+}
+
+function finalizarPartida(vitoria) {
+  J.tela = 'fim';
+  const est = vitoria ? (J.vidas >= Math.ceil(J.vidasMax * 0.85) ? 3 : J.vidas >= Math.ceil(J.vidasMax * 0.45) ? 2 : 1) : 0;
+
+  if (vitoria) Som.vitoria();
+  else Som.derrota();
+
+  // Salvar recordes
+  if (J.modo === 'campanha' && vitoria) {
+    const ant = dadosProg.estrelas[J.faseIdx] || 0;
+    if (est > ant) dadosProg.estrelas[J.faseIdx] = est;
+    if (J.faseIdx + 1 > dadosProg.desbloqueada && J.faseIdx + 1 < FASES.length) {
+      dadosProg.desbloqueada = J.faseIdx + 1;
+    }
+    gravarJSON(STORAGE.progresso, dadosProg);
+  } else if (J.modo === 'diario' && vitoria) {
+    const hoje = hojeISO();
+    if (dadosDia.ultimaData !== hoje) {
+      const ontem = new Date(Date.now() - 86400000);
+      const ontemStr = `${ontem.getFullYear()}-${String(ontem.getMonth() + 1).padStart(2, '0')}-${String(ontem.getDate()).padStart(2, '0')}`;
+      dadosDia.streak = dadosDia.ultimaData === ontemStr ? (dadosDia.streak + 1) : 1;
+      dadosDia.ultimaData = hoje;
+    }
+    dadosDia.recordes[hoje] = Math.max(dadosDia.recordes[hoje] || 0, J.pontos);
+    gravarJSON(STORAGE.diario, dadosDia);
+  } else if (J.modo === 'infinito') {
+    const ondasVencidas = Math.max(0, J.ondaIdx - (J.emOnda ? 1 : 0));
+    dadosInf.melhorOnda = Math.max(dadosInf.melhorOnda || 0, ondasVencidas);
+    dadosInf.melhorPontos = Math.max(dadosInf.melhorPontos || 0, J.pontos);
+    dadosInf.porBioma[J.bioma.id] = Math.max(dadosInf.porBioma[J.bioma.id] || 0, ondasVencidas);
+    gravarJSON(STORAGE.infinito, dadosInf);
+  }
+
+  document.getElementById('fim-tag').textContent = J.modo === 'infinito' ? 'Sobrevivência Infinita' : (J.modo === 'diario' ? 'Desafio Diário' : J.fase.nome);
+  document.getElementById('fim-estrelas').textContent = J.modo === 'infinito' ? '♾️' : (vitoria ? '★'.repeat(est) + '☆'.repeat(3 - est) : '💀');
+  document.getElementById('fim-titulo').textContent = J.modo === 'infinito' ? `Onda ${J.ondaIdx} Alcançada!` : (vitoria ? 'Bastião Defendido!' : 'O Bastião Caiu');
+  document.getElementById('fim-desc').textContent = vitoria
+    ? `Você segurou todas as ${J.totalOndas} ondas com ${J.vidas}/${J.vidasMax} de integridade no Bastião.`
+    : (J.modo === 'infinito'
+        ? `Seu recorde no modo infinito agora é onda ${dadosInf.melhorOnda}.`
+        : 'Dica: funda torres cedo para alcançar Nv 3+ e posicione Torres Forja no meio de outras torres!');
+
+  document.getElementById('fim-stats').innerHTML = `
+    <div class="caixa-stat"><div class="val">${J.pontos}</div><div class="rot">Pontos</div></div>
+    <div class="caixa-stat"><div class="val">${J.abates}</div><div class="rot">Abates</div></div>
+    <div class="caixa-stat"><div class="val">${J.fusoes}</div><div class="rot">Fusões</div></div>
+  `;
+
+  const ac = document.getElementById('fim-acoes');
+  ac.innerHTML = '';
+  if (vitoria && J.modo === 'campanha' && J.faseIdx + 1 < FASES.length) {
+    const prox = FASES[J.faseIdx + 1];
+    const b = document.createElement('button');
+    b.className = 'btn-primario';
+    b.innerHTML = `<div><span>▶ Próxima: ${prox.nome}</span><span class="btn-sub">${BIOMAS[prox.bioma].ico} ${BIOMAS[prox.bioma].nome}</span></div><span>›</span>`;
+    b.onclick = () => iniciarPartida('campanha', J.faseIdx + 1);
+    ac.appendChild(b);
+  }
+  const rep = document.createElement('button');
+  rep.className = vitoria ? 'btn-secundario' : 'btn-primario';
+  rep.innerHTML = '<span>↻ Jogar Novamente</span><span></span>';
+  rep.onclick = () => iniciarPartida(J.modo, J.faseIdx);
+  ac.appendChild(rep);
+
+  const menu = document.createElement('button');
+  menu.className = 'btn-secundario';
+  menu.innerHTML = '<span>🏠 Voltar ao Menu</span><span></span>';
+  menu.onclick = irParaMenu;
+  ac.appendChild(menu);
+
+  abrirOverlay('ov-fim');
+}
+
+function gerarParticulas(x, y, cor, qtd, vel) {
+  for (let i = 0; i < qtd; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const v = (0.3 + Math.random() * 0.7) * vel;
+    J.particulas.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 2 + Math.random() * 2.8, cor, t: 0.32 + Math.random() * 0.25, maxT: 0.55 });
+  }
+}
+
+function adicionarFlutuante(x, y, texto, cor = '#fff', tam = 12) {
+  J.flutuantes.push({ x, y, texto, cor, tam, t: 0.95, maxT: 0.95 });
+}
+
+// =====================================================================
+// 7. RENDERIZAÇÃO ESTILIZADA EM CANVAS 2D
+// =====================================================================
+let escalaTela = 1, offX = 0, offY = 0;
+
+function redimensionarCanvas() {
+  const wrap = document.getElementById('campo-wrap');
+  const rect = wrap.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+  canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+  const sx = rect.width / MUNDO_W;
+  const sy = rect.height / MUNDO_H;
+  escalaTela = Math.min(sx, sy);
+  offX = (rect.width - MUNDO_W * escalaTela) / 2;
+  offY = (rect.height - MUNDO_H * escalaTela) / 2;
+}
+
+function desenhar() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const wCss = canvas.width / dpr, hCss = canvas.height / dpr;
+
+  const bioma = J.bioma || BIOMAS.tundra;
+  const grad = ctx.createLinearGradient(0, 0, 0, hCss);
+  grad.addColorStop(0, bioma.fundo1);
+  grad.addColorStop(1, bioma.fundo2);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, wCss, hCss);
+
+  if (!J.fase) return;
+
+  ctx.save();
+  const tx = J.tremor > 0 ? (Math.random() - 0.5) * 6 : 0;
+  const ty = J.tremor > 0 ? (Math.random() - 0.5) * 6 : 0;
+  ctx.translate(offX + tx, offY + ty);
+  ctx.scale(escalaTela, escalaTela);
+
+  desenharTerreno(bioma);
+  desenharZonas();
+  desenharTorres();
+  desenharInimigos();
+  desenharProjeteisERaios();
+  desenharParticulasEFlutuantes();
+  desenharClima(bioma);
+  desenharArrasteEAjuda();
+
+  ctx.restore();
+}
+
+function desenharTerreno(bioma) {
+  // Base da grade
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const x = MARGEM_X + c * CEL;
+      const y = MARGEM_Y + r * CEL;
+      const tipo = J.celulas[r][c];
+
+      if (tipo === 'slot') {
+        ctx.fillStyle = bioma.slot;
+        ctx.strokeStyle = bioma.slotBorda;
+        ctx.lineWidth = 1;
+        roundRect(ctx, x + 3, y + 3, CEL - 6, CEL - 6, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        // Realce quando torre armada para construção
+        if (J.torreArmada && !torreEm(c, r)) {
+          const pulso = 0.22 + 0.14 * Math.sin(J.tempo * 6);
+          ctx.fillStyle = `rgba(255, 209, 92, ${pulso})`;
+          roundRect(ctx, x + 3, y + 3, CEL - 6, CEL - 6, 8);
+          ctx.fill();
+        }
+      } else if (tipo === 'enfeite') {
+        desenharEnfeite(x + CEL / 2, y + CEL / 2, bioma.id, (r * 7 + c * 13) % 3);
+      }
+    }
+  }
+
+  // Caminhos suaves (borda + miolo + setas sutis)
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const rota of J.rotasPx) {
+    ctx.beginPath();
+    rota.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+    ctx.strokeStyle = bioma.caminhoBorda;
+    ctx.lineWidth = 34;
+    ctx.stroke();
+
+    ctx.strokeStyle = bioma.caminho;
+    ctx.lineWidth = 28;
+    ctx.stroke();
+
+    // Linha pontilhada direcional sutil
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 9]);
+    ctx.lineDashOffset = -J.tempo * 20;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Portais de entrada e Bastião na base
+  const portaisVistos = new Set();
+  for (const rota of J.rotasPx) {
+    const ini = rota[0];
+    const k = `${ini.x},${ini.y}`;
+    if (!portaisVistos.has(k)) {
+      portaisVistos.add(k);
+      desenharPortal(ini.x, ini.y);
+    }
+  }
+  const fim = J.rotasPx[0][J.rotasPx[0].length - 1];
+  desenharBastiao(fim.x, fim.y);
+}
+
+function desenharEnfeite(cx, cy, biomaId, varIdx) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  if (biomaId === 'tundra') {
+    // Pinheiro nevado / cristal de gelo
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath(); ctx.ellipse(0, 12, 13, 6, 0, 0, Math.PI * 2); ctx.fill();
+    if (varIdx === 0) {
+      ctx.fillStyle = '#3b82b8';
+      ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(11, 2); ctx.lineTo(0, 13); ctx.lineTo(-11, 2); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#9be8ff';
+      ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(6, 0); ctx.lineTo(0, 6); ctx.closePath(); ctx.fill();
+    } else {
+      ctx.fillStyle = '#1e5749';
+      ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(13, 10); ctx.lineTo(-13, 10); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#dff5ff';
+      ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(7, -2); ctx.lineTo(0, 1); ctx.lineTo(-7, -2); ctx.closePath(); ctx.fill();
+    }
+  } else if (biomaId === 'desfiladeiro') {
+    ctx.fillStyle = '#6b3b29';
+    ctx.beginPath(); ctx.moveTo(-14, 11); ctx.lineTo(-9, -10); ctx.lineTo(6, -13); ctx.lineTo(15, 11); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#9e5d40';
+    ctx.beginPath(); ctx.moveTo(-8, -9); ctx.lineTo(6, -13); ctx.lineTo(9, 2); ctx.lineTo(-4, 2); ctx.closePath(); ctx.fill();
+  } else if (biomaId === 'arquipelago') {
+    ctx.fillStyle = '#1b6d85';
+    ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(170,240,255,0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(0, 0, 8 + Math.sin(J.tempo * 2.5 + varIdx) * 2.5, 0, Math.PI * 2); ctx.stroke();
+  } else {
+    ctx.fillStyle = '#ff5b24';
+    ctx.beginPath(); ctx.ellipse(0, 2, 13, 9, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffd15c';
+    ctx.beginPath(); ctx.ellipse(0, 2, 6 + Math.sin(J.tempo * 4 + varIdx) * 2, 4, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function desenharPortal(x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+  const p = 1 + Math.sin(J.tempo * 4) * 0.08;
+  ctx.fillStyle = '#1a0a24';
+  ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#ff4f6d';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(0, 0, 15 * p, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = 'rgba(255, 79, 109, 0.32)';
+  ctx.beginPath(); ctx.arc(0, 0, 10 * p, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function desenharBastiao(x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+  // Aura de calor da cidadela
+  const r = 24 + Math.sin(J.tempo * 3.5) * 2;
+  const g = ctx.createRadialGradient(0, 0, 4, 0, 0, r);
+  g.addColorStop(0, 'rgba(255, 196, 86, 0.55)');
+  g.addColorStop(1, 'rgba(255, 120, 40, 0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+
+  // Torreão central
+  ctx.fillStyle = '#1f3759';
+  ctx.strokeStyle = '#8be8ff';
+  ctx.lineWidth = 2;
+  roundRect(ctx, -17, -15, 34, 30, 6);
+  ctx.fill(); ctx.stroke();
+
+  // Fornalha / chama no centro
+  ctx.fillStyle = '#ff8438';
+  ctx.beginPath(); ctx.arc(0, 1, 8, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffe585';
+  ctx.beginPath(); ctx.arc(0, 1, 4.5, 0, Math.PI * 2); ctx.fill();
+
+  // Barra de vida do bastião
+  const frac = J.vidas / Math.max(1, J.vidasMax);
+  ctx.fillStyle = 'rgba(0,0,0,0.65)';
+  ctx.fillRect(-16, 17, 32, 4);
+  ctx.fillStyle = frac > 0.5 ? '#6cf0a3' : frac > 0.25 ? '#ffd15c' : '#ff5768';
+  ctx.fillRect(-16, 17, 32 * frac, 4);
+  ctx.restore();
+}
+
+function desenharZonas() {
+  for (const z of J.zonas) {
+    const a = Math.min(1, z.t / 0.8) * 0.34;
+    const g = ctx.createRadialGradient(z.x, z.y, 4, z.x, z.y, z.raio);
+    g.addColorStop(0, `rgba(255, 200, 80, ${a * 1.4})`);
+    g.addColorStop(0.6, `rgba(255, 100, 35, ${a})`);
+    g.addColorStop(1, 'rgba(255, 60, 20, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(z.x, z.y, z.raio, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+function desenharTorres() {
+  const arrastando = J.arraste && J.arraste.moveu ? J.torres.find(t => t.id === J.arraste.torreId) : null;
+  const sel = J.torres.find(t => t.id === J.torreSelId);
+
+  // Círculo de alcance da torre selecionada
+  if (sel && !arrastando) {
+    const p = celParaPx(sel.col, sel.row);
+    const st = statsTorre(sel);
+    ctx.save();
+    ctx.fillStyle = 'rgba(98, 216, 255, 0.1)';
+    ctx.strokeStyle = 'rgba(98, 216, 255, 0.55)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(p.x, p.y, st.alcPx, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // Se for Forja, mostra área de buff 3x3
+    if (sel.tipo === 'forja') {
+      ctx.strokeStyle = 'rgba(255, 209, 92, 0.65)';
+      ctx.setLineDash([4, 4]);
+      ctx.strokeRect(MARGEM_X + (sel.col - 1) * CEL + 2, MARGEM_Y + (sel.row - 1) * CEL + 2, CEL * 3 - 4, CEL * 3 - 4);
+    }
+    ctx.restore();
+  }
+
+  for (const t of J.torres) {
+    if (arrastando && arrastando.id === t.id) continue;
+    const p = celParaPx(t.col, t.row);
+
+    // Destaque dourado pulsante para torres compatíveis com fusão!
+    const refMerge = arrastando || sel;
+    const podeFundir = refMerge && refMerge.id !== t.id && refMerge.tipo === t.tipo && refMerge.nivel === t.nivel && t.nivel < NIVEL_MAX;
+    if (podeFundir) {
+      const pulse = 0.55 + 0.45 * Math.sin(J.tempo * 8);
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 215, 76, ${pulse})`;
+      ctx.lineWidth = arrastando ? 3.2 : 2.2;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 21 + pulse * 2.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+
+    desenharUmaTorre(p.x, p.y, t, sel && sel.id === t.id);
+  }
+}
+
+function desenharUmaTorre(x, y, t, selecionada) {
+  const def = TORRES_DEF[t.tipo];
+  const s = 1 + t.pulso * 0.12;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+
+  // Sombra
+  ctx.fillStyle = 'rgba(0,0,0,0.34)';
+  ctx.beginPath(); ctx.ellipse(0, 14, 16, 7, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Base pedestal (muda cor da borda conforme nível)
+  const bordasNv = ['#9fb4cc', '#6cf0a3', '#62d8ff', '#d08aff', '#ffd15c'];
+  ctx.fillStyle = '#15253d';
+  ctx.strokeStyle = selecionada ? '#ffffff' : bordasNv[Math.min(t.nivel - 1, 4)];
+  ctx.lineWidth = t.nivel >= 4 ? 2.6 : 2;
+  roundRect(ctx, -17, -15, 34, 32, 9);
+  ctx.fill(); ctx.stroke();
+
+  // Corpo temático do arquétipo
+  ctx.fillStyle = def.cor;
+  ctx.beginPath(); ctx.arc(0, -1, 12.5, 0, Math.PI * 2); ctx.fill();
+
+  // Detalhe direcional/arma
+  ctx.save();
+  if (t.tipo === 'balista' || t.tipo === 'morteiro') ctx.rotate(t.ang);
+  if (t.tipo === 'balista') {
+    ctx.strokeStyle = '#eef6ff'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(-4, -9); ctx.quadraticCurveTo(6, 0, -4, 9); ctx.stroke();
+    ctx.strokeStyle = '#ffd15c'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(13, 0); ctx.stroke();
+  } else if (t.tipo === 'morteiro') {
+    ctx.fillStyle = '#2d3748';
+    ctx.fillRect(-4, -5.5, 16, 11);
+    ctx.fillStyle = '#ff9d6e';
+    ctx.fillRect(10, -4, 3, 8);
+  } else if (t.tipo === 'gelo') {
+    ctx.fillStyle = '#ccf7ff';
+    ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(8, 0); ctx.lineTo(0, 10); ctx.lineTo(-8, 0); ctx.closePath(); ctx.fill();
+  } else if (t.tipo === 'tesla') {
+    ctx.strokeStyle = '#e7d4ff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, -1, 7, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(0, -1, 3.5, 0, Math.PI * 2); ctx.fill();
+  } else if (t.tipo === 'forja') {
+    ctx.fillStyle = '#ffdf78';
+    ctx.beginPath(); ctx.moveTo(0, -10); ctx.quadraticCurveTo(8, 0, 0, 8); ctx.quadraticCurveTo(-8, 0, 0, -10); ctx.fill();
+  }
+  ctx.restore();
+
+  // Indicador de buff ativo da Forja
+  if (t.buffVel > 1.01) {
+    ctx.fillStyle = '#ffd15c';
+    ctx.beginPath(); ctx.arc(13, -12, 3.4, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Emblema de Nível (1–5) com estrelas / número nítido
+  ctx.fillStyle = '#09111f';
+  ctx.strokeStyle = bordasNv[Math.min(t.nivel - 1, 4)];
+  ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.arc(-13, 12, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 10px system-ui, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(String(t.nivel), -13, 12.5);
+
+  // Coroa dourada no Nível 5 (Mítica!)
+  if (t.nivel >= 5) {
+    ctx.fillStyle = '#ffd15c';
+    ctx.font = '11px system-ui, sans-serif';
+    ctx.fillText('👑', 0, -18);
+  }
+  ctx.restore();
+}
+
+function desenharInimigos() {
+  for (const i of J.inimigos) {
+    ctx.save();
+    ctx.translate(i.x, i.y);
+
+    // Sombra
+    ctx.fillStyle = 'rgba(0,0,0,0.34)';
+    ctx.beginPath(); ctx.ellipse(0, i.raio * 0.72, i.raio * 0.9, i.raio * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Corpo
+    ctx.fillStyle = i.hitFlash > 0 ? '#ffffff' : (i.congT > 0 ? '#7de8ff' : i.cor);
+    ctx.strokeStyle = i.escudo > 0 ? '#62d8ff' : i.borda;
+    ctx.lineWidth = i.chefe ? 3 : 2;
+    ctx.beginPath(); ctx.arc(0, 0, i.raio, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // Olhos / detalhe expressivo
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(-i.raio * 0.28, -2, i.chefe ? 3 : 2, 0, Math.PI * 2); ctx.arc(i.raio * 0.28, -2, i.chefe ? 3 : 2, 0, Math.PI * 2); ctx.fill();
+    if (i.chefe) {
+      ctx.font = '13px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('👑', 0, -i.raio - 5);
+    } else if (i.tipo === 'blindado') {
+      ctx.strokeStyle = '#e2effc'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, i.raio - 3, -0.7, 0.7); ctx.stroke();
+    } else if (i.tipo === 'xama') {
+      ctx.fillStyle = '#dfffe9';
+      ctx.fillRect(-1.5, -5, 3, 10); ctx.fillRect(-5, -1.5, 10, 3);
+    }
+
+    // Aura de gelo ou queimadura
+    if (i.lentoT > 0) {
+      ctx.strokeStyle = 'rgba(130, 235, 255, 0.75)'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(0, 0, i.raio + 2.5, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (i.queimaT > 0) {
+      ctx.fillStyle = 'rgba(255, 130, 45, 0.8)';
+      ctx.beginPath(); ctx.arc(i.raio * 0.6, -i.raio * 0.6, 3, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Barra de vida
+    const bw = Math.max(20, i.raio * 2.1);
+    const frac = Math.max(0, i.hp / i.hpMax);
+    ctx.fillStyle = 'rgba(0,0,0,0.62)';
+    ctx.fillRect(-bw / 2, -i.raio - 8, bw, 4);
+    ctx.fillStyle = i.chefe ? '#ff5768' : (frac > 0.5 ? '#6cf0a3' : frac > 0.25 ? '#ffd15c' : '#ff5768');
+    ctx.fillRect(-bw / 2, -i.raio - 8, bw * frac, 4);
+    if (i.escudo > 0) {
+      ctx.fillStyle = '#62d8ff';
+      ctx.fillRect(-bw / 2, -i.raio - 10, bw * Math.min(1, i.escudo / (i.hpMax * 0.2)), 2);
+    }
+
+    ctx.restore();
+  }
+}
+
+function desenharProjeteisERaios() {
+  for (const r of J.raios) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, r.t / 0.16);
+    ctx.strokeStyle = r.cor;
+    ctx.lineWidth = r.largura;
+    ctx.beginPath();
+    ctx.moveTo(r.x1, r.y1);
+    if (r.raioEletrico) {
+      const mx = (r.x1 + r.x2) / 2 + (Math.random() - 0.5) * 14;
+      const my = (r.y1 + r.y2) / 2 + (Math.random() - 0.5) * 14;
+      ctx.lineTo(mx, my);
+    }
+    ctx.lineTo(r.x2, r.y2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  for (const pr of J.projeteis) {
+    ctx.save();
+    ctx.fillStyle = pr.cor;
+    if (pr.tipo === 'morteiro') {
+      ctx.beginPath(); ctx.arc(pr.x, pr.y, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ffe585'; ctx.lineWidth = 1.5; ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.arc(pr.x, pr.y, 3.6, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+function desenharParticulasEFlutuantes() {
+  for (const p of J.particulas) {
+    ctx.globalAlpha = Math.max(0, p.t / p.maxT);
+    ctx.fillStyle = p.cor;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  ctx.textAlign = 'center';
+  for (const f of J.flutuantes) {
+    ctx.globalAlpha = Math.max(0, f.t / f.maxT);
+    ctx.font = `800 ${f.tam}px system-ui, sans-serif`;
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    ctx.fillText(f.texto, f.x + 1, f.y + 1);
+    ctx.fillStyle = f.cor;
+    ctx.fillText(f.texto, f.x, f.y);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function desenharClima(bioma) {
+  ctx.save();
+  ctx.fillStyle = bioma.corClima;
+  ctx.strokeStyle = bioma.corClima;
+  for (const c of J.clima) {
+    if (bioma.clima === 'chuva') {
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(c.x - 3, c.y + 9); ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function desenharArrasteEAjuda() {
+  // Mira da Chuva de Brasas
+  if (J.poderArmado === 0 && J.hoverCel) {
+    const p = celParaPx(J.hoverCel.col, J.hoverCel.row);
+    ctx.save();
+    ctx.fillStyle = 'rgba(255, 110, 45, 0.24)';
+    ctx.strokeStyle = '#ff8c42';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.arc(p.x, p.y, 1.95 * CEL, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Torre sendo arrastada
+  if (J.arraste && J.arraste.moveu) {
+    const t = J.torres.find(x => x.id === J.arraste.torreId);
+    if (t) {
+      const cel = pxParaCel(J.arraste.x, J.arraste.y);
+      if (cel && J.celulas[cel.row][cel.col] === 'slot') {
+        const dest = torreEm(cel.col, cel.row);
+        const mergeOk = dest && dest.id !== t.id && dest.tipo === t.tipo && dest.nivel === t.nivel && dest.nivel < NIVEL_MAX;
+        const p = celParaPx(cel.col, cel.row);
+        ctx.save();
+        ctx.strokeStyle = mergeOk ? '#ffd15c' : '#6cf0a3';
+        ctx.fillStyle = mergeOk ? 'rgba(255, 209, 92, 0.25)' : 'rgba(108, 240, 163, 0.18)';
+        ctx.lineWidth = 2.5;
+        roundRect(ctx, p.x - CEL / 2 + 2, p.y - CEL / 2 + 2, CEL - 4, CEL - 4, 8);
+        ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.globalAlpha = 0.92;
+      desenharUmaTorre(J.arraste.x, J.arraste.y - 8, t, true);
+      ctx.restore();
+    }
+  }
+}
+
+function roundRect(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
+// =====================================================================
+// 8. INTERAÇÃO (MOUSE, TOQUE, ARRASTAR PARA FUNDIR E TECLADO)
+// =====================================================================
+function eventoParaMundo(e) {
+  const rect = canvas.getBoundingClientRect();
+  const cx = (e.clientX - rect.left - offX) / escalaTela;
+  const cy = (e.clientY - rect.top - offY) / escalaTela;
+  return { x: cx, y: cy };
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (J.tela !== 'jogando') return;
+  Som.desbloquear();
+  canvas.setPointerCapture(e.pointerId);
+  const pt = eventoParaMundo(e);
+  const cel = pxParaCel(pt.x, pt.y);
+  J.hoverCel = cel;
+
+  // Poder Chuva de Brasas armado
+  if (J.poderArmado === 0) {
+    acionarPoder(0, pt.x, pt.y);
+    return;
+  }
+
+  if (!cel) { J.torreSelId = null; atualizarInspetor(); return; }
+  const t = torreEm(cel.col, cel.row);
+
+  if (t) {
+    J.arraste = { torreId: t.id, x: pt.x, y: pt.y, iniX: pt.x, iniY: pt.y, moveu: false };
+    J.torreSelId = t.id;
+    J.torreArmada = null;
+    atualizarBarraTorres();
+    atualizarInspetor();
+  } else if (J.celulas[cel.row][cel.col] === 'slot') {
+    if (J.torreArmada) {
+      construirDireta(cel.col, cel.row, J.torreArmada);
+    } else {
+      J.torreSelId = null;
+      atualizarInspetor();
+    }
+  } else {
+    J.torreSelId = null;
+    atualizarInspetor();
+  }
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if (J.tela !== 'jogando') return;
+  const pt = eventoParaMundo(e);
+  J.hoverCel = pxParaCel(pt.x, pt.y);
+  if (J.arraste) {
+    J.arraste.x = pt.x;
+    J.arraste.y = pt.y;
+    if (!J.arraste.moveu && Math.hypot(pt.x - J.arraste.iniX, pt.y - J.arraste.iniY) > 10) {
+      J.arraste.moveu = true;
+    }
+  }
+});
+
+canvas.addEventListener('pointerup', (e) => {
+  if (!J.arraste) return;
+  const a = J.arraste;
+  J.arraste = null;
+  if (!a.moveu) return;
+
+  const orig = J.torres.find(t => t.id === a.torreId);
+  const cel = pxParaCel(a.x, a.y);
+  if (!orig || !cel || J.celulas[cel.row][cel.col] !== 'slot') return;
+
+  const dest = torreEm(cel.col, cel.row);
+  if (!dest) {
+    // Reposiciona para espaço livre
+    orig.col = cel.col; orig.row = cel.row;
+    orig.pulso = 0.7;
+    recalcularBuffs();
+    Som.construir();
+  } else if (dest.id !== orig.id) {
+    if (dest.tipo === orig.tipo && dest.nivel === orig.nivel && dest.nivel < NIVEL_MAX) {
+      fundirTorres(orig, dest);
+    } else {
+      // Troca de posição tática!
+      const tc = orig.col, tr = orig.row;
+      orig.col = dest.col; orig.row = dest.row;
+      dest.col = tc; dest.row = tr;
+      orig.pulso = 0.6; dest.pulso = 0.6;
+      recalcularBuffs();
+      Som.construir();
+    }
+  }
+  atualizarInspetor();
+});
+
+canvas.addEventListener('pointercancel', () => { J.arraste = null; });
+
+// Tela cheia no primeiro toque no celular (conforme roteiro do App Instalável)
+let pediuTelaCheia = false;
+window.addEventListener('touchend', () => {
+  if (pediuTelaCheia) return;
+  const instalado = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
+  if (instalado || !document.documentElement.requestFullscreen) { pediuTelaCheia = true; return; }
+  pediuTelaCheia = true;
+  document.documentElement.requestFullscreen().catch(() => {});
+}, { passive: true });
+document.addEventListener('fullscreenchange', () => setTimeout(redimensionarCanvas, 80));
+window.addEventListener('resize', redimensionarCanvas);
+
+// Atalhos de teclado (PC)
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'm' || e.key === 'M') { alternarSom(); return; }
+  if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
+    if (J.tela === 'jogando') {
+      if (J.poderArmado >= 0 || J.torreArmada) { J.poderArmado = -1; J.torreArmada = null; atualizarBarraTorres(); atualizarBotoesAcao(); }
+      else abrirPausa();
+    } else if (J.tela === 'pausa') {
+      fecharOverlays(); J.tela = 'jogando';
+    }
+    return;
+  }
+  if (J.tela !== 'jogando') return;
+  if (e.key >= '1' && e.key <= '5') {
+    const tipo = TORRE_ORDEM[Number(e.key) - 1];
+    J.torreArmada = J.torreArmada === tipo ? null : tipo;
+    J.poderArmado = -1;
+    atualizarBarraTorres();
+  } else if (e.key === 'i' || e.key === 'I') {
+    invocarAleatoria();
+  } else if (e.key === 'q' || e.key === 'Q') {
+    clicarPoder(0);
+  } else if (e.key === 'w' || e.key === 'W') {
+    clicarPoder(1);
+  } else if (e.key === 'e' || e.key === 'E') {
+    clicarPoder(2);
+  } else if (e.key === 'Enter') {
+    iniciarProximaOnda();
+  } else if (e.key === ' ') {
+    e.preventDefault();
+    alternarVelocidade();
+  }
+});
+
+// =====================================================================
+// 9. INTERFACE, OVERLAYS E CONTROLES DOM
+// =====================================================================
+function abrirOverlay(id) {
+  document.querySelectorAll('.overlay').forEach(o => o.classList.remove('ativo'));
+  const el = document.getElementById(id);
+  if (el) el.classList.add('ativo');
+}
+function fecharOverlays() {
+  document.querySelectorAll('.overlay').forEach(o => o.classList.remove('ativo'));
+}
+
+function alternarSom() {
+  Som.setMudo(!Som.mudo);
+  dadosCfg.mudo = Som.mudo;
+  gravarJSON(STORAGE.config, dadosCfg);
+  const ico = Som.mudo ? '🔇' : '🔊';
+  document.getElementById('btn-som').textContent = ico;
+  document.getElementById('btn-som-menu').textContent = ico;
+}
+
+function alternarVelocidade() {
+  J.velocidade = J.velocidade === 1 ? 2 : 1;
+  const b = document.getElementById('btn-vel');
+  b.textContent = J.velocidade + '×';
+  b.classList.toggle('ativo', J.velocidade > 1);
+}
+
+function clicarPoder(idx) {
+  if (J.tela !== 'jogando') return;
+  const p = J.poderes[idx];
+  if (p.cd > 0) return;
+  if (idx === 0) {
+    J.poderArmado = J.poderArmado === 0 ? -1 : 0;
+    J.torreArmada = null;
+    if (J.poderArmado === 0) mostrarBanner('Toque no mapa para lançar Chuva de Brasas!', 1.8);
+    atualizarBarraTorres();
+    atualizarBotoesAcao();
+  } else {
+    acionarPoder(idx);
+  }
+}
+
+function montarBarraTorres() {
+  const bar = document.getElementById('barra-torres');
+  bar.innerHTML = '';
+  for (const id of TORRE_ORDEM) {
+    const def = TORRES_DEF[id];
+    const b = document.createElement('button');
+    b.className = 'btn-torre';
+    b.dataset.tipo = id;
+    b.innerHTML = `<span class="t-ico">${def.ico}</span><span class="t-nome">${def.nome}</span><span class="t-preco">${def.preco}g</span>`;
+    b.addEventListener('click', () => {
+      if (J.tela !== 'jogando') return;
+      Som.desbloquear();
+      J.torreArmada = J.torreArmada === id ? null : id;
+      J.poderArmado = -1;
+      if (J.torreArmada) mostrarBanner(`Toque num espaço claro para construir ${def.nome}`, 1.5);
+      atualizarBarraTorres();
+      atualizarBotoesAcao();
+    });
+    bar.appendChild(b);
+  }
+}
+
+function atualizarBarraTorres() {
+  document.querySelectorAll('.btn-torre').forEach(b => {
+    const id = b.dataset.tipo;
+    const preco = precoTorre(id);
+    b.querySelector('.t-preco').textContent = preco + 'g';
+    b.classList.toggle('sel', J.torreArmada === id);
+    b.classList.toggle('sem-ouro', J.ouro < preco);
+  });
+}
+
+function atualizarHUD() {
+  document.getElementById('hud-ouro').textContent = Math.floor(J.ouro);
+  document.getElementById('hud-vidas').textContent = J.vidas;
+  document.getElementById('hud-onda').textContent = J.modo === 'infinito' ? `${Math.max(1, J.ondaIdx)} ∞` : `${Math.max(1, J.ondaIdx)}/${J.totalOndas}`;
+  document.getElementById('preco-invocar').textContent = precoInvocar() + 'g';
+  document.getElementById('btn-invocar').disabled = J.ouro < precoInvocar() || listarSlotsLivres().length === 0;
+  atualizarBarraTorres();
+  atualizarBotoesAcao();
+}
+
+function atualizarBotoesAcao() {
+  for (let i = 0; i < 3; i++) {
+    const p = J.poderes[i];
+    const btn = document.getElementById('btn-p' + i);
+    const cdEl = document.getElementById('cd-p' + i);
+    const pronto = p.cd <= 0;
+    btn.disabled = !pronto;
+    btn.classList.toggle('pronto', pronto && J.poderArmado !== i);
+    btn.classList.toggle('armado', J.poderArmado === i);
+    cdEl.textContent = p.ativo > 0 ? `${Math.ceil(p.ativo)}s ✨` : (pronto ? 'Pronto' : `${Math.ceil(p.cd)}s`);
+  }
+
+  const btnOnda = document.getElementById('btn-onda');
+  const txt = document.getElementById('onda-txt');
+  const sub = document.getElementById('onda-sub');
+  if (J.emOnda) {
+    btnOnda.disabled = true;
+    btnOnda.classList.remove('ativo');
+    txt.textContent = '⚔️ Em luta';
+    sub.textContent = `${J.inimigos.length + J.filaSpawn.length} rest.`;
+  } else {
+    btnOnda.disabled = false;
+    btnOnda.classList.add('ativo');
+    txt.textContent = J.ondaIdx === 0 ? '▶ Iniciar' : '▶ Próxima';
+    sub.textContent = J.ondaIdx === 0 ? 'Onda 1' : (J.autoOndaTimer > 0 ? `em ${Math.ceil(J.autoOndaTimer)}s` : 'Pronta');
+  }
+}
+
+function atualizarBarraChefe() {
+  const chefe = J.inimigos.find(i => i.chefe);
+  const el = document.getElementById('barra-chefe');
+  if (chefe) {
+    el.classList.add('ver');
+    document.getElementById('chefe-nome').textContent = `👑 ${chefe.nome}`;
+    document.getElementById('chefe-fill').style.width = `${Math.max(0, (chefe.hp / chefe.hpMax) * 100)}%`;
+  } else {
+    el.classList.remove('ver');
+  }
+}
+
+function atualizarInspetor() {
+  const el = document.getElementById('inspetor');
+  const t = J.torres.find(x => x.id === J.torreSelId);
+  if (!t || J.tela !== 'jogando') { el.classList.remove('ver'); return; }
+  const def = TORRES_DEF[t.tipo];
+  const st = statsTorre(t);
+  const venda = Math.max(15, Math.round(t.investido * 0.75));
+  document.getElementById('insp-nome').textContent = `${def.ico} ${def.nome}`;
+  document.getElementById('insp-nv').textContent = t.nivel >= NIVEL_MAX ? 'Nv 5 ★' : `Nv ${t.nivel}`;
+  document.getElementById('insp-stats').textContent = `Dano ${Math.round(st.dano)} · ${st.cad.toFixed(1)}/s · Alc. ${st.alcCel.toFixed(1)}`;
+  const nomesAlvo = { primeiro: '🎯 Primeiro', forte: '💪 Forte', perto: '📍 Perto' };
+  document.getElementById('btn-alvo').textContent = nomesAlvo[t.alvoModo];
+  document.getElementById('btn-vender').textContent = `Vender +${venda}g`;
+  el.classList.add('ver');
+}
+
+function atualizarPainelLateral() {
+  if (!J.fase) return;
+  document.getElementById('lat-fase').innerHTML = `<b>${J.bioma.ico} ${J.fase.nome}</b><br>${J.bioma.nome} · ${J.modo === 'infinito' ? 'Sobrevivência Infinita' : J.modo === 'diario' ? 'Desafio Diário' : 'Campanha'}`;
+  const lm = document.getElementById('lat-mod');
+  if (J.modDiario) {
+    lm.style.display = 'block';
+    lm.innerHTML = `<div class="diario-mod"><b>${J.modDiario.nome}:</b> ${J.modDiario.desc}</div>`;
+  } else {
+    lm.style.display = 'none';
+  }
+
+  const rl = document.getElementById('lat-reliquias');
+  if (!J.reliquias.length) {
+    rl.innerHTML = '<span class="dica-item">Desbloqueada a cada 3 ondas.</span>';
+  } else {
+    rl.innerHTML = '';
+    for (const id of J.reliquias) {
+      const r = RELIQUIAS.find(x => x.id === id);
+      if (!r) continue;
+      const s = document.createElement('span');
+      s.className = 'rel-tag';
+      s.textContent = `${r.ico} ${r.nome}`;
+      s.title = r.desc;
+      rl.appendChild(s);
+    }
+  }
+}
+
+function atualizarMenu() {
+  const totalEst = Object.values(dadosProg.estrelas).reduce((a, b) => a + b, 0);
+  document.getElementById('stat-estrelas').textContent = `${totalEst}/${FASES.length * 3}`;
+  document.getElementById('stat-streak').textContent = dadosDia.streak || 0;
+  document.getElementById('stat-infinito').textContent = dadosInf.melhorOnda || 0;
+
+  const d = obterDesafioDiario();
+  const feitoHoje = dadosDia.ultimaData === d.data;
+  document.getElementById('sub-diario').textContent = `${feitoHoje ? '✅ Concluído · ' : ''}${d.mod.nome} (${d.faseBase.nome})`;
+  document.getElementById('btn-som').textContent = Som.mudo ? '🔇' : '🔊';
+  document.getElementById('btn-som-menu').textContent = Som.mudo ? '🔇' : '🔊';
+}
+
+function abrirCampanha() {
+  const cont = document.getElementById('lista-biomas');
+  cont.innerHTML = '';
+  for (const bId of Object.keys(BIOMAS)) {
+    const b = BIOMAS[bId];
+    const fases = FASES.filter(f => f.bioma === bId);
+    const bloco = document.createElement('div');
+    bloco.className = 'bioma-bloco';
+    const estBioma = fases.reduce((s, f) => s + (dadosProg.estrelas[f.id] || 0), 0);
+    bloco.innerHTML = `<div class="bioma-cab"><span>${b.ico} ${b.nome}</span><span>★ ${estBioma}/${fases.length * 3}</span></div><div class="fases-grid"></div>`;
+    const grid = bloco.querySelector('.fases-grid');
+    for (const f of fases) {
+      const est = dadosProg.estrelas[f.id] || 0;
+      const lib = f.id <= (dadosProg.desbloqueada || 0) || est > 0;
+      const btn = document.createElement('button');
+      btn.className = 'fase-card';
+      btn.disabled = !lib;
+      btn.innerHTML = `<span class="f-num">Fase ${f.id + 1}</span><span class="f-nome">${f.nome}</span><span class="f-est">${lib ? ('★'.repeat(est) + '☆'.repeat(3 - est)) : '🔒'}</span>`;
+      btn.onclick = () => iniciarPartida('campanha', f.id);
+      grid.appendChild(btn);
+    }
+    cont.appendChild(bloco);
+  }
+  J.tela = 'campanha';
+  abrirOverlay('ov-campanha');
+}
+
+function abrirInfinito() {
+  const cont = document.getElementById('lista-infinito');
+  cont.innerHTML = '';
+  Object.keys(BIOMAS).forEach((bId, idx) => {
+    const b = BIOMAS[bId];
+    const rec = (dadosInf.porBioma && dadosInf.porBioma[bId]) || 0;
+    const btn = document.createElement('button');
+    btn.className = 'btn-secundario';
+    btn.innerHTML = `<div><span>${b.ico} ${b.nome}</span><span class="btn-sub">Melhor onda: ${rec} · Chefe: ${b.chefeNome}</span></div><span>›</span>`;
+    btn.onclick = () => iniciarPartida('infinito', idx);
+    cont.appendChild(btn);
+  });
+  J.tela = 'infinito';
+  abrirOverlay('ov-infinito');
+}
+
+function abrirPausa() {
+  J.tela = 'pausa';
+  document.getElementById('pausa-titulo').textContent = J.fase ? J.fase.nome : 'Pausa';
+  document.getElementById('pausa-desc').textContent = `Onda ${Math.max(1, J.ondaIdx)} · ${J.abates} abates · ${J.fusoes} fusões`;
+  abrirOverlay('ov-pausa');
+}
+
+function irParaMenu() {
+  J.tela = 'menu';
+  J.torreSelId = null;
+  atualizarInspetor();
+  atualizarMenu();
+  abrirOverlay('ov-menu');
+}
+
+// Eventos dos botões
+document.getElementById('btn-invocar').onclick = invocarAleatoria;
+document.getElementById('btn-onda').onclick = iniciarProximaOnda;
+document.getElementById('btn-vel').onclick = alternarVelocidade;
+document.getElementById('btn-som').onclick = alternarSom;
+document.getElementById('btn-som-menu').onclick = alternarSom;
+document.getElementById('btn-pausa').onclick = () => { if (J.tela === 'jogando') abrirPausa(); };
+document.getElementById('btn-p0').onclick = () => clicarPoder(0);
+document.getElementById('btn-p1').onclick = () => clicarPoder(1);
+document.getElementById('btn-p2').onclick = () => clicarPoder(2);
+
+document.getElementById('btn-alvo').onclick = () => {
+  const t = J.torres.find(x => x.id === J.torreSelId);
+  if (!t) return;
+  const modos = ['primeiro', 'forte', 'perto'];
+  t.alvoModo = modos[(modos.indexOf(t.alvoModo) + 1) % modos.length];
+  atualizarInspetor();
+};
+document.getElementById('btn-vender').onclick = venderSelecionada;
+document.getElementById('btn-fechar-insp').onclick = () => { J.torreSelId = null; atualizarInspetor(); };
+
+document.getElementById('btn-jogar-campanha').onclick = abrirCampanha;
+document.getElementById('btn-jogar-diario').onclick = () => iniciarPartida('diario', 0);
+document.getElementById('btn-jogar-infinito').onclick = abrirInfinito;
+document.getElementById('btn-voltar-camp').onclick = irParaMenu;
+document.getElementById('btn-voltar-inf').onclick = irParaMenu;
+document.getElementById('btn-retomar').onclick = () => { fecharOverlays(); J.tela = 'jogando'; };
+document.getElementById('btn-reiniciar-pausa').onclick = () => iniciarPartida(J.modo, J.faseIdx);
+document.getElementById('btn-menu-pausa').onclick = irParaMenu;
+document.getElementById('btn-menu-fim').onclick = irParaMenu;
+
+document.getElementById('btn-guia-menu').onclick = () => { J.telaAntesGuia = 'menu'; abrirOverlay('ov-guia'); };
+document.getElementById('btn-guia-pausa').onclick = () => { J.telaAntesGuia = 'pausa'; abrirOverlay('ov-guia'); };
+document.getElementById('btn-fechar-guia').onclick = () => abrirOverlay(J.telaAntesGuia === 'pausa' ? 'ov-pausa' : 'ov-menu');
+
+// =====================================================================
+// 10. INICIALIZAÇÃO E LOOP PRINCIPAL
+// =====================================================================
+montarBarraTorres();
+atualizarMenu();
+redimensionarCanvas();
+
+if (location.hash === '#teste') {
+  window.bastiao = { J, FASES, BIOMAS, TORRES_DEF, iniciarPartida, invocarAleatoria, construirDireta, fundirTorres, iniciarProximaOnda };
+}
+
+let ultimoT = performance.now();
+function loop(agora) {
+  const dt = Math.min(0.1, (agora - ultimoT) / 1000);
+  ultimoT = agora;
+  atualizar(dt);
+  desenhar();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
