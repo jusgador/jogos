@@ -21,6 +21,7 @@ Página inicial e jogos, publicados no GitHub Pages: https://jusgador.github.io/
 | Gamão | `gamao/` |
 | Golf Ville | `golfe/` |
 | Bastião do Norte | `bastiao/` |
+| Caderno da Forca | `forca/` |
 
 Cada jogo é desenvolvido direto na sua pasta, num único `index.html`. Os jogos começaram em repositórios próprios, e o histórico de cada um veio junto (`git log --follow asas/index.html`).
 
@@ -81,6 +82,7 @@ Roteiro para uma sessão aberta em `D:\dev\jogos` para criar um jogo novo, do co
   | `gamao-` | Gamão |
   | `golfe-` | Golf Ville |
   | `bastiao-` | Bastião do Norte |
+  | `forca-` | Caderno da Forca |
 
 ### 2. O arquivo do jogo
 

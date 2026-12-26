@@ -1,0 +1,1781 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icone-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#3a2312">
+<title>Caderno da Forca</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #222630;
+    --ink-soft: #4e5568;
+    --pencil: #3a3d45;
+    --paper: #f5efe0;
+    --line-blue: rgba(88, 134, 194, 0.28);
+    --margin-red: rgba(212, 82, 82, 0.34);
+    --hit-bg: rgba(94, 214, 152, 0.48);
+    --hit-border: #257a52;
+    --miss-red: #c9322c;
+    --sticky: #f7e48b;
+    --sticky-shadow: rgba(48, 32, 12, 0.22);
+    --tape: rgba(235, 224, 193, 0.88);
+    --font-hand: 'Patrick Hand', 'Comic Sans MS', 'Segoe Print', cursive, sans-serif;
+    --font-title: 'Caveat', 'Patrick Hand', 'Segoe Print', cursive, sans-serif;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: #23150b; color: var(--ink); font-family: var(--font-hand);
+    touch-action: manipulation;
+  }
+
+  /* ===== STAGE & BLENDER 3D DESK BACKDROP ===== */
+  #stage {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center, #3b2413 0%, #1c1008 100%);
+    transition: background .6s ease;
+    overflow: hidden;
+  }
+  body.hard #stage {
+    background: radial-gradient(ellipse at center, #141926 0%, #070a12 100%);
+  }
+
+  /* 16:9 locked container that scales to fit desktop/landscape cleanly */
+  #desk-frame {
+    position: relative;
+    width: min(100vw, calc(100dvh * 16 / 9));
+    height: min(100dvh, calc(100vw * 9 / 16));
+    overflow: hidden;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.65);
+    will-change: transform;
+    transition: transform .18s ease-out;
+  }
+
+  .desk-img {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; pointer-events: none;
+    transition: opacity .55s ease;
+  }
+  #img-dia { opacity: 1; }
+  #img-noite { opacity: 0; }
+  body.hard #img-noite { opacity: 1; }
+
+  /* ===== NOTEBOOK PAGE OVERLAY (Aligned to Blender PAGE_RECT) ===== */
+  #page-wrap {
+    position: absolute;
+    left: 16.169%;
+    top: 8.792%;
+    width: 57.346%;
+    height: 81.463%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 3px;
+  }
+
+  /* Crisp ruled notebook lines + red margin blended onto Blender's shaded paper */
+  #page-rules {
+    position: absolute; inset: 0; pointer-events: none;
+    background-image:
+      linear-gradient(to right, transparent 8.2%, var(--margin-red) 8.2%, var(--margin-red) calc(8.2% + 1.5px), transparent calc(8.2% + 1.5px)),
+      repeating-linear-gradient(to bottom, transparent 0, transparent 27px, var(--line-blue) 27px, var(--line-blue) 28.2px);
+    background-position: 0 0, 0 22px;
+    mix-blend-mode: multiply;
+    opacity: 0.92;
+  }
+
+  /* Mobile spiral rings (hidden on desktop because Blender renders real 3D rings!) */
+  #mobile-spiral { display: none; }
+
+  /* Page flip animation layer */
+  #page-content {
+    position: relative; z-index: 2;
+    flex: 1; display: flex; flex-direction: column;
+    padding: 1.6% 2.6% 1.8% 3.2%;
+    min-height: 0;
+    transform-origin: left center;
+  }
+  #page-content.flip-out {
+    animation: pageFlipOut .26s ease-in forwards;
+  }
+  #page-content.flip-in {
+    animation: pageFlipIn .30s ease-out forwards;
+  }
+  @keyframes pageFlipOut {
+    0% { opacity: 1; transform: perspective(1200px) rotateY(0deg); }
+    100% { opacity: 0; transform: perspective(1200px) rotateY(-24deg) translateX(-10px); }
+  }
+  @keyframes pageFlipIn {
+    0% { opacity: 0; transform: perspective(1200px) rotateY(18deg) translateX(8px); }
+    100% { opacity: 1; transform: perspective(1200px) rotateY(0deg); }
+  }
+
+  /* ===== TOP HUD ON NOTEBOOK PAGE ===== */
+  .hud-top {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 8px; flex-shrink: 0; position: relative;
+    padding-bottom: 2px;
+  }
+
+  /* Left: Sticky note category + compact action buttons */
+  .hud-left {
+    display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; min-width: 0;
+  }
+
+  .sticky-note {
+    position: relative;
+    background: linear-gradient(155deg, #fbf0a6 0%, #f4dc76 100%);
+    color: #2b2416;
+    border: 0; border-radius: 2px 2px 2px 10px;
+    padding: 5px 11px 6px 10px;
+    font-family: var(--font-hand);
+    font-size: clamp(13px, 1.45vw, 18px);
+    font-weight: 700; letter-spacing: 0.03em;
+    box-shadow: 2px 3px 6px var(--sticky-shadow), inset 0 -1px 0 rgba(160,120,20,0.22);
+    transform: rotate(-2.2deg);
+    cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px;
+    transition: transform .15s, box-shadow .15s;
+    max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .sticky-note:hover { transform: rotate(-1deg) translateY(-1px); box-shadow: 3px 5px 9px rgba(48,32,12,0.28); }
+  .sticky-note:active { transform: rotate(-2deg) scale(0.97); }
+  .sticky-note svg { width: 16px; height: 16px; flex-shrink: 0; stroke: #3d2e14; fill: none; stroke-width: 2; }
+
+  .mini-btn {
+    background: rgba(255,253,245,0.68);
+    border: 1.5px solid rgba(40,45,60,0.45);
+    border-radius: 6px;
+    color: var(--ink);
+    font-family: var(--font-hand);
+    font-size: clamp(12px, 1.15vw, 15px);
+    font-weight: 700;
+    padding: 3px 7px;
+    cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    transition: background .12s, transform .1s;
+    line-height: 1.1;
+  }
+  .mini-btn:hover { background: rgba(255,253,245,0.95); transform: translateY(-1px); }
+  .mini-btn:active { transform: scale(0.95); }
+  .mini-btn.icon-only { padding: 4px 6px; min-width: 28px; height: 28px; }
+
+  /* Center: Masking tape language badge */
+  .tape-badge {
+    background: var(--tape);
+    border: 1px dashed rgba(120, 102, 68, 0.35);
+    padding: 3px 13px;
+    font-family: var(--font-hand);
+    font-size: clamp(13px, 1.3vw, 17px);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #362e20;
+    transform: rotate(0.8deg);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.09);
+    display: inline-flex; align-items: center; gap: 6px;
+    cursor: pointer; white-space: nowrap;
+  }
+  .tape-badge .lang-pill {
+    display: inline-block;
+    background: #2b354a; color: #fffdf6;
+    padding: 0 6px; border-radius: 4px;
+    font-size: 0.82em; letter-spacing: 0.05em;
+  }
+  .tape-badge .lang-pill.en { background: #1e5b78; }
+  .tape-badge .lang-pill.pt { background: #266a47; }
+
+  /* Right: Mode + Ink Hearts + Controls */
+  .hud-right {
+    display: flex; flex-direction: column; align-items: flex-end; gap: 2px;
+    flex-shrink: 0;
+  }
+  .hud-right-row {
+    display: flex; align-items: center; gap: 5px;
+  }
+  .diff-tag {
+    font-size: clamp(11px, 1.05vw, 14px);
+    font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+  body.hard .diff-tag { color: #b52b27; }
+
+  .hearts {
+    display: flex; align-items: center; gap: 2px;
+  }
+  .heart-ico {
+    width: clamp(16px, 1.7vw, 22px);
+    height: clamp(16px, 1.7vw, 22px);
+    transition: transform .25s ease;
+  }
+  .heart-ico.pop { animation: heartLose .35s ease; }
+  @keyframes heartLose {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.28) rotate(-8deg); }
+    100% { transform: scale(1); }
+  }
+
+  .streak-mini {
+    font-size: clamp(11px, 1.05vw, 13.5px);
+    color: var(--ink-soft);
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  /* ===== MIDDLE: GALLOWS + MARGIN DOODLE + HINT BANNER ===== */
+  .drawing-zone {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    margin: 2px 0;
+  }
+
+  #margin-doodle {
+    position: absolute;
+    left: 0.5%;
+    bottom: 6%;
+    width: clamp(46px, 6.2vw, 84px);
+    height: clamp(46px, 6.2vw, 84px);
+    opacity: 0.52;
+    pointer-events: none;
+    transform: rotate(-7deg);
+  }
+
+  #gallows-svg {
+    height: 100%;
+    max-height: 250px;
+    width: auto;
+    max-width: 74%;
+    overflow: visible;
+    filter: drop-shadow(0 1px 0 rgba(30,25,15,0.06));
+  }
+
+  /* Animated pencil strokes */
+  .sketch-part {
+    opacity: 0;
+    transition: opacity .1s;
+  }
+  .sketch-part.drawn {
+    opacity: 1;
+  }
+  .sketch-part .s-stroke {
+    stroke-dasharray: 420;
+    stroke-dashoffset: 420;
+  }
+  .sketch-part.drawn .s-stroke {
+    animation: drawPencil .48s cubic-bezier(.25,.75,.35,1) forwards;
+  }
+  @keyframes drawPencil {
+    from { stroke-dashoffset: 420; }
+    to { stroke-dashoffset: 0; }
+  }
+
+  /* Subtle hanging sway on game loss */
+  #stickman-group {
+    transform-box: fill-box;
+    transform-origin: 50% 0%;
+  }
+  #stickman-group.sway {
+    animation: gentleSway 2.4s ease-in-out infinite;
+  }
+  @keyframes gentleSway {
+    0%, 100% { transform: rotate(-2.5deg); }
+    50% { transform: rotate(2.5deg); }
+  }
+  #stickman-group.victory-hop {
+    animation: victoryHop .65s ease-out forwards;
+  }
+  @keyframes victoryHop {
+    0% { transform: translateY(0) scale(1); }
+    45% { transform: translateY(-10px) scale(1.04); }
+    100% { transform: translateY(4px) scale(1); }
+  }
+
+  /* Hint strip right below drawing / right side */
+  #hint-box {
+    position: absolute;
+    right: 1%;
+    top: 6%;
+    max-width: 34%;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 5px;
+    z-index: 4;
+  }
+  .hint-btn {
+    background: rgba(255, 248, 210, 0.85);
+    border: 1.5px solid #8a6c28;
+    border-radius: 16px;
+    padding: 3px 10px;
+    font-family: var(--font-hand);
+    font-size: clamp(12px, 1.15vw, 15px);
+    font-weight: 700; color: #4a370e;
+    cursor: pointer;
+    box-shadow: 1px 2px 4px rgba(0,0,0,0.09);
+    display: inline-flex; align-items: center; gap: 4px;
+    transition: transform .12s, background .15s;
+  }
+  .hint-btn:hover:not(:disabled) { transform: translateY(-1px); background: #fff5bf; }
+  .hint-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+  .hint-note {
+    background: rgba(255, 252, 232, 0.92);
+    border-left: 3px solid #d4a428;
+    padding: 5px 8px;
+    border-radius: 2px 6px 6px 2px;
+    font-size: clamp(11.5px, 1.05vw, 14px);
+    line-height: 1.25;
+    color: #362e1e;
+    box-shadow: 1px 2px 5px rgba(0,0,0,0.1);
+    text-align: left;
+    max-width: 240px;
+    animation: fadeInUp .22s ease;
+  }
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ===== WORD UNDERLINES (ON RULED PAPER) ===== */
+  #word-area {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 6px 6px;
+    min-height: clamp(44px, 6.2vh, 66px);
+  }
+  #word-slots {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: clamp(5px, 0.8vw, 11px);
+    max-width: 98%;
+  }
+  .slot {
+    position: relative;
+    min-width: clamp(20px, 2.7vw, 36px);
+    height: clamp(32px, 4.3vw, 48px);
+    display: flex; align-items: flex-end; justify-content: center;
+    padding-bottom: 3px;
+    font-family: var(--font-hand);
+    font-size: clamp(22px, 3.0vw, 40px);
+    font-weight: 700;
+    line-height: 1;
+    color: var(--ink);
+  }
+  .slot::after {
+    content: '';
+    position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
+    background: var(--ink);
+    border-radius: 3px;
+    transform: rotate(-0.8deg);
+  }
+  .slot:nth-child(even)::after { transform: rotate(0.7deg); }
+  .slot.hyphen { min-width: clamp(12px, 1.5vw, 20px); }
+  .slot.hyphen::after { display: none; }
+  .slot.space { min-width: clamp(14px, 1.8vw, 24px); }
+  .slot.space::after { display: none; }
+  .slot .ch {
+    display: inline-block;
+    animation: letterWrite .24s cubic-bezier(.2,1.4,.4,1);
+  }
+  .slot.missed .ch { color: var(--miss-red); }
+  @keyframes letterWrite {
+    0% { opacity: 0; transform: scale(1.35) translateY(-6px) rotate(-6deg); }
+    100% { opacity: 1; transform: scale(1) translateY(0) rotate(0deg); }
+  }
+  /* Compact scaling for long words (11+ letters) */
+  #word-slots.long .slot {
+    min-width: clamp(16px, 2.0vw, 28px);
+    font-size: clamp(18px, 2.3vw, 31px);
+    height: clamp(27px, 3.5vw, 40px);
+  }
+
+  /* ===== ON-SCREEN HAND-DRAWN KEYBOARD ===== */
+  #keyboard {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: clamp(4px, 0.55vh, 7px);
+    padding: 2px 2px 4px;
+  }
+  .kb-row {
+    display: flex;
+    justify-content: center;
+    gap: clamp(4px, 0.55vw, 8px);
+    width: 100%;
+  }
+  .key-btn {
+    position: relative;
+    width: clamp(28px, 3.6vw, 46px);
+    height: clamp(29px, 3.5vw, 44px);
+    background: rgba(255, 253, 246, 0.52);
+    border: 2px solid #2b303c;
+    border-radius: 6px 8px 7px 6px / 7px 6px 8px 6px;
+    font-family: var(--font-hand);
+    font-size: clamp(16px, 1.85vw, 24px);
+    font-weight: 700;
+    color: var(--ink);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: transform .1s, background .18s, border-color .18s, opacity .18s;
+    padding: 0;
+  }
+  .key-btn:nth-child(3n) { border-radius: 7px 5px 8px 6px / 6px 8px 5px 7px; }
+  .key-btn:nth-child(2n) { transform: rotate(-0.6deg); }
+  .key-btn:nth-child(2n+1) { transform: rotate(0.5deg); }
+  .key-btn:hover:not(:disabled) {
+    background: rgba(255, 249, 206, 0.85);
+    transform: translateY(-2px) scale(1.04);
+  }
+  .key-btn:active:not(:disabled) { transform: scale(0.93); }
+  .key-btn:disabled { cursor: default; }
+
+  /* Correct letter: green highlighter swipe! */
+  .key-btn.hit {
+    background: var(--hit-bg);
+    border-color: var(--hit-border);
+    color: #13462d;
+  }
+  .key-btn.hit::before {
+    content: '';
+    position: absolute; inset: 3px;
+    border-radius: 4px;
+    background: linear-gradient(108deg, rgba(64,205,134,0.38) 0%, rgba(112,226,162,0.55) 100%);
+    transform: rotate(-2deg);
+    pointer-events: none;
+  }
+
+  /* Wrong letter: crisp red ballpoint X! */
+  .key-btn.miss {
+    background: rgba(220, 214, 200, 0.35);
+    border-color: rgba(55, 58, 68, 0.38);
+    color: rgba(40, 44, 54, 0.42);
+  }
+  .key-btn.miss::before,
+  .key-btn.miss::after {
+    content: '';
+    position: absolute;
+    width: 78%; height: 3px;
+    background: var(--miss-red);
+    border-radius: 2px;
+    pointer-events: none;
+  }
+  .key-btn.miss::before { transform: rotate(41deg); animation: slashA .14s ease-out; }
+  .key-btn.miss::after { transform: rotate(-43deg); animation: slashB .16s ease-out; }
+  @keyframes slashA { from { width: 0; } to { width: 78%; } }
+  @keyframes slashB { from { width: 0; } to { width: 78%; } }
+
+  /* ===== MODAL / NOTEBOOK OVERLAYS (Menu, Result, Stats) ===== */
+  .overlay {
+    position: absolute; inset: 0; z-index: 20;
+    background: rgba(26, 20, 14, 0.45);
+    backdrop-filter: blur(2px);
+    display: flex; align-items: center; justify-content: center;
+    padding: 12px;
+    opacity: 0; pointer-events: none;
+    transition: opacity .22s ease;
+  }
+  .overlay.open { opacity: 1; pointer-events: auto; }
+
+  .note-card {
+    position: relative;
+    width: min(94%, 440px);
+    max-height: 95%;
+    overflow-y: auto;
+    background: #fbf6e6;
+    background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 25px, rgba(96,142,200,0.18) 25px, rgba(96,142,200,0.18) 26px);
+    border: 2.5px solid #2b303c;
+    border-radius: 8px 12px 10px 8px;
+    box-shadow: 5px 7px 0 rgba(25, 18, 10, 0.25), 0 18px 40px rgba(0,0,0,0.35);
+    padding: 11px 14px 11px;
+    color: var(--ink);
+    transform: translateY(8px) rotate(-0.4deg);
+    transition: transform .22s ease;
+  }
+  .overlay.open .note-card { transform: translateY(0) rotate(-0.4deg); }
+
+  .card-title {
+    margin: 0 0 4px;
+    font-family: var(--font-title);
+    font-size: clamp(24px, 3.0vw, 32px);
+    line-height: 1;
+    color: #1c2230;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .card-sub {
+    margin: -2px 0 6px; font-size: 13px; color: var(--ink-soft);
+  }
+
+  .opt-group { margin-bottom: 6px; }
+  .opt-label {
+    font-size: 11.5px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--ink-soft); margin-bottom: 3px;
+    display: block;
+  }
+  .seg-row {
+    display: flex; flex-wrap: wrap; gap: 5px;
+  }
+  .seg-btn {
+    flex: 1 1 auto;
+    background: rgba(255,255,255,0.68);
+    border: 1.8px solid #353b4a;
+    border-radius: 7px;
+    padding: 3px 8px;
+    font-family: var(--font-hand);
+    font-size: 14px; font-weight: 700; color: var(--ink);
+    cursor: pointer; transition: all .12s;
+    text-align: center; white-space: nowrap;
+  }
+  .seg-btn:hover { background: #fff9d6; }
+  .seg-btn.active {
+    background: #273147; color: #fffdf5; border-color: #1a2130;
+    box-shadow: 2px 2px 0 rgba(0,0,0,0.18);
+  }
+  .seg-btn.hard-opt.active { background: #a82824; border-color: #701714; }
+
+  .cat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 4px;
+    max-height: 98px;
+    overflow-y: auto;
+    padding: 2px;
+  }
+  .cat-chip {
+    background: rgba(255,255,255,0.62);
+    border: 1.5px solid rgba(45,50,65,0.45);
+    border-radius: 6px;
+    padding: 3px 6px;
+    font-family: var(--font-hand);
+    font-size: 12.5px; font-weight: 700; color: var(--ink);
+    cursor: pointer; text-align: left;
+    display: flex; align-items: center; gap: 4px;
+    transition: all .12s;
+  }
+  .cat-chip:hover { background: #fff7cc; }
+  .cat-chip.active {
+    background: #f5df7a; border-color: #6b5314; color: #2b2108;
+    box-shadow: 1.5px 2px 0 rgba(80,60,10,0.2);
+  }
+
+  .btn-row {
+    display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap;
+  }
+  .btn-primary {
+    flex: 1 1 130px;
+    background: #226a47; color: #fffdf6;
+    border: 2px solid #13412b; border-radius: 8px;
+    padding: 6px 12px; font-family: var(--font-hand);
+    font-size: 17px; font-weight: 700; letter-spacing: 0.03em;
+    cursor: pointer; box-shadow: 2px 3px 0 rgba(19,65,43,0.3);
+    transition: transform .1s, background .12s;
+  }
+  .btn-primary:hover { background: #297d54; transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(1px); }
+
+  .btn-secondary {
+    flex: 0 1 auto;
+    background: rgba(255,253,245,0.85); color: var(--ink);
+    border: 2px solid #383e4d; border-radius: 8px;
+    padding: 6px 11px; font-family: var(--font-hand);
+    font-size: 15px; font-weight: 700; cursor: pointer;
+    transition: transform .1s, background .12s;
+  }
+  .btn-secondary:hover { background: #fff6cc; }
+
+  .result-word {
+    font-family: var(--font-hand);
+    font-size: clamp(26px, 3.6vw, 36px);
+    font-weight: 700; letter-spacing: 0.12em;
+    text-align: center;
+    padding: 6px 10px;
+    margin: 6px 0;
+    background: rgba(247, 228, 139, 0.45);
+    border: 1.5px dashed #8a7230;
+    border-radius: 6px;
+    text-transform: uppercase;
+  }
+  .result-meta {
+    display: flex; flex-direction: column; gap: 5px;
+    font-size: 15px; line-height: 1.3; margin: 8px 0;
+  }
+  .result-def {
+    background: rgba(255,255,255,0.65);
+    border-left: 3px solid #3c6ea8;
+    padding: 6px 9px; border-radius: 0 6px 6px 0;
+  }
+  .result-trans {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-weight: 700; color: #245c42;
+  }
+  .stats-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+    margin: 7px 0 2px;
+  }
+  .stat-box {
+    background: rgba(255,255,255,0.68);
+    border: 1.5px solid rgba(45,50,65,0.35);
+    border-radius: 6px; padding: 4px 4px; text-align: center;
+  }
+  .stat-val { font-size: 18px; font-weight: 700; line-height: 1.1; }
+  .stat-lbl { font-size: 11px; color: var(--ink-soft); }
+
+  /* Toast message on paper */
+  #toast {
+    position: absolute; left: 50%; bottom: 14px; z-index: 30;
+    transform: translateX(-50%) translateY(16px);
+    background: #232836; color: #fffdf5;
+    padding: 5px 14px; border-radius: 16px;
+    font-size: 14.5px; font-weight: 700;
+    opacity: 0; pointer-events: none;
+    transition: opacity .2s, transform .2s;
+    white-space: nowrap;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ===== MOBILE PORTRAIT ADAPTATION (Full-screen spiral notebook page!) ===== */
+  @media (max-aspect-ratio: 11/10), (max-width: 760px) {
+    #desk-frame {
+      width: 100vw; height: 100dvh;
+      box-shadow: none;
+    }
+    .desk-img { display: none; }
+    #page-wrap {
+      left: 0; top: 0; width: 100%; height: 100%;
+      border-radius: 0;
+      background: linear-gradient(155deg, #f8f3e5 0%, #efe6d1 100%);
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      padding-left: max(22px, env(safe-area-inset-left));
+      padding-right: env(safe-area-inset-right);
+    }
+    body.hard #page-wrap {
+      background: radial-gradient(circle at 75% 18%, #f2e4c4 0%, #dfd0b0 65%, #c7b696 100%);
+    }
+    #page-rules {
+      background-image:
+        linear-gradient(to right, transparent 38px, var(--margin-red) 38px, var(--margin-red) 39.5px, transparent 39.5px),
+        repeating-linear-gradient(to bottom, transparent 0, transparent 28px, var(--line-blue) 28px, var(--line-blue) 29.2px);
+    }
+    #mobile-spiral {
+      display: flex; flex-direction: column; justify-content: space-evenly;
+      position: absolute; left: 0; top: 0; bottom: 0; width: 24px;
+      background: linear-gradient(to right, #1f3352 0%, #2b446b 55%, transparent 56%);
+      z-index: 5; pointer-events: none; padding: 14px 0;
+    }
+    .m-ring {
+      width: 22px; height: 9px; margin-left: 1px;
+      border-radius: 6px;
+      background: linear-gradient(to bottom, #e8edf2 0%, #8b949e 48%, #4b525c 100%);
+      box-shadow: 0 2px 3px rgba(0,0,0,0.35);
+      position: relative;
+    }
+    .m-ring::after {
+      content: ''; position: absolute; right: -3px; top: 1px;
+      width: 7px; height: 7px; border-radius: 50%;
+      background: #23201b; box-shadow: inset 0 1px 2px rgba(0,0,0,0.7);
+    }
+    #page-content {
+      padding: 10px 10px 12px 10px;
+    }
+    .sticky-note { font-size: 15px; padding: 5px 10px; }
+    .tape-badge { font-size: 13.5px; padding: 3px 9px; }
+    .heart-ico { width: 19px; height: 19px; }
+    #gallows-svg { max-height: 230px; max-width: 82%; }
+    #margin-doodle { width: 46px; height: 46px; left: 4px; opacity: 0.42; }
+    #hint-box { max-width: 44%; top: 2px; right: 2px; }
+    .slot { min-width: 24px; height: 38px; font-size: 28px; }
+    #word-slots.long .slot { min-width: 18px; height: 32px; font-size: 22px; }
+    .key-btn {
+      width: calc((100% - 36px) / 9);
+      max-width: 44px;
+      height: clamp(38px, 6.2vh, 48px);
+      font-size: 20px;
+    }
+    #keyboard.qwerty .key-btn {
+      width: calc((100% - 40px) / 10);
+      font-size: 18px;
+    }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="desk-frame">
+    <!-- Blender 5.3 Cycles 3D Renders -->
+    <img id="img-dia" class="desk-img" src="./mesa-dia.webp" alt="" decoding="async">
+    <img id="img-noite" class="desk-img" src="./mesa-noite.webp" alt="" decoding="async">
+
+    <div id="page-wrap">
+      <div id="page-rules" aria-hidden="true"></div>
+      <div id="mobile-spiral" aria-hidden="true"></div>
+
+      <div id="page-content">
+        <!-- TOP HUD -->
+        <header class="hud-top">
+          <div class="hud-left">
+            <button class="mini-btn" id="btn-home" title="Voltar aos Jogos">← Jogos</button>
+            <button class="sticky-note" id="btn-cat-menu" title="Trocar categoria ou modo">
+              <svg id="cat-icon-svg" viewBox="0 0 24 24"></svg>
+              <span id="hud-cat-label">Carregando…</span>
+            </button>
+          </div>
+
+          <button class="tape-badge" id="btn-lang-menu" title="Configurar idioma e modo">
+            <span id="hud-lang-mode">PT / EN</span>
+            <span class="lang-pill pt" id="hud-word-lang">PT</span>
+          </button>
+
+          <div class="hud-right">
+            <div class="hud-right-row">
+              <span class="diff-tag" id="hud-diff">NORMAL</span>
+              <button class="mini-btn icon-only" id="btn-sound" title="Som ligado/desligado" aria-label="Som">🔊</button>
+              <button class="mini-btn icon-only" id="btn-menu" title="Menu e Opções (Esc)" aria-label="Menu">☰</button>
+            </div>
+            <div class="hearts" id="hud-hearts" aria-label="Tentativas restantes"></div>
+            <div class="streak-mini">
+              <span id="hud-streak">🔥 0</span>
+              <span>•</span>
+              <span id="hud-score">0 pts</span>
+            </div>
+          </div>
+        </header>
+
+        <!-- MIDDLE: SKETCHBOOK GALLOWS & FACELESS PENCIL STICKMAN -->
+        <section class="drawing-zone">
+          <svg id="margin-doodle" viewBox="0 0 80 80" aria-hidden="true"></svg>
+
+          <svg id="gallows-svg" viewBox="0 0 280 215" role="img" aria-label="Desenho da forca no caderno">
+            <defs>
+              <!-- Subtle hand-drawn graphite/pencil paper-tooth wobble -->
+              <filter id="pencilTex" x="-8%" y="-8%" width="116%" height="116%">
+                <feTurbulence type="fractalNoise" baseFrequency="0.065" numOctaves="3" seed="7" result="noise"/>
+                <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.65" xChannelSelector="R" yChannelSelector="G"/>
+              </filter>
+              <!-- Hatching pattern for shaded wood and pencil head shading -->
+              <pattern id="woodHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(28)">
+                <line x1="0" y1="0" x2="0" y2="6" stroke="#8c5a2b" stroke-width="1.1" stroke-opacity="0.32"/>
+              </pattern>
+              <pattern id="graphiteHatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)">
+                <line x1="0" y1="0" x2="0" y2="5" stroke="#2c303a" stroke-width="1" stroke-opacity="0.28"/>
+              </pattern>
+            </defs>
+
+            <!-- Soft colored-pencil background scribble aura -->
+            <ellipse cx="145" cy="118" rx="92" ry="74" fill="#d9c6a3" fill-opacity="0.16" filter="url(#pencilTex)"/>
+
+            <!-- Ground line & sketchy grass tufts -->
+            <g filter="url(#pencilTex)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M 28 194 Q 100 190 198 195" stroke="#363a45" stroke-width="2.6"/>
+              <path d="M 38 197 Q 108 193 185 198" stroke="#363a45" stroke-width="1.2" opacity="0.55"/>
+              <!-- Little grass blades -->
+              <path d="M 52 193 L 48 184 M 55 193 L 57 183 M 114 193 L 111 185 M 118 193 L 122 186" stroke="#4d7a47" stroke-width="1.8" opacity="0.72"/>
+
+              <!-- Wooden Gallows (hand-sketched with warm brown pencil shading + double ink outlines) -->
+              <!-- Upright post fill & outline -->
+              <path d="M 74 192 L 76 32 L 88 31 L 87 192 Z" fill="#b88450" fill-opacity="0.34"/>
+              <path d="M 74 192 L 76 32 L 88 31 L 87 192 Z" fill="url(#woodHatch)"/>
+              <path d="M 74 192 L 76 31 M 88 31 L 87 193 M 72 192 L 90 192" stroke="#272b35" stroke-width="2.5"/>
+              <path d="M 75 188 L 77 35 M 86 35 L 86 189" stroke="#272b35" stroke-width="1.1" opacity="0.55"/>
+
+              <!-- Top beam -->
+              <path d="M 64 33 L 182 28 L 181 39 L 65 42 Z" fill="#b88450" fill-opacity="0.34"/>
+              <path d="M 64 33 L 182 28 L 181 39 L 65 42 Z" fill="url(#woodHatch)"/>
+              <path d="M 64 33 L 183 28 L 182 39 L 64 42 Z" stroke="#272b35" stroke-width="2.5"/>
+              <path d="M 67 35 L 179 31" stroke="#272b35" stroke-width="1" opacity="0.5"/>
+
+              <!-- Diagonal support brace -->
+              <path d="M 87 72 L 118 40 L 127 40 L 87 83 Z" fill="#b88450" fill-opacity="0.32"/>
+              <path d="M 87 72 L 118 40 M 127 40 L 87 83" stroke="#272b35" stroke-width="2.3"/>
+
+              <!-- Base triangular feet -->
+              <path d="M 55 192 L 75 168 L 75 192 Z M 87 168 L 106 192 L 87 192 Z" fill="#b88450" fill-opacity="0.28"/>
+              <path d="M 55 192 L 75 168 M 87 168 L 106 192" stroke="#272b35" stroke-width="2.2"/>
+
+              <!-- Nails / joint dots -->
+              <circle cx="81" cy="36" r="1.8" fill="#272b35"/>
+              <circle cx="82" cy="76" r="1.4" fill="#272b35"/>
+
+              <!-- Sketchy braided rope -->
+              <path d="M 164 36 C 165 46 163 54 164 65" stroke="#6c5234" stroke-width="2.6"/>
+              <path d="M 162 39 L 166 43 M 162 45 L 166 49 M 162 51 L 166 55" stroke="#3b2b18" stroke-width="1.2"/>
+              <!-- Knot at top beam -->
+              <path d="M 160 28 L 168 38 M 164 28 L 171 37" stroke="#5c4428" stroke-width="2"/>
+            </g>
+
+            <!-- FACELESS ARTISTIC PENCIL STICKMAN ("traço e bola" trabalhado, sem olhos nem boca!) -->
+            <g id="stickman-group" filter="url(#pencilTex)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <!-- PART 1: HEAD (Shaded sketchy circle, double graphite line, NO eyes/mouth) -->
+              <g id="part-head" class="sketch-part">
+                <circle cx="164" cy="83" r="17" fill="#fdfaf0" fill-opacity="0.72"/>
+                <!-- Subtle graphite shading crescent on lower-right side of head -->
+                <path d="M 176 72 A 16.5 16.5 0 0 1 153 96 A 14 14 0 0 0 176 72 Z" fill="url(#graphiteHatch)"/>
+                <path class="s-stroke" d="M 164 66 C 174 66 182 73 181 83 C 181 93 173 101 163 100 C 153 100 146 92 147 82 C 147 72 155 65 166 66" stroke="#20242e" stroke-width="3.2"/>
+                <path class="s-stroke" d="M 162 67 C 173 66 180 74 180 84 C 179 93 171 99 162 99 C 153 99 148 91 148 82" stroke="#20242e" stroke-width="1.2" opacity="0.58"/>
+              </g>
+
+              <!-- PART 2: TORSO (Expressive double-sketched spine line + shoulder tick) -->
+              <g id="part-body" class="sketch-part">
+                <path class="s-stroke" d="M 164 100 C 163 114 165 130 164 149" stroke="#20242e" stroke-width="3.5"/>
+                <path class="s-stroke" d="M 166 102 C 165 116 167 131 165 148" stroke="#20242e" stroke-width="1.3" opacity="0.52"/>
+              </g>
+
+              <!-- PART 3: LEFT ARM (Jointed expressive stick arm) -->
+              <g id="part-arm-l" class="sketch-part">
+                <path class="s-stroke" d="M 164 111 Q 150 118 139 131" stroke="#20242e" stroke-width="3.2"/>
+                <path class="s-stroke" d="M 162 113 Q 151 120 141 132" stroke="#20242e" stroke-width="1.1" opacity="0.5"/>
+              </g>
+
+              <!-- PART 4: RIGHT ARM -->
+              <g id="part-arm-r" class="sketch-part">
+                <path class="s-stroke" d="M 165 111 Q 179 119 189 132" stroke="#20242e" stroke-width="3.2"/>
+                <path class="s-stroke" d="M 166 113 Q 178 121 187 133" stroke="#20242e" stroke-width="1.1" opacity="0.5"/>
+              </g>
+
+              <!-- PART 5: LEFT LEG (with subtle foot flick) -->
+              <g id="part-leg-l" class="sketch-part">
+                <path class="s-stroke" d="M 164 148 Q 155 164 147 179 L 140 180" stroke="#20242e" stroke-width="3.3"/>
+                <path class="s-stroke" d="M 163 151 Q 156 165 149 178" stroke="#20242e" stroke-width="1.1" opacity="0.5"/>
+              </g>
+
+              <!-- PART 6: RIGHT LEG (with subtle foot flick) -->
+              <g id="part-leg-r" class="sketch-part">
+                <path class="s-stroke" d="M 164 148 Q 173 164 180 179 L 187 180" stroke="#20242e" stroke-width="3.3"/>
+                <path class="s-stroke" d="M 166 151 Q 173 165 178 178" stroke="#20242e" stroke-width="1.1" opacity="0.5"/>
+              </g>
+
+              <!-- LOSS MOTION SCRIBBLES (drawn around stickman on defeat, still faceless!) -->
+              <g id="part-loss-fx" class="sketch-part">
+                <path class="s-stroke" d="M 135 80 Q 130 85 134 91 M 193 79 Q 198 85 194 91" stroke="#c9322c" stroke-width="2"/>
+                <path class="s-stroke" d="M 155 56 L 151 49 M 173 56 L 178 49" stroke="#c9322c" stroke-width="1.8"/>
+              </g>
+            </g>
+
+            <!-- VICTORY DOODLE STARS (sketched around scene on win!) -->
+            <g id="win-sparkles" class="sketch-part" filter="url(#pencilTex)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <path class="s-stroke" d="M 212 64 L 216 74 L 227 75 L 218 82 L 221 92 L 212 86 L 203 92 L 206 82 L 197 75 L 208 74 Z" fill="#f7d55c" fill-opacity="0.72" stroke="#996d12" stroke-width="2"/>
+              <path class="s-stroke" d="M 122 68 L 125 75 L 132 76 L 126 80 L 128 87 L 122 83 L 116 87 L 118 80 L 112 76 L 119 75 Z" fill="#6ee0a4" fill-opacity="0.72" stroke="#246b47" stroke-width="1.8"/>
+              <path class="s-stroke" d="M 220 128 L 222 133 L 228 134 L 223 138 L 225 143 L 220 140 L 215 143 L 217 138 L 212 134 L 218 133 Z" fill="#f7d55c" fill-opacity="0.65" stroke="#996d12" stroke-width="1.6"/>
+            </g>
+          </svg>
+
+          <!-- Floating hint button & pencil note -->
+          <div id="hint-box">
+            <button class="hint-btn" id="btn-hint" title="Ver definição ou revelar letra">💡 Dica</button>
+            <div class="hint-note" id="hint-note" hidden></div>
+          </div>
+        </section>
+
+        <!-- WORD SLOTS -->
+        <section id="word-area" aria-live="polite">
+          <div id="word-slots"></div>
+        </section>
+
+        <!-- ON-SCREEN KEYBOARD -->
+        <section id="keyboard" aria-label="Teclado de letras"></section>
+      </div>
+
+      <!-- MENU / CONFIG OVERLAY -->
+      <div class="overlay" id="ov-menu" role="dialog" aria-modal="true" aria-labelledby="menu-title">
+        <div class="note-card">
+          <h2 class="card-title" id="menu-title">
+            <span>Caderno da Forca</span>
+            <button class="mini-btn" id="btn-close-menu" aria-label="Fechar">✕</button>
+          </h2>
+          <p class="card-sub">Escolha idioma, dificuldade e modo de jogo.</p>
+
+          <div class="opt-group">
+            <span class="opt-label">Idioma das palavras</span>
+            <div class="seg-row" id="opt-lang">
+              <button class="seg-btn" data-val="pt">Português</button>
+              <button class="seg-btn" data-val="en">Inglês</button>
+              <button class="seg-btn" data-val="mix">Bilíngue (Misto)</button>
+            </div>
+          </div>
+
+          <div class="opt-group">
+            <span class="opt-label">Dificuldade</span>
+            <div class="seg-row" id="opt-diff">
+              <button class="seg-btn" data-val="normal">☀️ Normal (6 erros)</button>
+              <button class="seg-btn hard-opt" data-val="hard">🌙 Difícil (5 erros · ×2)</button>
+            </div>
+          </div>
+
+          <div class="opt-group">
+            <span class="opt-label">Modo de seleção</span>
+            <div class="seg-row" id="opt-mode">
+              <button class="seg-btn" data-val="cat">Por Categorias</button>
+              <button class="seg-btn" data-val="free">Modo Livre</button>
+              <button class="seg-btn" data-val="daily">⭐ Palavra do Dia</button>
+            </div>
+          </div>
+
+          <div class="opt-group" id="cat-picker-wrap">
+            <span class="opt-label">Categoria</span>
+            <div class="cat-grid" id="opt-cat-grid"></div>
+          </div>
+
+          <div class="opt-group">
+            <span class="opt-label">Teclado na tela</span>
+            <div class="seg-row" id="opt-kb">
+              <button class="seg-btn" data-val="az">Alfabético (A–Z)</button>
+              <button class="seg-btn" data-val="qwerty">QWERTY</button>
+            </div>
+          </div>
+
+          <div class="stats-grid" id="menu-stats"></div>
+
+          <div class="btn-row">
+            <button class="btn-primary" id="btn-apply-play">Jogar Agora</button>
+            <button class="btn-secondary" id="btn-menu-home">← Jogos</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ROUND RESULT OVERLAY -->
+      <div class="overlay" id="ov-result" role="dialog" aria-modal="true" aria-labelledby="res-title">
+        <div class="note-card">
+          <h2 class="card-title" id="res-title">Você acertou!</h2>
+          <div class="result-word" id="res-word">CAMALEÃO</div>
+          <div class="result-meta">
+            <div class="result-trans" id="res-trans" hidden></div>
+            <div class="result-def" id="res-def" hidden></div>
+          </div>
+          <div class="stats-grid" id="res-stats"></div>
+          <div class="btn-row">
+            <button class="btn-primary" id="btn-next-word">Próxima Palavra (Enter)</button>
+            <button class="btn-secondary" id="btn-res-menu">Opções</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="toast" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* ============================================================================
+ * CADERNO DA FORCA — Português, Inglês e Bilíngue (Misto)
+ * Assets: Blender 5.3 Cycles (mesa-dia.webp / mesa-noite.webp) + palavras.dat
+ * LocalStorage prefix: forca-
+ * ============================================================================ */
+
+const LS_OPTS  = 'forca-opts';
+const LS_STATS = 'forca-stats';
+const LS_DAILY = 'forca-daily';
+
+const KB_AZ = [
+  ['A','B','C','D','E','F','G','H','I'],
+  ['J','K','L','M','N','O','P','Q','R'],
+  ['S','T','U','V','W','X','Y','Z']
+];
+const KB_QWERTY = [
+  ['Q','W','E','R','T','Y','U','I','O','P'],
+  ['A','S','D','F','G','H','J','K','L'],
+  ['Z','X','C','V','B','N','M']
+];
+
+/* Category icons (small sketchy line icons for sticky note) */
+const CAT_ICONS = {
+  all: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/>',
+  free: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+  daily: '<polygon points="12 2 15 9 22 9.5 16.5 14 18.5 21 12 17 5.5 21 7.5 14 2 9.5 9 9"/>',
+  paw: '<circle cx="8" cy="8" r="2"/><circle cx="16" cy="8" r="2"/><circle cx="5.5" cy="12.5" r="1.8"/><circle cx="18.5" cy="12.5" r="1.8"/><path d="M12 19c-3 0-5-2-4-4.5.7-1.7 2.2-2.5 4-2.5s3.3.8 4 2.5c1 2.5-1 4.5-4 4.5z"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/>',
+  apple: '<path d="M12 7c-3.5-2-7 1-7 5.5S8 21 12 20c4 1 7-3 7-7.5S15.5 5 12 7z"/><path d="M12 7c0-2.5 1.5-4 3-4.5"/>',
+  leaf: '<path d="M19 5C10 5 5 10 5 19c9 0 14-5 14-14z"/><path d="M5 19l9-9"/>',
+  atom: '<circle cx="12" cy="12" r="2"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(35 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(-35 12 12)"/>',
+  briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  lamp: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5V16h8v-2.5A6 6 0 0 0 12 3z"/>',
+  heart: '<path d="M12 20s-7-4.5-8.5-9C2.5 7.5 5 4.5 8 5c2 .3 3.2 1.6 4 3 .8-1.4 2-2.7 4-3 3-.5 5.5 2.5 4.5 6-1.5 4.5-8.5 9-8.5 9z"/>',
+  music: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  trophy: '<path d="M7 4h10v6a5 5 0 0 1-10 0V4zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 15v5M8 20h8"/>',
+  chip: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+  spark: '<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>'
+};
+
+/* Hand-sketched margin doodles per category */
+const MARGIN_DOODLES = {
+  animais: '<g fill="none" stroke="#363b47" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 52c0-16 14-26 28-24 10 1 18 8 18 16 0 7-6 12-13 12-5 0-9-3-9-7 0-3 2-5 5-5"/><circle cx="52" cy="36" r="2" fill="#363b47"/><path d="M22 52l-4 10M34 52l2 10M18 42c-6 0-10-4-10-9"/></g>',
+  paises: '<g fill="none" stroke="#363b47" stroke-width="2" stroke-linecap="round"><circle cx="40" cy="40" r="24"/><path d="M16 40h48M40 16c9 8 9 40 0 48M40 16c-9 8-9 40 0 48M22 27c10 4 26 4 36 0M22 53c10-4 26-4 36 0"/></g>',
+  comida: '<g fill="none" stroke="#363b47" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 42h40c0 14-8 22-20 22s-20-8-20-22z"/><path d="M28 34c0-5 4-6 4-10M40 32c0-5 4-6 4-10M52 34c0-5 4-6 4-10"/></g>',
+  natureza: '<g fill="none" stroke="#363b47" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 62l18-30 14 20 10-14 14 24z"/><circle cx="58" cy="22" r="7"/><path d="M58 10v3M58 31v3M46 22h3M67 22h3"/></g>',
+  ciencia: '<g fill="none" stroke="#363b47" stroke-width="2" stroke-linecap="round"><circle cx="40" cy="40" r="6"/><ellipse cx="40" cy="40" rx="26" ry="11" transform="rotate(30 40 40)"/><ellipse cx="40" cy="40" rx="26" ry="11" transform="rotate(-30 40 40)"/><ellipse cx="40" cy="40" rx="26" ry="11" transform="rotate(90 40 40)"/></g>',
+  profissoes: '<g fill="none" stroke="#363b47" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="16" y="28" width="48" height="32" rx="4"/><path d="M30 28v-6a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v6M16 42h48"/></g>',
+  objetos: '<g fill="none" stroke="#363b47" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M40 16c-11 0-18 8-18 17 0 6 4 11 8 14v8h20v-8c4-3 8-8 8-14 0-9-7-17-18-17z"/><path d="M32 61h16M35 66h10"/></g>',
+  corpo: '<g fill="none" stroke="#363b47" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M40 62S16 48 16 30c0-8 6-14 13-14 5 0 9 3 11 7 2-4 6-7 11-7 7 0 13 6 13 14 0 18-24 32-24 32z"/><path d="M24 36h8l4-8 6 14 4-6h10"/></g>',
+  artes: '<g fill="none" stroke="#363b47" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M30 56V22l28-6v34"/><circle cx="24" cy="56" r="6"/><circle cx="52" cy="50" r="6"/><path d="M30 30l28-6"/></g>',
+  esportes: '<g fill="none" stroke="#363b47" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M24 18h32v16c0 10-7 18-16 18s-16-8-16-18V18z"/><path d="M24 24h-8v6c0 6 4 10 8 10M56 24h8v6c0 6-4 10-8 10M40 52v12M28 64h24"/></g>',
+  tecnologia: '<g fill="none" stroke="#363b47" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="22" y="22" width="36" height="36" rx="4"/><rect x="31" y="31" width="18" height="18" rx="2"/><path d="M30 14v8M40 14v8M50 14v8M30 58v8M40 58v8M50 58v8M14 30h8M14 40h8M14 50h8M58 30h8M58 40h8M58 50h8"/></g>',
+  cotidiano: '<g fill="none" stroke="#363b47" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M40 14l6 18 18 6-18 6-6 18-6-18-18-6 18-6z"/><circle cx="62" cy="20" r="3"/><circle cx="18" cy="60" r="2.5"/></g>',
+  free: '<g fill="none" stroke="#363b47" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 22h18c4 0 6 2 6 6v32c-2-3-5-4-9-4H18V22zM62 22H44c-4 0-6 2-6 6v32c2-3 5-4 9-4h15V22z"/></g>'
+};
+
+/* ===== PROCEDURAL PENCIL & PAPER AUDIO (Web Audio API) ===== */
+const AudioFX = (() => {
+  let ctx = null;
+  function ensure() {
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) ctx = new AC();
+    }
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    return ctx;
+  }
+
+  function pencilScratch(dur = 0.12, freq = 1900, gainVal = 0.08) {
+    if (!state.opts.sound) return;
+    const c = ensure(); if (!c) return;
+    const len = Math.floor(c.sampleRate * dur);
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const env = Math.sin((i / len) * Math.PI);
+      const grain = 0.6 + 0.4 * Math.sin(i * 0.09);
+      data[i] = (Math.random() * 2 - 1) * env * grain;
+    }
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    const filt = c.createBiquadFilter();
+    filt.type = 'bandpass';
+    filt.frequency.value = freq;
+    filt.Q.value = 1.8;
+    const g = c.createGain();
+    g.gain.value = gainVal;
+    src.connect(filt).connect(g).connect(c.destination);
+    src.start();
+  }
+
+  function tone(freq, dur = 0.14, type = 'triangle', vol = 0.08, delay = 0) {
+    if (!state.opts.sound) return;
+    const c = ensure(); if (!c) return;
+    const t = c.currentTime + delay;
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g).connect(c.destination);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
+  }
+
+  return {
+    hit()  { pencilScratch(0.09, 2300, 0.07); tone(587, 0.11, 'triangle', 0.06, 0.02); tone(784, 0.12, 'triangle', 0.05, 0.07); },
+    miss() { pencilScratch(0.16, 1150, 0.11); tone(210, 0.16, 'sawtooth', 0.035, 0.03); },
+    page() { pencilScratch(0.18, 900, 0.06); },
+    win()  { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.22, 'triangle', 0.075, i * 0.08)); },
+    lose() { [330, 294, 247, 196].forEach((f, i) => tone(f, 0.24, 'sine', 0.065, i * 0.11)); }
+  };
+})();
+
+/* ===== NORMALIZATION & HELPERS ===== */
+function normChar(ch) {
+  return ch.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function hashStr(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/* ===== STATE ===== */
+const DEFAULT_OPTS = {
+  lang: 'pt',        // 'pt' | 'en' | 'mix'
+  diff: 'normal',    // 'normal' | 'hard'
+  mode: 'cat',       // 'cat' | 'free' | 'daily'
+  catId: 'all',      // 'all' or category id
+  kb: 'az',          // 'az' | 'qwerty'
+  sound: true
+};
+const DEFAULT_STATS = { played: 0, won: 0, streak: 0, best: 0, score: 0 };
+
+const state = {
+  db: null,
+  opts: { ...DEFAULT_OPTS },
+  stats: { ...DEFAULT_STATS },
+  recent: [],
+  round: null, // { word, display, lang, catId, catLabel, catIcon, trans, def, guessed:Set, wrong:0, maxWrong:6, hintStage:0, over:false, won:false, isDaily:false }
+};
+
+function loadSaved() {
+  try {
+    const o = JSON.parse(localStorage.getItem(LS_OPTS) || 'null');
+    if (o && typeof o === 'object') state.opts = { ...DEFAULT_OPTS, ...o };
+    const s = JSON.parse(localStorage.getItem(LS_STATS) || 'null');
+    if (s && typeof s === 'object') state.stats = { ...DEFAULT_STATS, ...s };
+  } catch (e) {}
+}
+function saveOpts() {
+  try { localStorage.setItem(LS_OPTS, JSON.stringify(state.opts)); } catch (e) {}
+}
+function saveStats() {
+  try { localStorage.setItem(LS_STATS, JSON.stringify(state.stats)); } catch (e) {}
+}
+
+/* ===== GZIP DATABASE LOADER (palavras.dat) ===== */
+async function loadDatabase() {
+  const res = await fetch('./palavras.dat');
+  if (!res.ok) throw new Error('Falha ao carregar palavras.dat');
+  const buf = await res.arrayBuffer();
+  const ds = new DecompressionStream('gzip');
+  const stream = new Response(new Blob([buf]).stream().pipeThrough(ds));
+  state.db = await stream.json();
+}
+
+/* ===== WORD PICKING ENGINE ===== */
+function pickNextWord() {
+  const db = state.db;
+  const { lang, diff, mode, catId } = state.opts;
+  const isHard = diff === 'hard';
+  const maxWrong = isHard ? 5 : 6;
+
+  // Determine word language
+  let wordLang = lang;
+  if (lang === 'mix') {
+    if (mode === 'daily') {
+      wordLang = (hashStr(todayKey() + diff) % 2 === 0) ? 'pt' : 'en';
+    } else {
+      // Alternate gently with slight randomness so mixed mode feels balanced
+      const lastLang = state.round?.lang;
+      wordLang = lastLang ? (Math.random() < 0.72 ? (lastLang === 'pt' ? 'en' : 'pt') : lastLang)
+                          : (Math.random() < 0.5 ? 'pt' : 'en');
+    }
+  }
+
+  let pool = [];
+  let chosenCat = null;
+
+  if (mode === 'daily') {
+    // Build unified daily pool (curated categories for that language + difficulty)
+    for (const c of db.cats) {
+      const arr = wordLang === 'pt' ? (isHard ? c.pd : c.pn) : (isHard ? c.enD : c.enN);
+      for (const item of arr) pool.push({ item, cat: c });
+    }
+    const idx = hashStr(`${todayKey()}:${lang}:${diff}`) % pool.length;
+    const pick = pool[idx];
+    return makeRound(pick.item, wordLang, pick.cat, maxWrong, true);
+  }
+
+  if (mode === 'free') {
+    const arr = wordLang === 'pt'
+      ? (isHard ? db.free.pd : db.free.pn)
+      : (isHard ? db.free.ed : db.free.en);
+    const pick = pickAvoidingRecent(arr, x => x[0]);
+    return makeRound([pick[0], '', pick[1]], wordLang, null, maxWrong, false);
+  }
+
+  // mode === 'cat'
+  const cats = (catId === 'all') ? db.cats : db.cats.filter(c => c.id === catId);
+  const useCats = cats.length ? cats : db.cats;
+  for (const c of useCats) {
+    const arr = wordLang === 'pt' ? (isHard ? c.pd : c.pn) : (isHard ? c.enD : c.enN);
+    for (const item of arr) pool.push({ item, cat: c });
+  }
+  const pick = pickAvoidingRecent(pool, x => x.item[0]);
+  return makeRound(pick.item, wordLang, pick.cat, maxWrong, false);
+}
+
+function pickAvoidingRecent(arr, keyFn) {
+  if (!arr.length) return null;
+  for (let tries = 0; tries < 24; tries++) {
+    const cand = arr[Math.floor(Math.random() * arr.length)];
+    if (!state.recent.includes(keyFn(cand))) {
+      state.recent.push(keyFn(cand));
+      if (state.recent.length > 60) state.recent.shift();
+      return cand;
+    }
+  }
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function makeRound(item, wordLang, cat, maxWrong, isDaily) {
+  const display = item[0].toUpperCase();
+  const trans = item[1] || '';
+  const def = item[2] || '';
+  const catLabel = isDaily
+    ? (wordLang === 'pt' ? 'Palavra do Dia' : 'Daily Word')
+    : cat
+      ? (wordLang === 'pt' ? cat.pt : cat.en)
+      : (wordLang === 'pt' ? 'Modo Livre' : 'Free Mode');
+  const catIcon = isDaily ? 'daily' : (cat ? cat.icon : 'free');
+  const doodleKey = cat ? cat.id : 'free';
+  return {
+    display,
+    chars: [...display].map(c => ({ raw: c, norm: normChar(c), isLetter: /[A-Z]/.test(normChar(c)) })),
+    lang: wordLang,
+    catId: doodleKey,
+    catLabel,
+    catIcon,
+    trans,
+    def,
+    guessed: new Set(),
+    wrong: 0,
+    maxWrong,
+    hintStage: 0, // 0=none, 1=def shown, 2=letter revealed
+    over: false,
+    won: false,
+    isDaily
+  };
+}
+
+/* ===== DOM REFERENCES ===== */
+const $ = id => document.getElementById(id);
+const elDeskFrame  = $('desk-frame');
+const elPageContent = $('page-content');
+const elCatLabel   = $('hud-cat-label');
+const elCatIconSvg = $('cat-icon-svg');
+const elLangMode   = $('hud-lang-mode');
+const elWordLang   = $('hud-word-lang');
+const elDiff       = $('hud-diff');
+const elHearts     = $('hud-hearts');
+const elStreak     = $('hud-streak');
+const elScore      = $('hud-score');
+const elMarginDoodle = $('margin-doodle');
+const elStickman   = $('stickman-group');
+const elWinSparkles = $('win-sparkles');
+const elWordSlots  = $('word-slots');
+const elKeyboard   = $('keyboard');
+const elHintBtn    = $('btn-hint');
+const elHintNote   = $('hint-note');
+const elSoundBtn   = $('btn-sound');
+const elOvMenu     = $('ov-menu');
+const elOvResult   = $('ov-result');
+const elToast      = $('toast');
+
+/* Build mobile spiral rings once */
+(function buildMobileSpiral() {
+  const box = $('mobile-spiral');
+  for (let i = 0; i < 16; i++) {
+    const d = document.createElement('div');
+    d.className = 'm-ring';
+    box.appendChild(d);
+  }
+})();
+
+/* ===== RENDERING ===== */
+function showToast(msg) {
+  elToast.textContent = msg;
+  elToast.classList.add('show');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => elToast.classList.remove('show'), 2100);
+}
+
+function renderTheme() {
+  document.body.classList.toggle('hard', state.opts.diff === 'hard');
+  elSoundBtn.textContent = state.opts.sound ? '🔊' : '🔇';
+}
+
+function renderHud() {
+  const r = state.round;
+  if (!r) return;
+  elCatLabel.textContent = r.catLabel.toUpperCase();
+  elCatIconSvg.innerHTML = CAT_ICONS[r.catIcon] || CAT_ICONS.free;
+
+  elLangMode.textContent = state.opts.lang === 'pt' ? 'PT-BR'
+    : state.opts.lang === 'en' ? 'ENGLISH' : 'PT / EN';
+  elWordLang.textContent = r.lang.toUpperCase();
+  elWordLang.className = 'lang-pill ' + r.lang;
+
+  elDiff.textContent = state.opts.diff === 'hard' ? 'DIFÍCIL' : 'NORMAL';
+  elStreak.textContent = `🔥 ${state.stats.streak}`;
+  elScore.textContent = `${state.stats.score} pts`;
+
+  // Hearts SVG
+  const rem = r.maxWrong - r.wrong;
+  elHearts.innerHTML = '';
+  for (let i = 0; i < r.maxWrong; i++) {
+    const alive = i < rem;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('class', 'heart-ico');
+    svg.innerHTML = alive
+      ? '<path d="M12 20s-7.5-4.8-9-9.5C2 7 4.6 4 7.8 4.4c2 .3 3.3 1.7 4.2 3.2.9-1.5 2.2-2.9 4.2-3.2C19.4 4 22 7 21 10.5 19.5 15.2 12 20 12 20z" fill="#d9453d" stroke="#2a2420" stroke-width="1.8" stroke-linejoin="round"/>'
+      : '<path d="M12 20s-7.5-4.8-9-9.5C2 7 4.6 4 7.8 4.4c2 .3 3.3 1.7 4.2 3.2.9-1.5 2.2-2.9 4.2-3.2C19.4 4 22 7 21 10.5 19.5 15.2 12 20 12 20z" fill="none" stroke="#454a57" stroke-width="1.6" opacity="0.45"/><path d="M5 5l14 14M19 5L5 19" stroke="#c9322c" stroke-width="2.2" stroke-linecap="round"/>';
+    elHearts.appendChild(svg);
+  }
+
+  // Margin doodle
+  elMarginDoodle.innerHTML = MARGIN_DOODLES[r.catId] || MARGIN_DOODLES.free;
+
+  // Hint button state
+  updateHintUI();
+}
+
+function updateHintUI() {
+  const r = state.round;
+  if (!r || r.over) {
+    elHintBtn.disabled = true;
+    return;
+  }
+  const isHard = state.opts.diff === 'hard';
+  if (r.hintStage === 0) {
+    if (r.def) {
+      if (isHard && r.wrong < 2) {
+        elHintBtn.disabled = true;
+        elHintBtn.textContent = '💡 Dica (2 erros)';
+      } else {
+        elHintBtn.disabled = false;
+        elHintBtn.textContent = '💡 Definição';
+      }
+    } else if (!isHard && r.maxWrong - r.wrong > 1) {
+      elHintBtn.disabled = false;
+      elHintBtn.textContent = '💡 1 Letra (-1♥)';
+    } else {
+      elHintBtn.disabled = true;
+      elHintBtn.textContent = '💡 Sem dica';
+    }
+  } else if (r.hintStage === 1) {
+    if (!isHard && r.maxWrong - r.wrong > 1) {
+      elHintBtn.disabled = false;
+      elHintBtn.textContent = '💡 +1 Letra (-1♥)';
+    } else {
+      elHintBtn.disabled = true;
+      elHintBtn.textContent = '💡 Usada';
+    }
+  } else {
+    elHintBtn.disabled = true;
+    elHintBtn.textContent = '💡 Usada';
+  }
+}
+
+/* Map wrong count to drawn parts (6 steps in Normal, 5 steps in Hard) */
+function renderGallows() {
+  const r = state.round;
+  if (!r) return;
+  const w = r.wrong;
+  const isHard = r.maxWrong === 5;
+  const map = isHard
+    ? {
+        'part-head':  w >= 1,
+        'part-body':  w >= 2,
+        'part-arm-l': w >= 3,
+        'part-arm-r': w >= 3,
+        'part-leg-l': w >= 4,
+        'part-leg-r': w >= 5,
+        'part-loss-fx': r.over && !r.won
+      }
+    : {
+        'part-head':  w >= 1,
+        'part-body':  w >= 2,
+        'part-arm-l': w >= 3,
+        'part-arm-r': w >= 4,
+        'part-leg-l': w >= 5,
+        'part-leg-r': w >= 6,
+        'part-loss-fx': r.over && !r.won
+      };
+
+  for (const [id, on] of Object.entries(map)) {
+    $(id).classList.toggle('drawn', on);
+  }
+  elStickman.classList.toggle('sway', r.over && !r.won);
+  elStickman.classList.toggle('victory-hop', r.over && r.won && w > 0);
+  elWinSparkles.classList.toggle('drawn', r.over && r.won);
+}
+
+function renderWord(newlyRevealedNorm = null) {
+  const r = state.round;
+  if (!r) return;
+  elWordSlots.classList.toggle('long', r.chars.length >= 11);
+  elWordSlots.innerHTML = '';
+  for (const c of r.chars) {
+    const div = document.createElement('div');
+    if (c.raw === '-') {
+      div.className = 'slot hyphen';
+      div.textContent = '-';
+    } else if (c.raw === ' ') {
+      div.className = 'slot space';
+    } else {
+      const revealed = r.guessed.has(c.norm);
+      const showMissed = r.over && !r.won && !revealed;
+      div.className = 'slot' + (showMissed ? ' missed' : '');
+      if (revealed || showMissed) {
+        const sp = document.createElement('span');
+        sp.textContent = c.raw;
+        if (newlyRevealedNorm === c.norm || showMissed) sp.className = 'ch';
+        div.appendChild(sp);
+      }
+    }
+    elWordSlots.appendChild(div);
+  }
+}
+
+function renderKeyboard() {
+  const r = state.round;
+  const rows = state.opts.kb === 'qwerty' ? KB_QWERTY : KB_AZ;
+  elKeyboard.className = state.opts.kb;
+  elKeyboard.innerHTML = '';
+  const wordNorms = r ? new Set(r.chars.filter(c => c.isLetter).map(c => c.norm)) : new Set();
+
+  for (const row of rows) {
+    const rowEl = document.createElement('div');
+    rowEl.className = 'kb-row';
+    for (const letter of row) {
+      const btn = document.createElement('button');
+      btn.className = 'key-btn';
+      btn.textContent = letter;
+      btn.dataset.letter = letter;
+      if (r && r.guessed.has(letter)) {
+        btn.disabled = true;
+        btn.classList.add(wordNorms.has(letter) ? 'hit' : 'miss');
+      } else if (r && r.over) {
+        btn.disabled = true;
+      }
+      btn.addEventListener('click', () => guessLetter(letter));
+      rowEl.appendChild(btn);
+    }
+    elKeyboard.appendChild(rowEl);
+  }
+}
+
+/* ===== GAMEPLAY LOGIC ===== */
+function startRound(animateFlip = true) {
+  closeOverlays();
+  if (!state.db) return;
+
+  const init = () => {
+    state.round = pickNextWord();
+    elHintNote.hidden = true;
+    elHintNote.textContent = '';
+    renderTheme();
+    renderHud();
+    renderGallows();
+    renderWord();
+    renderKeyboard();
+  };
+
+  if (animateFlip && state.round) {
+    AudioFX.page();
+    elPageContent.classList.remove('flip-in');
+    elPageContent.classList.add('flip-out');
+    setTimeout(() => {
+      init();
+      elPageContent.classList.remove('flip-out');
+      elPageContent.classList.add('flip-in');
+      setTimeout(() => elPageContent.classList.remove('flip-in'), 320);
+    }, 240);
+  } else {
+    init();
+  }
+}
+
+function guessLetter(rawLetter) {
+  const r = state.round;
+  if (!r || r.over) return;
+  const L = normChar(rawLetter);
+  if (!/^[A-Z]$/.test(L) || r.guessed.has(L)) return;
+
+  r.guessed.add(L);
+  const isHit = r.chars.some(c => c.isLetter && c.norm === L);
+
+  if (isHit) {
+    AudioFX.hit();
+    renderWord(L);
+    renderKeyboard();
+    // Check victory
+    const allFound = r.chars.every(c => !c.isLetter || r.guessed.has(c.norm));
+    if (allFound) {
+      finishRound(true);
+    }
+  } else {
+    r.wrong++;
+    AudioFX.miss();
+    renderHud();
+    // Pop animation on lost heart
+    const lostIdx = r.maxWrong - r.wrong;
+    if (elHearts.children[lostIdx]) elHearts.children[lostIdx].classList.add('pop');
+    renderGallows();
+    renderKeyboard();
+    if (r.wrong >= r.maxWrong) {
+      finishRound(false);
+    }
+  }
+}
+
+function useHint() {
+  const r = state.round;
+  if (!r || r.over) return;
+  const isHard = state.opts.diff === 'hard';
+
+  if (r.hintStage === 0 && r.def) {
+    if (isHard && r.wrong < 2) {
+      showToast('No Difícil, a dica libera após 2 erros.');
+      return;
+    }
+    r.hintStage = 1;
+    elHintNote.textContent = `“${r.def}”`;
+    elHintNote.hidden = false;
+    AudioFX.page();
+    updateHintUI();
+    return;
+  }
+
+  // Stage 2 (or fallback when no def): reveal 1 letter costing 1 heart (Normal only)
+  if (!isHard && r.maxWrong - r.wrong > 1) {
+    const remaining = [...new Set(r.chars.filter(c => c.isLetter && !r.guessed.has(c.norm)).map(c => c.norm))];
+    if (!remaining.length) return;
+    const pick = remaining[Math.floor(Math.random() * remaining.length)];
+    r.hintStage = 2;
+    r.wrong++;
+    renderHud();
+    renderGallows();
+    showToast(`Letra revelada: ${pick} (-1 coração)`);
+    guessLetter(pick);
+  }
+}
+
+function finishRound(won) {
+  const r = state.round;
+  r.over = true;
+  r.won = won;
+  state.stats.played++;
+
+  let ptsEarned = 0;
+  if (won) {
+    state.stats.won++;
+    state.stats.streak++;
+    if (state.stats.streak > state.stats.best) state.stats.best = state.stats.streak;
+    const base = 100 + (r.maxWrong - r.wrong) * 20 - r.hintStage * 20;
+    ptsEarned = Math.max(40, base) * (state.opts.diff === 'hard' ? 2 : 1);
+    state.stats.score += ptsEarned;
+    AudioFX.win();
+  } else {
+    state.stats.streak = 0;
+    AudioFX.lose();
+  }
+  saveStats();
+
+  if (r.isDaily) {
+    try { localStorage.setItem(LS_DAILY, JSON.stringify({ day: todayKey(), won })); } catch (e) {}
+  }
+
+  renderHud();
+  renderGallows();
+  renderWord();
+  renderKeyboard();
+
+  setTimeout(() => openResultModal(won, ptsEarned), won ? 650 : 850);
+}
+
+/* ===== MODALS ===== */
+function renderStatsGrid(targetEl) {
+  const s = state.stats;
+  const pct = s.played ? Math.round((s.won / s.played) * 100) : 0;
+  targetEl.innerHTML = `
+    <div class="stat-box"><div class="stat-val">${s.played}</div><div class="stat-lbl">Jogadas</div></div>
+    <div class="stat-box"><div class="stat-val">${pct}%</div><div class="stat-lbl">Vitórias</div></div>
+    <div class="stat-box"><div class="stat-val">🔥 ${s.streak}</div><div class="stat-lbl">Sequência</div></div>
+    <div class="stat-box"><div class="stat-val">${s.best}</div><div class="stat-lbl">Recorde</div></div>
+  `;
+}
+
+function openResultModal(won, ptsEarned) {
+  const r = state.round;
+  $('res-title').textContent = won
+    ? (r.wrong === 0 ? `Perfeito! +${ptsEarned} pts ⭐` : `Você acertou! +${ptsEarned} pts`)
+    : 'Não foi dessa vez…';
+  $('res-word').textContent = r.display;
+
+  const elTrans = $('res-trans');
+  if (r.trans) {
+    elTrans.hidden = false;
+    elTrans.textContent = r.lang === 'pt'
+      ? `🇬🇧 Em inglês: ${r.trans.toUpperCase()}`
+      : `🇧🇷 Em português: ${r.trans.toUpperCase()}`;
+  } else {
+    elTrans.hidden = true;
+  }
+
+  const elDef = $('res-def');
+  if (r.def) {
+    elDef.hidden = false;
+    elDef.textContent = r.def;
+  } else {
+    elDef.hidden = true;
+  }
+
+  renderStatsGrid($('res-stats'));
+  $('btn-next-word').textContent = r.isDaily ? 'Jogar Modo Livre (Enter)' : 'Próxima Palavra (Enter)';
+  elOvResult.classList.add('open');
+}
+
+function openMenuModal() {
+  syncMenuUI();
+  renderStatsGrid($('menu-stats'));
+  elOvMenu.classList.add('open');
+}
+
+function closeOverlays() {
+  elOvMenu.classList.remove('open');
+  elOvResult.classList.remove('open');
+}
+
+function syncMenuUI() {
+  const o = state.opts;
+  for (const [groupId, key] of [['opt-lang','lang'], ['opt-diff','diff'], ['opt-mode','mode'], ['opt-kb','kb']]) {
+    for (const btn of $(groupId).querySelectorAll('.seg-btn')) {
+      btn.classList.toggle('active', btn.dataset.val === o[key]);
+    }
+  }
+  $('cat-picker-wrap').hidden = (o.mode !== 'cat');
+  const grid = $('opt-cat-grid');
+  grid.innerHTML = '';
+  const allBtn = document.createElement('button');
+  allBtn.className = 'cat-chip' + (o.catId === 'all' ? ' active' : '');
+  allBtn.textContent = '✨ Todas';
+  allBtn.addEventListener('click', () => { state.opts.catId = 'all'; syncMenuUI(); });
+  grid.appendChild(allBtn);
+
+  if (state.db) {
+    for (const c of state.db.cats) {
+      const b = document.createElement('button');
+      b.className = 'cat-chip' + (o.catId === c.id ? ' active' : '');
+      b.textContent = o.lang === 'en' ? c.en : c.pt;
+      b.addEventListener('click', () => { state.opts.catId = c.id; syncMenuUI(); });
+      grid.appendChild(b);
+    }
+  }
+}
+
+/* ===== EVENTS & CONTROLS ===== */
+for (const [groupId, key] of [['opt-lang','lang'], ['opt-diff','diff'], ['opt-mode','mode'], ['opt-kb','kb']]) {
+  $(groupId).addEventListener('click', e => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    state.opts[key] = btn.dataset.val;
+    syncMenuUI();
+    if (key === 'kb') { saveOpts(); renderKeyboard(); }
+    if (key === 'diff') { renderTheme(); }
+  });
+}
+
+$('btn-apply-play').addEventListener('click', () => {
+  saveOpts();
+  startRound(false);
+});
+$('btn-close-menu').addEventListener('click', () => {
+  saveOpts();
+  closeOverlays();
+});
+$('btn-menu').addEventListener('click', openMenuModal);
+$('btn-cat-menu').addEventListener('click', openMenuModal);
+$('btn-lang-menu').addEventListener('click', openMenuModal);
+$('btn-res-menu').addEventListener('click', () => {
+  elOvResult.classList.remove('open');
+  openMenuModal();
+});
+$('btn-next-word').addEventListener('click', () => {
+  if (state.round?.isDaily) {
+    state.opts.mode = 'free';
+    saveOpts();
+  }
+  startRound(true);
+});
+$('btn-hint').addEventListener('click', useHint);
+$('btn-sound').addEventListener('click', () => {
+  state.opts.sound = !state.opts.sound;
+  saveOpts();
+  renderTheme();
+});
+
+function voltarAosJogos() { location.href = '../'; }
+$('btn-home').addEventListener('click', voltarAosJogos);
+$('btn-menu-home').addEventListener('click', voltarAosJogos);
+
+// Click backdrop to close menu (not result)
+elOvMenu.addEventListener('click', e => {
+  if (e.target === elOvMenu) { saveOpts(); closeOverlays(); }
+});
+
+// Physical keyboard support
+window.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Escape') {
+    if (elOvMenu.classList.contains('open')) closeOverlays();
+    else if (!elOvResult.classList.contains('open')) openMenuModal();
+    return;
+  }
+  if (elOvResult.classList.contains('open')) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      $('btn-next-word').click();
+    }
+    return;
+  }
+  if (elOvMenu.classList.contains('open')) {
+    if (e.key === 'Enter') { e.preventDefault(); $('btn-apply-play').click(); }
+    return;
+  }
+  if (e.key === 'Enter' && state.round?.over) {
+    startRound(true);
+    return;
+  }
+  if (e.key.length === 1) {
+    const ch = normChar(e.key);
+    if (/^[A-Z]$/.test(ch)) {
+      e.preventDefault();
+      guessLetter(ch);
+    }
+  }
+});
+
+// Subtle mouse parallax on desktop 3D desk
+window.addEventListener('mousemove', e => {
+  if (window.matchMedia('(max-aspect-ratio: 11/10), (max-width: 760px)').matches) return;
+  const nx = (e.clientX / window.innerWidth - 0.5) * 2;
+  const ny = (e.clientY / window.innerHeight - 0.5) * 2;
+  elDeskFrame.style.transform = `translate3d(${(-nx * 4).toFixed(1)}px, ${(-ny * 3).toFixed(1)}px, 0)`;
+}, { passive: true });
+
+// Mobile fullscreen on first touch (per Jogos PWA guide)
+let fsRequested = false;
+window.addEventListener('touchend', () => {
+  if (fsRequested) return;
+  fsRequested = true;
+  const el = document.documentElement;
+  if (!document.fullscreenElement && el.requestFullscreen) {
+    el.requestFullscreen().catch(() => {});
+  }
+}, { passive: true });
+
+/* ===== BOOT ===== */
+(async function boot() {
+  loadSaved();
+  renderTheme();
+  try {
+    await loadDatabase();
+    startRound(false);
+  } catch (err) {
+    console.error(err);
+    elCatLabel.textContent = 'ERRO';
+    showToast('Erro ao carregar base de palavras.');
+  }
+})();
+</script>
+</body>
+</html>
