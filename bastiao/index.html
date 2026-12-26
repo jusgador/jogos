@@ -92,11 +92,13 @@
   }
   .legenda-row { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: var(--fraco); line-height: 1.35; }
   .legenda-dot {
-    width: 22px; height: 22px; border-radius: 6px; flex-shrink: 0;
+    width: 28px; height: 28px; border-radius: 7px; flex-shrink: 0;
     display: inline-flex; align-items: center; justify-content: center;
-    font-size: 13px; font-weight: 800; color: #fff;
-    border: 1px solid rgba(255,255,255,0.22);
+    border: 1px solid rgba(255,255,255,0.24);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 6px rgba(0,0,0,0.35);
+    overflow: hidden;
   }
+  .legenda-dot svg { width: 24px; height: 24px; display: block; }
   .reliquias-lista { display: flex; flex-wrap: wrap; gap: 5px; }
   .rel-tag {
     font-size: 11px; padding: 3px 7px; border-radius: 8px;
@@ -261,7 +263,8 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
     transition: transform .1s, border-color .12s, background .12s;
   }
-  .btn-torre .t-ico { font-size: 15px; line-height: 1.05; }
+  .btn-torre .t-ico { height: 24px; display: flex; align-items: center; justify-content: center; }
+  .btn-torre .t-ico svg { width: 24px; height: 24px; display: block; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.5)); }
   .btn-torre .t-nome { font-size: 10px; font-weight: 800; }
   .btn-torre .t-preco { font-size: 10px; font-weight: 800; color: var(--ouro); }
   .btn-torre.sel {
@@ -419,12 +422,12 @@
 <div id="app">
   <!-- Painel esquerdo (PC) -->
   <aside class="lateral" aria-label="Guia de Torres">
-    <h3>As 5 Torres</h3>
-    <div class="legenda-row"><span class="legenda-dot" style="background:#3a7be0">🏹</span><div><b>Balista (45g)</b><br>Tiro rápido de longo alcance. Nv 3+ dispara flechas múltiplas com crítico.</div></div>
-    <div class="legenda-row"><span class="legenda-dot" style="background:#c9572b">💣</span><div><b>Morteiro (55g)</b><br>Explosão em área que perfura armadura. Nv 3+ deixa chão em chamas.</div></div>
-    <div class="legenda-row"><span class="legenda-dot" style="background:#1c9eb8">❄️</span><div><b>Obelisco (50g)</b><br>Desacelera em área e aumenta dano sofrido. Nv 3+ congela inimigos.</div></div>
-    <div class="legenda-row"><span class="legenda-dot" style="background:#7e4ae0">⚡</span><div><b>Tesla (60g)</b><br>Raio em cadeia entre inimigos, forte contra blindados. Nv 3+ até 6 saltos.</div></div>
-    <div class="legenda-row"><span class="legenda-dot" style="background:#d98b1c">🔥</span><div><b>Forja (55g)</b><br>Queima inimigos próximos e <b>fortalece torres vizinhas</b> (+vel e +dano).</div></div>
+    <h3>Guarnição do Norte</h3>
+    <div class="legenda-row"><span class="legenda-dot" data-svg="balista" style="background:linear-gradient(180deg,#254878,#162b4a)"></span><div><b>Balista · Vigia (45g)</b><br>Tiro rápido de longo alcance. Nv 3+ dispara múltiplas flechas com crítico.</div></div>
+    <div class="legenda-row"><span class="legenda-dot" data-svg="morteiro" style="background:linear-gradient(180deg,#6e311d,#3b1a10)"></span><div><b>Morteiro · Anão (55g)</b><br>Artilharia em área que perfura armadura. Nv 3+ incendeia o chão.</div></div>
+    <div class="legenda-row"><span class="legenda-dot" data-svg="gelo" style="background:linear-gradient(180deg,#165870,#0d3242)"></span><div><b>Obelisco · Criomante (50g)</b><br>Desacelera em área e amplia dano sofrido. Nv 3+ congela em gelo.</div></div>
+    <div class="legenda-row"><span class="legenda-dot" data-svg="tesla" style="background:linear-gradient(180deg,#492985,#27154a)"></span><div><b>Tesla · Tecnomago (60g)</b><br>Raio em cadeia entre inimigos, forte contra blindados. Nv 3+ até 6 saltos.</div></div>
+    <div class="legenda-row"><span class="legenda-dot" data-svg="forja" style="background:linear-gradient(180deg,#7a4716,#42240b)"></span><div><b>Forja · Ferreiro (55g)</b><br>Queima próximos e <b>fortalece torres vizinhas</b> (+vel e +dano).</div></div>
 
     <h3>Fusão (Merge)</h3>
     <div class="dica-item">Arraste uma torre sobre <b>outra igual do mesmo nível</b> para fundir (até <b>Nv 5 Mítica</b>). O salto de poder compensa muito mais que duas torres soltas!</div>
@@ -506,18 +509,33 @@
         </div>
       </div>
       <div class="hero-emblema">
-        <svg width="86" height="62" viewBox="0 0 86 62" aria-hidden="true">
+        <svg width="112" height="72" viewBox="0 0 112 72" aria-hidden="true">
           <defs>
             <linearGradient id="g-torre" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stop-color="#8be8ff"/>
-              <stop offset="100%" stop-color="#2c63b8"/>
+              <stop offset="55%" stop-color="#3568a8"/>
+              <stop offset="100%" stop-color="#1b3459"/>
             </linearGradient>
+            <radialGradient id="g-pira" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#fff4a8"/>
+              <stop offset="55%" stop-color="#ff8533"/>
+              <stop offset="100%" stop-color="rgba(255,110,40,0)"/>
+            </radialGradient>
           </defs>
-          <path d="M10 54h66l-5-10H15Z" fill="#1b3152" stroke="#62d8ff" stroke-width="1.5"/>
-          <path d="M22 44V16h10v6h6v-6h10v6h6v-6h10v28Z" fill="url(#g-torre)" stroke="#dff6ff" stroke-width="1.4" stroke-linejoin="round"/>
-          <rect x="37" y="30" width="12" height="14" rx="6" fill="#0d1a2e"/>
-          <circle cx="43" cy="24" r="5" fill="#ffd15c"/>
-          <path d="M43 4l3 7-3 3-3-3Z" fill="#ff8442"/>
+          <circle cx="56" cy="24" r="22" fill="url(#g-pira)" opacity="0.5"/>
+          <path d="M12 64h88l-6-11H18Z" fill="#172c4a" stroke="#62d8ff" stroke-width="1.4"/>
+          <rect x="30" y="25" width="52" height="28" rx="3" fill="url(#g-torre)" stroke="#bfefff" stroke-width="1.3"/>
+          <path d="M34 25v-5h7v5h8v-5h14v5h8v-5h7v5" fill="#467ab5" stroke="#bfefff" stroke-width="1.2"/>
+          <rect x="20" y="22" width="15" height="31" rx="2" fill="#2c5385" stroke="#bfefff" stroke-width="1.3"/>
+          <path d="M18 22l9.5-14L37 22Z" fill="#1c497a" stroke="#bfefff" stroke-width="1.3"/>
+          <path d="M27.5 8l9 2.5-9 3Z" fill="#ffd15c"/>
+          <rect x="77" y="22" width="15" height="31" rx="2" fill="#2c5385" stroke="#bfefff" stroke-width="1.3"/>
+          <path d="M75 22l9.5-14L94 22Z" fill="#1c497a" stroke="#bfefff" stroke-width="1.3"/>
+          <path d="M84.5 8l9 2.5-9 3Z" fill="#ffd15c"/>
+          <path d="M48 53V39a8 8 0 0 1 16 0v14Z" fill="#3a2315" stroke="#a6c8e8" stroke-width="1.3"/>
+          <line x1="56" y1="31" x2="56" y2="53" stroke="#1c0f08" stroke-width="1.3"/>
+          <circle cx="56" cy="23" r="6.5" fill="#ff7b29"/>
+          <circle cx="56" cy="22.5" r="3.4" fill="#fff2a6"/>
         </svg>
       </div>
       <h1 class="titulo-logo">BASTIÃO DO NORTE</h1>
@@ -980,13 +998,61 @@ const MODS_DIARIOS = [
 ];
 
 // =====================================================================
-// 2. ÁUDIO PROCEDURAL (Web Audio API — timbres orgânicos sem bipes)
+// 2. ÁUDIO PROCEDURAL (Web Audio API — síntese acústica com reverb e estéreo)
 // =====================================================================
 const Som = (() => {
   let ctx = null;
-  let bus = null;
+  let master = null;
+  let reverbBus = null;
+  let bufBranco = null;
+  let bufRosa = null;
   let mudo = false;
-  let ultimoTiro = 0;
+  let ambNodes = null;
+  let biomaAmbAtual = null;
+  const ultPorTipo = {};
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+
+  function criarImpulseReverb(c, dur = 1.05) {
+    const len = Math.floor(c.sampleRate * dur);
+    const buf = c.createBuffer(2, len, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      let lp = 0;
+      for (let i = 0; i < len; i++) {
+        const t = i / len;
+        const env = Math.pow(1 - t, 2.7) * (i < 420 ? (i / 420) : 1);
+        const raw = (Math.random() * 2 - 1);
+        lp = lp * 0.68 + raw * 0.32;
+        d[i] = lp * env;
+      }
+    }
+    return buf;
+  }
+
+  function criarBuffersRuido(c) {
+    const len = c.sampleRate * 2;
+    const bW = c.createBuffer(1, len, c.sampleRate);
+    const dW = bW.getChannelData(0);
+    for (let i = 0; i < len; i++) dW[i] = Math.random() * 2 - 1;
+    bufBranco = bW;
+
+    const bP = c.createBuffer(1, len, c.sampleRate);
+    const dP = bP.getChannelData(0);
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      b0 = 0.99886 * b0 + w * 0.0555179;
+      b1 = 0.99332 * b1 + w * 0.0750759;
+      b2 = 0.96900 * b2 + w * 0.1538520;
+      b3 = 0.86650 * b3 + w * 0.3104856;
+      b4 = 0.55000 * b4 + w * 0.5329522;
+      b5 = -0.7616 * b5 - w * 0.0168980;
+      dP[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11;
+      b6 = w * 0.115926;
+    }
+    bufRosa = bP;
+  }
 
   function init() {
     if (mudo) return null;
@@ -994,99 +1060,379 @@ const Som = (() => {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       ctx = new AC();
+
       const comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -16;
+      comp.threshold.value = -14;
       comp.knee.value = 18;
-      comp.ratio.value = 6;
+      comp.ratio.value = 4.5;
+      comp.attack.value = 0.004;
+      comp.release.value = 0.16;
       comp.connect(ctx.destination);
-      const master = ctx.createGain();
-      master.gain.value = 0.88;
+
+      master = ctx.createGain();
+      master.gain.value = 0.82;
       master.connect(comp);
-      bus = master;
+
+      const conv = ctx.createConvolver();
+      conv.buffer = criarImpulseReverb(ctx, 1.05);
+      const revGain = ctx.createGain();
+      revGain.gain.value = 0.24;
+      conv.connect(revGain);
+      revGain.connect(master);
+      reverbBus = conv;
+
+      criarBuffersRuido(ctx);
     }
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     return ctx;
   }
 
-  function ruido(dur, freq, q = 1, ganho = 0.22, tipo = 'bandpass') {
-    const c = init(); if (!c || !bus) return;
-    const len = Math.max(1, Math.floor(c.sampleRate * dur));
-    const buf = c.createBuffer(1, len, c.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.35));
-    const src = c.createBufferSource(); src.buffer = buf;
-    const flt = c.createBiquadFilter(); flt.type = tipo; flt.frequency.value = freq; flt.Q.value = q;
-    const g = c.createGain();
-    g.gain.setValueAtTime(ganho, c.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
-    src.connect(flt); flt.connect(g); g.connect(bus);
-    src.start();
+  function podeTocar(chave, intervaloMs) {
+    const agora = performance.now();
+    if (ultPorTipo[chave] && agora - ultPorTipo[chave] < intervaloMs) return false;
+    ultPorTipo[chave] = agora;
+    return true;
   }
 
-  function tom(f0, f1, dur, tipo = 'triangle', ganho = 0.22, atraso = 0) {
-    const c = init(); if (!c || !bus) return;
+  function criarSaida(xMundo = null, wet = 0.16) {
+    const dry = ctx.createGain();
+    dry.gain.value = 1;
+    let entrada = dry;
+    if (xMundo !== null && typeof ctx.createStereoPanner === 'function') {
+      const pan = ctx.createStereoPanner();
+      const norm = Math.max(-1, Math.min(1, (xMundo / MUNDO_W) * 2 - 1));
+      pan.pan.value = norm * 0.55;
+      pan.connect(dry);
+      entrada = pan;
+    }
+    dry.connect(master);
+    if (wet > 0 && reverbBus) {
+      const send = ctx.createGain();
+      send.gain.value = wet;
+      dry.connect(send);
+      send.connect(reverbBus);
+    }
+    return entrada;
+  }
+
+  function ruido(opts) {
+    const c = init(); if (!c || !bufRosa) return;
+    const {
+      dur = 0.12, f0 = 900, f1 = null, q = 1.2, ganho = 0.18,
+      tipo = 'bandpass', rosa = true, atraso = 0, ataque = 0.005,
+      x = null, wet = 0.14
+    } = opts;
     const t = c.currentTime + atraso;
-    const o = c.createOscillator(); o.type = tipo;
-    o.frequency.setValueAtTime(f0, t);
-    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    const src = c.createBufferSource();
+    src.buffer = rosa ? bufRosa : bufBranco;
+    src.loop = true;
+    const flt = c.createBiquadFilter();
+    flt.type = tipo;
+    flt.frequency.setValueAtTime(Math.max(40, f0), t);
+    if (f1 !== null && f1 !== f0) {
+      flt.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + dur);
+    }
+    flt.Q.value = q;
     const g = c.createGain();
-    g.gain.setValueAtTime(0.001, t);
-    g.gain.linearRampToValueAtTime(ganho, t + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g); g.connect(bus);
-    o.start(t); o.stop(t + dur + 0.025);
+    g.gain.setValueAtTime(0.0008, t);
+    g.gain.linearRampToValueAtTime(ganho, t + ataque);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    const out = criarSaida(x, wet);
+    src.connect(flt); flt.connect(g); g.connect(out);
+    src.start(t, Math.random() * 1.2, dur + 0.04);
+  }
+
+  function tom(opts) {
+    const c = init(); if (!c) return;
+    const {
+      f0 = 320, f1 = null, dur = 0.15, tipo = 'triangle', ganho = 0.18,
+      atraso = 0, ataque = 0.006, lp = null, x = null, wet = 0.16
+    } = opts;
+    const t = c.currentTime + atraso;
+    const o = c.createOscillator();
+    o.type = tipo;
+    o.frequency.setValueAtTime(Math.max(24, f0), t);
+    if (f1 !== null && f1 !== f0) {
+      o.frequency.exponentialRampToValueAtTime(Math.max(24, f1), t + dur);
+    }
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0008, t);
+    g.gain.linearRampToValueAtTime(ganho, t + ataque);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    const out = criarSaida(x, wet);
+    if (lp) {
+      const f = c.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(lp, t);
+      o.connect(f); f.connect(g);
+    } else {
+      o.connect(g);
+    }
+    g.connect(out);
+    o.start(t); o.stop(t + dur + 0.03);
+  }
+
+  // Corneta nórdica (metal quente com filtro suave e reverb)
+  function corneta(freq, dur, ganho = 0.13, atraso = 0, brilho = 1150) {
+    const c = init(); if (!c) return;
+    const t = c.currentTime + atraso;
+    const out = criarSaida(null, 0.42);
+    const flt = c.createBiquadFilter();
+    flt.type = 'lowpass';
+    flt.frequency.setValueAtTime(240, t);
+    flt.frequency.exponentialRampToValueAtTime(brilho, t + Math.min(0.14, dur * 0.35));
+    flt.frequency.exponentialRampToValueAtTime(Math.max(280, brilho * 0.45), t + dur);
+    flt.Q.value = 1.6;
+
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0008, t);
+    g.gain.linearRampToValueAtTime(ganho, t + 0.065);
+    g.gain.setValueAtTime(ganho * 0.92, t + dur * 0.72);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+
+    flt.connect(g); g.connect(out);
+    const detunes = [1, 1.0045, 0.5];
+    const tipos = ['sawtooth', 'sawtooth', 'triangle'];
+    const pesos = [0.42, 0.38, 0.55];
+    for (let i = 0; i < 3; i++) {
+      const o = c.createOscillator();
+      o.type = tipos[i];
+      o.frequency.setValueAtTime(freq * detunes[i], t);
+      const og = c.createGain();
+      og.gain.value = pesos[i];
+      o.connect(og); og.connect(flt);
+      o.start(t); o.stop(t + dur + 0.04);
+    }
+  }
+
+  // Tambor de guerra (taiko / bodhrán grave)
+  function tambor(freq = 92, ganho = 0.26, atraso = 0, x = null) {
+    tom({ f0: freq * 1.45, f1: freq * 0.52, dur: 0.24, tipo: 'sine', ganho, ataque: 0.003, atraso, x, wet: 0.28 });
+    ruido({ dur: 0.09, f0: 260, f1: 110, q: 0.9, ganho: ganho * 0.55, tipo: 'lowpass', atraso, ataque: 0.002, x, wet: 0.2 });
+  }
+
+  // Sino/harpa cristalina com parciais suaves
+  function sino(freq, dur = 0.28, ganho = 0.08, atraso = 0, x = null) {
+    tom({ f0: freq, dur, tipo: 'sine', ganho, ataque: 0.003, atraso, x, wet: 0.35 });
+    tom({ f0: freq * 2.002, dur: dur * 0.58, tipo: 'sine', ganho: ganho * 0.34, ataque: 0.002, atraso, x, wet: 0.3 });
+    tom({ f0: freq * 2.995, dur: dur * 0.32, tipo: 'sine', ganho: ganho * 0.14, ataque: 0.002, atraso, x, wet: 0.25 });
+  }
+
+  function pararAmbiente() {
+    if (!ambNodes) return;
+    try {
+      const c = ctx;
+      if (c && ambNodes.gain) {
+        ambNodes.gain.gain.cancelScheduledValues(c.currentTime);
+        ambNodes.gain.gain.setTargetAtTime(0.0001, c.currentTime, 0.18);
+      }
+      const n = ambNodes;
+      setTimeout(() => {
+        try { n.src.stop(); n.lfo.stop(); } catch (e) {}
+      }, 600);
+    } catch (e) {}
+    ambNodes = null;
+  }
+
+  function iniciarAmbiente(biomaId) {
+    biomaAmbAtual = biomaId;
+    if (mudo || !biomaId) { pararAmbiente(); return; }
+    const c = init(); if (!c || !bufRosa) return;
+    pararAmbiente();
+
+    const cfg = {
+      tundra:       { tipo: 'bandpass', freq: 520, q: 2.1, lfoF: 0.17, lfoAmp: 190, vol: 0.032 },
+      desfiladeiro: { tipo: 'bandpass', freq: 360, q: 1.5, lfoF: 0.13, lfoAmp: 120, vol: 0.028 },
+      arquipelago:  { tipo: 'lowpass',  freq: 680, q: 0.8, lfoF: 0.22, lfoAmp: 210, vol: 0.034 },
+      cidadela:     { tipo: 'lowpass',  freq: 210, q: 1.2, lfoF: 0.19, lfoAmp: 75,  vol: 0.042 },
+    }[biomaId] || { tipo: 'bandpass', freq: 440, q: 1.8, lfoF: 0.15, lfoAmp: 140, vol: 0.026 };
+
+    const src = c.createBufferSource();
+    src.buffer = bufRosa;
+    src.loop = true;
+
+    const flt = c.createBiquadFilter();
+    flt.type = cfg.tipo;
+    flt.frequency.value = cfg.freq;
+    flt.Q.value = cfg.q;
+
+    const lfo = c.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.value = cfg.lfoF;
+    const lfoG = c.createGain();
+    lfoG.gain.value = cfg.lfoAmp;
+    lfo.connect(lfoG);
+    lfoG.connect(flt.frequency);
+
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, c.currentTime);
+    g.gain.setTargetAtTime(cfg.vol, c.currentTime, 0.65);
+
+    src.connect(flt); flt.connect(g); g.connect(master);
+    src.start(); lfo.start();
+    ambNodes = { src, lfo, gain: g, biomaId };
   }
 
   return {
     get mudo() { return mudo; },
-    setMudo(v) { mudo = !!v; },
-    desbloquear() { init(); },
-    clique() { tom(420, 560, 0.055, 'triangle', 0.14); },
+    setMudo(v) {
+      mudo = !!v;
+      if (mudo) pararAmbiente();
+      else if (biomaAmbAtual && typeof J !== 'undefined' && J.tela === 'jogando') iniciarAmbiente(biomaAmbAtual);
+    },
+    desbloquear() {
+      const c = init();
+      if (c && biomaAmbAtual && !ambNodes && !mudo && typeof J !== 'undefined' && J.tela === 'jogando') {
+        iniciarAmbiente(biomaAmbAtual);
+      }
+    },
+    definirAmbiente(biomaId) { iniciarAmbiente(biomaId); },
+    pararAmbiente() { biomaAmbAtual = null; pararAmbiente(); },
+
+    clique() {
+      tom({ f0: 360, f1: 520, dur: 0.045, tipo: 'triangle', ganho: 0.09, lp: 1500, wet: 0.1 });
+      ruido({ dur: 0.02, f0: 1400, q: 2, ganho: 0.05, rosa: true, wet: 0.05 });
+    },
     onda() {
-      tom(293.66, 293.66, 0.14, 'triangle', 0.22, 0);
-      tom(440, 440, 0.2, 'triangle', 0.24, 0.08);
+      tambor(88, 0.24, 0);
+      corneta(146.83, 0.34, 0.12, 0.02, 950);
+      corneta(220.00, 0.56, 0.14, 0.22, 1280);
     },
-    tiro(tipo) {
-      const agora = performance.now();
-      if (agora - ultimoTiro < 45) return;
-      ultimoTiro = agora;
-      if (tipo === 'balista') { ruido(0.055, 1600, 2.0, 0.14); tom(340, 175, 0.06, 'triangle', 0.14); }
-      else if (tipo === 'morteiro') { ruido(0.18, 240, 0.8, 0.28, 'lowpass'); tom(135, 48, 0.18, 'sine', 0.28); }
-      else if (tipo === 'gelo') { tom(980, 1340, 0.13, 'sine', 0.14); tom(1480, 1180, 0.11, 'triangle', 0.1, 0.02); }
-      else if (tipo === 'tesla') { ruido(0.08, 3000, 1.4, 0.16, 'highpass'); tom(620, 240, 0.08, 'sawtooth', 0.1); }
-      else if (tipo === 'forja') { ruido(0.11, 620, 0.9, 0.16, 'lowpass'); }
+    tiro(tipo, x = null) {
+      const velF = (typeof J !== 'undefined' && J.velocidade > 1) ? 0.82 : 1;
+      if (tipo === 'balista') {
+        if (!podeTocar('balista', 72)) return;
+        const p = rand(0.92, 1.1);
+        // Corda tensionada + madeira + assobio de flecha
+        tom({ f0: 270 * p, f1: 122 * p, dur: 0.068, tipo: 'triangle', ganho: 0.11 * velF, lp: 1200, x, wet: 0.12 });
+        ruido({ dur: 0.052, f0: 2200 * p, f1: 880 * p, q: 2.2, ganho: 0.075 * velF, rosa: false, x, wet: 0.1 });
+        ruido({ dur: 0.022, f0: 950, q: 1.4, ganho: 0.06 * velF, rosa: true, x, wet: 0.06 });
+      } else if (tipo === 'morteiro') {
+        if (!podeTocar('morteiro', 135)) return;
+        const p = rand(0.92, 1.07);
+        // Disparo grave abafado de canhão/morteiro
+        tom({ f0: 128 * p, f1: 42 * p, dur: 0.17, tipo: 'sine', ganho: 0.22 * velF, ataque: 0.004, x, wet: 0.22 });
+        ruido({ dur: 0.15, f0: 360 * p, f1: 120, q: 0.8, ganho: 0.19 * velF, tipo: 'lowpass', rosa: true, x, wet: 0.2 });
+      } else if (tipo === 'gelo') {
+        if (!podeTocar('gelo', 125)) return;
+        // Sinos de gelo suaves em escala pentatônica (sem bipe irritante!)
+        const escala = [1174.66, 1318.51, 1567.98, 1760.0, 2093.0];
+        const f = escala[Math.floor(Math.random() * escala.length)] * rand(0.99, 1.01);
+        sino(f, 0.22, 0.048 * velF, 0, x);
+        ruido({ dur: 0.11, f0: 3800, f1: 2400, q: 1.4, ganho: 0.042 * velF, tipo: 'highpass', rosa: true, x, wet: 0.25 });
+      } else if (tipo === 'tesla') {
+        if (!podeTocar('tesla', 110)) return;
+        const p = rand(0.9, 1.15);
+        // Estalo eletrostático seco em 2 micro-pulsos
+        ruido({ dur: 0.032, f0: 3400 * p, f1: 1800, q: 2.6, ganho: 0.11 * velF, rosa: false, x, wet: 0.15 });
+        ruido({ dur: 0.036, f0: 4400 * p, f1: 2200, q: 3.0, ganho: 0.08 * velF, rosa: false, atraso: 0.022, x, wet: 0.15 });
+        tom({ f0: 660 * p, f1: 260 * p, dur: 0.045, tipo: 'triangle', ganho: 0.055 * velF, lp: 1800, x, wet: 0.1 });
+      } else if (tipo === 'forja') {
+        if (!podeTocar('forja', 145)) return;
+        const p = rand(0.92, 1.08);
+        // Sopro de fornalha + tilintar suave de bigorna
+        ruido({ dur: 0.16, f0: 320 * p, f1: 680 * p, q: 1.1, ganho: 0.11 * velF, rosa: true, ataque: 0.025, x, wet: 0.18 });
+        sino(1480 * p, 0.11, 0.028 * velF, 0.015, x);
+      }
     },
-    explosao() { ruido(0.24, 190, 0.7, 0.3, 'lowpass'); tom(100, 36, 0.22, 'sine', 0.28); },
-    construir() { tom(240, 380, 0.1, 'triangle', 0.22); ruido(0.065, 900, 1.4, 0.14); },
-    fundir(nv) {
-      const notas = [330, 392, 440, 523.25, 659.25, 783.99];
-      const base = Math.min(nv - 2, 3);
-      tom(notas[base], notas[base], 0.18, 'triangle', 0.24, 0);
-      tom(notas[base + 1], notas[base + 1], 0.2, 'triangle', 0.24, 0.06);
-      tom(notas[base + 2], notas[base + 2] * 1.01, 0.3, 'sine', 0.26, 0.12);
+    explosao(x = null) {
+      if (!podeTocar('explosao', 105)) return;
+      const p = rand(0.9, 1.08);
+      tom({ f0: 96 * p, f1: 28, dur: 0.28, tipo: 'sine', ganho: 0.26, ataque: 0.003, x, wet: 0.3 });
+      ruido({ dur: 0.32, f0: 820 * p, f1: 130, q: 0.7, ganho: 0.25, tipo: 'lowpass', rosa: true, ataque: 0.004, x, wet: 0.32 });
     },
-    vender() { tom(520, 740, 0.09, 'sine', 0.18); tom(740, 920, 0.11, 'sine', 0.16, 0.05); },
-    danoBastiao() { tom(145, 62, 0.26, 'sawtooth', 0.24); ruido(0.2, 280, 1, 0.22, 'lowpass'); },
-    poder(idx) {
-      if (idx === 0) { ruido(0.36, 340, 0.6, 0.34, 'lowpass'); tom(180, 55, 0.35, 'sine', 0.3); }
-      else if (idx === 1) { tom(760, 1480, 0.32, 'sine', 0.22); ruido(0.34, 2200, 1.6, 0.2); }
-      else { tom(293.66, 293.66, 0.18, 'triangle', 0.25, 0); tom(440, 440, 0.3, 'triangle', 0.28, 0.1); }
+    abate(x = null, chefe = false) {
+      if (!chefe && !podeTocar('abate', 95)) return;
+      if (chefe) {
+        tambor(62, 0.32, 0, x);
+        ruido({ dur: 0.42, f0: 520, f1: 100, q: 0.8, ganho: 0.24, tipo: 'lowpass', x, wet: 0.35 });
+        [587.33, 880, 1174.66].forEach((f, idx) => sino(f, 0.42, 0.09, 0.05 + idx * 0.055, x));
+      } else {
+        const p = rand(0.92, 1.12);
+        tom({ f0: 190 * p, f1: 95 * p, dur: 0.055, tipo: 'sine', ganho: 0.055, x, wet: 0.08 });
+        sino(2093 * p, 0.075, 0.024, 0.015, x);
+      }
+    },
+    construir(x = null) {
+      // Pedra e madeira firmes no terreno
+      tambor(132, 0.2, 0, x);
+      ruido({ dur: 0.065, f0: 780, f1: 320, q: 1.3, ganho: 0.13, rosa: true, x, wet: 0.16 });
+      tom({ f0: 320, f1: 440, dur: 0.07, tipo: 'triangle', ganho: 0.09, lp: 1400, atraso: 0.025, x, wet: 0.18 });
+    },
+    fundir(nv, x = null) {
+      // Bigorna rúnica + acorde ascendente de harpa
+      const escala = [293.66, 369.99, 440.0, 587.33, 659.25, 880.0, 1174.66];
+      const base = Math.min(Math.max(0, nv - 2), 3);
+      tambor(112, 0.18, 0, x);
+      sino(escala[base] * 2, 0.36, 0.085, 0, x);
+      sino(escala[base + 1] * 2, 0.38, 0.09, 0.055, x);
+      sino(escala[base + 2] * 2, 0.46, 0.105, 0.11, x);
+      if (nv >= 4) sino(escala[base + 3] * 2, 0.56, 0.11, 0.17, x);
+      if (nv >= 5) corneta(293.66, 0.65, 0.12, 0.06, 1500);
+    },
+    vender(x = null) {
+      // Tilintar realista de 3 moedas
+      const notas = [2349.3, 2793.8, 3520.0];
+      notas.forEach((f, idx) => {
+        sino(f * rand(0.98, 1.02), 0.14, 0.055, idx * 0.042, x);
+      });
+    },
+    danoBastiao() {
+      // Portão de madeira atingido + impacto grave
+      tambor(72, 0.32, 0);
+      ruido({ dur: 0.24, f0: 440, f1: 120, q: 1.0, ganho: 0.24, tipo: 'lowpass', rosa: true, wet: 0.3 });
+      tom({ f0: 140, f1: 58, dur: 0.24, tipo: 'triangle', ganho: 0.18, lp: 420, atraso: 0.02, wet: 0.25 });
+    },
+    poder(idx, x = null) {
+      if (idx === 0) {
+        // Chuva de Brasas: assobio + meteoro + estalos
+        ruido({ dur: 0.15, f0: 1900, f1: 320, q: 2.2, ganho: 0.16, rosa: true, x, wet: 0.25 });
+        tambor(64, 0.34, 0.08, x);
+        ruido({ dur: 0.48, f0: 960, f1: 130, q: 0.65, ganho: 0.28, tipo: 'lowpass', rosa: true, atraso: 0.08, x, wet: 0.36 });
+      } else if (idx === 1) {
+        // Nevasca Polar: rajada de vento ártico + cascata de cristais
+        ruido({ dur: 0.68, f0: 460, f1: 1750, q: 1.8, ganho: 0.17, rosa: true, ataque: 0.08, wet: 0.4 });
+        ruido({ dur: 0.55, f0: 1750, f1: 380, q: 1.4, ganho: 0.14, rosa: true, atraso: 0.25, wet: 0.38 });
+        [1174.66, 1396.91, 1760, 2093, 2349.3].forEach((f, k) => sino(f, 0.36, 0.055, k * 0.055));
+      } else {
+        // Grito de Guerra: tambor duplo + acorde heróico de corneta nórdica
+        tambor(82, 0.26, 0);
+        tambor(104, 0.24, 0.13);
+        corneta(146.83, 0.38, 0.13, 0.02, 1100);
+        corneta(220.00, 0.48, 0.14, 0.15, 1350);
+        corneta(293.66, 0.68, 0.15, 0.28, 1650);
+      }
     },
     chefe() {
-      tom(146.8, 138.6, 0.48, 'sawtooth', 0.24, 0);
-      tom(110, 103.8, 0.62, 'sawtooth', 0.26, 0.32);
+      // Rufe sombrio de tambores + corneta grave ameaçadora
+      tambor(68, 0.28, 0);
+      tambor(68, 0.24, 0.22);
+      tambor(58, 0.34, 0.42);
+      corneta(110.00, 0.62, 0.16, 0.06, 720);
+      corneta(103.83, 0.88, 0.17, 0.46, 620);
     },
     vitoria() {
-      [392, 493.88, 587.33, 783.99].forEach((f, i) => tom(f, f, 0.3, 'triangle', 0.24, i * 0.09));
+      tambor(92, 0.22, 0);
+      [293.66, 369.99, 440.0, 587.33].forEach((f, i) => {
+        corneta(f, 0.42 + i * 0.08, 0.11, i * 0.11, 1400);
+        sino(f * 2, 0.55, 0.075, i * 0.11 + 0.02);
+      });
     },
     derrota() {
-      [293.66, 261.63, 220, 174.61].forEach((f, i) => tom(f, f * 0.96, 0.32, 'triangle', 0.22, i * 0.12));
+      tambor(64, 0.24, 0);
+      [146.83, 130.81, 116.54, 110.0].forEach((f, i) => {
+        corneta(f, 0.48, 0.12, i * 0.18, 650);
+      });
     }
   };
 })();
 
 window.addEventListener('pointerdown', () => Som.desbloquear(), { passive: true });
 window.addEventListener('keydown', () => Som.desbloquear(), { passive: true });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) Som.pararAmbiente();
+  else if (typeof J !== 'undefined' && J.tela === 'jogando' && J.bioma && !Som.mudo) Som.definirAmbiente(J.bioma.id);
+});
 
 // =====================================================================
 // 3. PERSISTÊNCIA (prefixo exclusivo "bastiao-")
@@ -1182,9 +1528,13 @@ const J = {
   projeteis: [],
   zonas: [],          // zonas de fogo no chão
   raios: [],          // efeitos visuais de raio
+  ondasChoque: [],    // anéis expansivos de impacto/cura/buff
+  meteoros: [],       // projéteis visuais da Chuva de Brasas
+  nevascaFlash: 0,    // clarão glacial da Nevasca Polar
   particulas: [],
   flutuantes: [],     // textos de dano / +ouro / FUSÃO!
   clima: [],          // partículas de neve/chuva/brasas
+  mapaCanvas: null,   // terreno estático pré-renderizado do bioma
 
   filaSpawn: [],      // [{t, tipo, rotaIdx}]
   spawnTimer: 0,
@@ -1331,6 +1681,9 @@ function iniciarPartida(modo, idxFase) {
   J.projeteis = [];
   J.zonas = [];
   J.raios = [];
+  J.ondasChoque = [];
+  J.meteoros = [];
+  J.nevascaFlash = 0;
   J.particulas = [];
   J.flutuantes = [];
   J.filaSpawn = [];
@@ -1367,9 +1720,11 @@ function iniciarPartida(modo, idxFase) {
   }
 
   inicializarClima();
+  construirMapaOffscreen();
   recalcularBuffs();
   fecharOverlays();
   J.tela = 'jogando';
+  Som.definirAmbiente(J.bioma.id);
   atualizarHUD();
   atualizarPainelLateral();
   mostrarBanner(`${J.bioma.ico} ${faseObj.nome} — Prepare suas defesas!`, 2.6);
@@ -1402,6 +1757,7 @@ function criarTorre(col, row, tipo, nivel = 1, custo = 0) {
     buffVel: 1,
     buffDano: 1,
     pulso: 1,
+    recoil: 0,
   };
   J.torres.push(t);
   recalcularBuffs();
@@ -1466,7 +1822,7 @@ function invocarAleatoria() {
   const t = criarTorre(alvo.col, alvo.row, tipo, 1, custo);
   J.torreSelId = t.id;
   J.torreArmada = null;
-  Som.construir();
+  Som.construir(celParaPx(alvo.col, alvo.row).x);
   atualizarHUD();
   atualizarInspetor();
 }
@@ -1491,7 +1847,7 @@ function construirDireta(col, row, tipo) {
   J.ouro -= custo;
   const t = criarTorre(col, row, tipo, 1, custo);
   J.torreSelId = t.id;
-  Som.construir();
+  Som.construir(celParaPx(col, row).x);
   atualizarHUD();
   atualizarInspetor();
   return true;
@@ -1520,7 +1876,8 @@ function fundirTorres(origem, destino) {
     adicionarFlutuante(p.x, p.y - 32, `+${ganho}g`, '#7cf2a6', 12);
   }
 
-  Som.fundir(destino.nivel);
+  Som.fundir(destino.nivel, p.x);
+  J.ondasChoque.push({ x: p.x, y: p.y, r: 8, rMax: 44, t: 0.42, maxT: 0.42, cor: '#ffd15c', lw: 3 });
   recalcularBuffs();
   J.torreSelId = destino.id;
   atualizarHUD();
@@ -1538,7 +1895,7 @@ function venderSelecionada() {
   adicionarFlutuante(p.x, p.y - 10, `+${retorno}g`, '#ffd15c', 13);
   J.torres = J.torres.filter(x => x.id !== t.id);
   J.torreSelId = null;
-  Som.vender();
+  Som.vender(p.x);
   recalcularBuffs();
   atualizarHUD();
   atualizarInspetor();
@@ -1621,14 +1978,21 @@ function criarInimigo(tipo, rotaIdx, overrides = null) {
   if (J.modDiario && J.modDiario.id === 'veloz') vel *= 1.18;
 
   const hpMax = Math.round(def.hp * esc);
+  const seg0 = overrides ? overrides.segIdx : 0;
+  const x0 = overrides ? overrides.x : rota[0].x;
+  const y0 = overrides ? overrides.y : rota[0].y;
+  const proxPt = rota[Math.min(seg0 + 1, rota.length - 1)];
+  const ang0 = Math.atan2(proxPt.y - y0, proxPt.x - x0);
   const inim = {
     id: J.nextId++,
     tipo,
     nome: def.chefe ? J.bioma.chefeNome : def.nome,
     rotaIdx,
-    segIdx: overrides ? overrides.segIdx : 0,
-    x: overrides ? overrides.x : rota[0].x,
-    y: overrides ? overrides.y : rota[0].y,
+    segIdx: seg0,
+    x: x0,
+    y: y0,
+    ang: ang0,
+    passo: Math.random() * Math.PI * 2,
     progresso: overrides ? overrides.progresso : 0,
     hp: overrides && overrides.hp ? overrides.hp : hpMax,
     hpMax: overrides && overrides.hp ? overrides.hp : hpMax,
@@ -1690,6 +2054,10 @@ function matarInimigo(inim) {
   J.pontos += inim.ouro * 10 + (inim.chefe ? 400 : 0);
   gerarParticulas(inim.x, inim.y, inim.cor, inim.chefe ? 30 : 10, inim.chefe ? 150 : 85);
   adicionarFlutuante(inim.x, inim.y - 8, `+${inim.ouro}g`, '#ffd15c', 11);
+  Som.abate(inim.x, inim.chefe);
+  if (inim.chefe) {
+    J.ondasChoque.push({ x: inim.x, y: inim.y, r: 10, rMax: 78, t: 0.55, maxT: 0.55, cor: '#ffd15c', lw: 3.5 });
+  }
 
   // Redução pequena de cooldown dos poderes a cada abate
   const red = 0.22 * (1 + 0.3 * contaReliquia('recarga'));
@@ -1730,10 +2098,20 @@ function acionarPoder(idx, alvoX, alvoY) {
     }
     gerarParticulas(alvoX, alvoY, '#ff8e3c', 28, 150);
     gerarParticulas(alvoX, alvoY, '#ffe066', 14, 110);
+    J.ondasChoque.push({ x: alvoX, y: alvoY, r: 12, rMax: raio, t: 0.42, maxT: 0.42, cor: '#ff9642', lw: 3.5 });
+    for (let m = 0; m < 5; m++) {
+      const ox = (Math.random() - 0.5) * raio * 0.9;
+      const oy = (Math.random() - 0.5) * raio * 0.9;
+      J.meteoros.push({
+        tx: alvoX + ox, ty: alvoY + oy,
+        sx: alvoX + ox - 55 - Math.random() * 35, sy: alvoY + oy - 135 - Math.random() * 50,
+        t: 0, dur: 0.18 + m * 0.055
+      });
+    }
     J.tremor = 0.25;
     J.poderArmado = -1;
     p.cd = cdBase;
-    Som.poder(0);
+    Som.poder(0, alvoX);
     mostrarBanner('☄️ Chuva de Brasas!', 1.2);
   } else if (idx === 1) {
     // Nevasca Polar global
@@ -1745,6 +2123,7 @@ function acionarPoder(idx, alvoX, alvoY) {
       aplicarDano(inim, danoGelo, { perfura: 0.5 });
       gerarParticulas(inim.x, inim.y, '#8df0ff', 7, 70);
     }
+    J.nevascaFlash = 0.7;
     p.ativo = 3.5;
     p.cd = cdBase;
     Som.poder(1);
@@ -1756,7 +2135,10 @@ function acionarPoder(idx, alvoX, alvoY) {
     for (const t of J.torres) {
       const pos = celParaPx(t.col, t.row);
       gerarParticulas(pos.x, pos.y, '#ffd15c', 8, 70);
+      J.ondasChoque.push({ x: pos.x, y: pos.y, r: 8, rMax: 34, t: 0.4, maxT: 0.4, cor: '#ffd15c', lw: 2.2 });
     }
+    const bast = J.rotasPx[0][J.rotasPx[0].length - 1];
+    J.ondasChoque.push({ x: bast.x, y: bast.y, r: 12, rMax: 110, t: 0.55, maxT: 0.55, cor: '#ffd15c', lw: 3 });
     Som.poder(2);
     mostrarBanner('📯 Grito de Guerra — 2× velocidade das torres!', 1.8);
   }
@@ -1808,6 +2190,7 @@ function atualizar(dtReal) {
   const dt = Math.min(0.05, dtReal) * J.velocidade;
   J.tempo += dt;
   if (J.tremor > 0) J.tremor = Math.max(0, J.tremor - dtReal);
+  if (J.nevascaFlash > 0) J.nevascaFlash = Math.max(0, J.nevascaFlash - dtReal);
 
   // Clima
   for (const c of J.clima) {
@@ -1869,6 +2252,7 @@ function atualizar(dtReal) {
           }
         }
         gerarParticulas(inim.x, inim.y, '#6cf0a3', 7, 50);
+        J.ondasChoque.push({ x: inim.x, y: inim.y, r: 8, rMax: 1.75 * CEL, t: 0.42, maxT: 0.42, cor: '#6cf0a3', lw: 2.2 });
       } else if (inim.chefe) {
         inim.habCd = 6.2;
         const h = J.bioma.chefeHab;
@@ -1897,12 +2281,14 @@ function atualizar(dtReal) {
         fatorVel = Math.max(0.28, 1 - l);
       }
       const distPasso = inim.vel * fatorVel * dt;
+      inim.passo += distPasso * 0.22;
       const rota = J.rotasPx[inim.rotaIdx];
       let rest = distPasso;
       while (rest > 0 && inim.segIdx < rota.length - 1) {
         const alvo = rota[inim.segIdx + 1];
         const dx = alvo.x - inim.x, dy = alvo.y - inim.y;
         const d = Math.hypot(dx, dy);
+        if (d > 0.01) inim.ang = Math.atan2(dy, dx);
         if (d <= rest) {
           inim.x = alvo.x; inim.y = alvo.y;
           inim.segIdx++;
@@ -1948,6 +2334,7 @@ function atualizar(dtReal) {
   // Atualizar torres e disparos
   for (const t of J.torres) {
     if (t.pulso > 0) t.pulso = Math.max(0, t.pulso - dt * 2.4);
+    if (t.recoil > 0) t.recoil = Math.max(0, t.recoil - dt * 4.5);
     t.cd -= dt;
     if (t.cd > 0) continue;
 
@@ -1965,6 +2352,7 @@ function atualizar(dtReal) {
     const alvo = noAlcance[0];
     t.ang = Math.atan2(alvo.y - pos.y, alvo.x - pos.x);
     t.cd = 1 / st.cad;
+    t.recoil = 1;
 
     if (t.tipo === 'balista') {
       const qtd = t.nivel >= 5 ? 3 : t.nivel >= 3 ? 2 : 1;
@@ -1972,12 +2360,14 @@ function atualizar(dtReal) {
         const a = noAlcance[k];
         const chanceCrit = (t.nivel >= 3 ? 0.2 : 0.08) + 0.15 * contaReliquia('balistaCrit');
         const crit = Math.random() < chanceCrit;
+        const angProj = Math.atan2(a.y - pos.y, a.x - pos.x);
         J.projeteis.push({
-          tipo: 'balista', x: pos.x, y: pos.y, alvoId: a.id, tx: a.x, ty: a.y,
-          vel: 440, dano: st.dano * (crit ? 1.85 : 1), crit, cor: '#9ed0ff'
+          tipo: 'balista', x: pos.x + Math.cos(angProj) * 10, y: pos.y + Math.sin(angProj) * 10,
+          alvoId: a.id, tx: a.x, ty: a.y, ang: angProj,
+          vel: 440, dano: st.dano * (crit ? 1.85 : 1), crit, cor: crit ? '#ffe066' : '#d8eeff'
         });
       }
-      Som.tiro('balista');
+      Som.tiro('balista', pos.x);
     } else if (t.tipo === 'morteiro') {
       const raio = (TORRES_DEF.morteiro.raio + (t.nivel - 1) * 0.12) * CEL * (1 + 0.25 * contaReliquia('morteiroGelo'));
       J.projeteis.push({
@@ -1985,7 +2375,8 @@ function atualizar(dtReal) {
         tx: alvo.x, ty: alvo.y, prog: 0, dur: 0.48,
         dano: st.dano, raio, nivel: t.nivel, cor: '#ff9654'
       });
-      Som.tiro('morteiro');
+      gerarParticulas(pos.x + Math.cos(t.ang) * 11, pos.y + Math.sin(t.ang) * 11, '#d8d0c8', 5, 42);
+      Som.tiro('morteiro', pos.x);
     } else if (t.tipo === 'gelo') {
       const maxAlvos = 2 + t.nivel;
       const lento = Math.min(0.58, TORRES_DEF.gelo.lento + (t.nivel - 1) * 0.05);
@@ -2001,20 +2392,22 @@ function atualizar(dtReal) {
           a.congT = Math.max(a.congT, 1.15);
         }
         aplicarDano(a, st.dano, { perfura: 0.35 });
-        J.raios.push({ x1: pos.x, y1: pos.y, x2: a.x, y2: a.y, t: 0.16, cor: '#8df0ff', largura: 2.2 });
+        J.raios.push({ x1: pos.x, y1: pos.y - 6, x2: a.x, y2: a.y, t: 0.2, maxT: 0.2, cor: '#8df0ff', largura: 2.6, gelo: true });
+        J.ondasChoque.push({ x: a.x, y: a.y, r: 4, rMax: 18, t: 0.24, maxT: 0.24, cor: '#9ef2ff', lw: 1.8 });
       }
       t.pulso = 0.65;
-      Som.tiro('gelo');
+      Som.tiro('gelo', pos.x);
     } else if (t.tipo === 'tesla') {
       const saltos = TORRES_DEF.tesla.saltos + (t.nivel - 1) + 2 * contaReliquia('teslaSalto');
       const atingidos = new Set();
       let atual = alvo;
-      let px = pos.x, py = pos.y;
+      let px = pos.x, py = pos.y - 8;
       let fator = 1;
       for (let s = 0; s < saltos && atual; s++) {
         atingidos.add(atual.id);
         aplicarDano(atual, st.dano * fator, { perfura: 0.8, bonusBlindado: true });
-        J.raios.push({ x1: px, y1: py, x2: atual.x, y2: atual.y, t: 0.18, cor: '#d3adff', largura: 2.6, raioEletrico: true });
+        J.raios.push({ x1: px, y1: py, x2: atual.x, y2: atual.y, t: 0.2, maxT: 0.2, cor: '#d3adff', largura: 2.8, raioEletrico: true });
+        gerarParticulas(atual.x, atual.y, '#e3ccff', 3, 55);
         px = atual.x; py = atual.y;
         fator *= 0.86;
         let prox = null, minD = 2.2 * CEL;
@@ -2025,7 +2418,7 @@ function atualizar(dtReal) {
         }
         atual = prox;
       }
-      Som.tiro('tesla');
+      Som.tiro('tesla', pos.x);
     } else if (t.tipo === 'forja') {
       for (const a of noAlcance) {
         aplicarDano(a, st.dano, { perfura: 0.4 });
@@ -2033,8 +2426,9 @@ function atualizar(dtReal) {
         a.queimaDps = Math.max(a.queimaDps, st.dano * 0.45);
       }
       t.pulso = 0.7;
+      J.ondasChoque.push({ x: pos.x, y: pos.y, r: 10, rMax: st.alcPx * 0.92, t: 0.34, maxT: 0.34, cor: '#ffaa44', lw: 2.4 });
       gerarParticulas(pos.x, pos.y, '#ffb347', 6, 55);
-      Som.tiro('forja');
+      Som.tiro('forja', pos.x);
     }
   }
 
@@ -2045,6 +2439,7 @@ function atualizar(dtReal) {
       if (alvo) { pr.tx = alvo.x; pr.ty = alvo.y; }
       const dx = pr.tx - pr.x, dy = pr.ty - pr.y;
       const d = Math.hypot(dx, dy);
+      if (d > 0.1) pr.ang = Math.atan2(dy, dx);
       const passo = pr.vel * dt;
       if (d <= passo + 6) {
         if (alvo && alvo.hp > 0) aplicarDano(alvo, pr.dano, { critico: pr.crit });
@@ -2071,18 +2466,31 @@ function atualizar(dtReal) {
           J.zonas.push({ x: pr.tx, y: pr.ty, raio: pr.raio * 0.72, dps: pr.dano * 0.35, t: 2.6, maxT: 2.6, cor: '#ff7a3d' });
         }
         gerarParticulas(pr.tx, pr.ty, '#ff9654', 16, 110);
-        Som.explosao();
+        gerarParticulas(pr.tx, pr.ty, '#594a42', 8, 65);
+        J.ondasChoque.push({ x: pr.tx, y: pr.ty, r: 8, rMax: pr.raio, t: 0.34, maxT: 0.34, cor: '#ff9d54', lw: 2.8 });
+        Som.explosao(pr.tx);
       } else {
         pr.x = pr.sx + (pr.tx - pr.sx) * pr.prog;
-        pr.y = pr.sy + (pr.ty - pr.sy) * pr.prog - Math.sin(pr.prog * Math.PI) * 52;
+        pr.y = pr.sy + (pr.ty - pr.sy) * pr.prog - Math.sin(pr.prog * Math.PI) * 56;
+        if (Math.random() < 0.45) {
+          J.particulas.push({ x: pr.x, y: pr.y, vx: (Math.random() - 0.5) * 14, vy: -8 - Math.random() * 12, r: 2.2, cor: '#c7b8ad', t: 0.22, maxT: 0.22 });
+        }
       }
     }
   }
   J.projeteis = J.projeteis.filter(p => !p.fim);
 
-  // Raios, partículas e textos flutuantes
+  // Raios, ondas de choque, meteoros, partículas e textos flutuantes
   for (const r of J.raios) r.t -= dt;
   J.raios = J.raios.filter(r => r.t > 0);
+  for (const oc of J.ondasChoque) {
+    oc.t -= dt;
+    const f = 1 - Math.max(0, oc.t / oc.maxT);
+    oc.r = oc.rMax * (0.18 + 0.82 * (1 - Math.pow(1 - f, 2)));
+  }
+  J.ondasChoque = J.ondasChoque.filter(oc => oc.t > 0);
+  for (const m of J.meteoros) m.t += dt;
+  J.meteoros = J.meteoros.filter(m => m.t < m.dur);
   for (const p of J.particulas) {
     p.x += p.vx * dt; p.y += p.vy * dt;
     p.vx *= 0.94; p.vy *= 0.94;
@@ -2122,6 +2530,7 @@ function atualizar(dtReal) {
 
 function finalizarPartida(vitoria) {
   J.tela = 'fim';
+  Som.pararAmbiente();
   const est = vitoria ? (J.vidas >= Math.ceil(J.vidasMax * 0.85) ? 3 : J.vidas >= Math.ceil(J.vidasMax * 0.45) ? 2 : 1) : 0;
 
   if (vitoria) Som.vitoria();
@@ -2206,7 +2615,7 @@ function adicionarFlutuante(x, y, texto, cor = '#fff', tam = 12) {
 }
 
 // =====================================================================
-// 7. RENDERIZAÇÃO ESTILIZADA EM CANVAS 2D
+// 7. RENDERIZAÇÃO ILUSTRADA EM CANVAS 2D (BASTIÃO DO NORTE)
 // =====================================================================
 let escalaTela = 1, offX = 0, offY = 0;
 
@@ -2221,6 +2630,336 @@ function redimensionarCanvas() {
   escalaTela = Math.min(sx, sy);
   offX = (rect.width - MUNDO_W * escalaTela) / 2;
   offY = (rect.height - MUNDO_H * escalaTela) / 2;
+}
+
+// Pré-renderiza o terreno estático, estradas artesanais, pedestais e enfeites em 2×
+function construirMapaOffscreen() {
+  const esc = 2;
+  const off = document.createElement('canvas');
+  off.width = MUNDO_W * esc;
+  off.height = MUNDO_H * esc;
+  const c = off.getContext('2d');
+  c.scale(esc, esc);
+
+  const bioma = J.bioma || BIOMAS.tundra;
+  const bid = bioma.id;
+  const rng = criarRNG(hashSeed(`mapa-${J.fase ? J.fase.id : 0}-${bid}`));
+
+  // 1. Fundo atmosférico do bioma
+  const gFundo = c.createLinearGradient(0, 0, 0, MUNDO_H);
+  if (bid === 'tundra') {
+    gFundo.addColorStop(0, '#182c44');
+    gFundo.addColorStop(0.5, '#1e3754');
+    gFundo.addColorStop(1, '#15273d');
+  } else if (bid === 'desfiladeiro') {
+    gFundo.addColorStop(0, '#442419');
+    gFundo.addColorStop(0.5, '#582f20');
+    gFundo.addColorStop(1, '#3b1e15');
+  } else if (bid === 'arquipelago') {
+    gFundo.addColorStop(0, '#0c2c3f');
+    gFundo.addColorStop(0.5, '#113c54');
+    gFundo.addColorStop(1, '#0b2536');
+  } else {
+    gFundo.addColorStop(0, '#221319');
+    gFundo.addColorStop(0.5, '#2d1820');
+    gFundo.addColorStop(1, '#1a0e13');
+  }
+  c.fillStyle = gFundo;
+  c.fillRect(0, 0, MUNDO_W, MUNDO_H);
+
+  // 2. Texturas naturais do solo (bancos de neve, estrato rochoso, recifes ou magma)
+  for (let i = 0; i < 48; i++) {
+    const px = rng() * MUNDO_W, py = rng() * MUNDO_H;
+    const rx = 18 + rng() * 52, ry = 12 + rng() * 34;
+    const rot = rng() * Math.PI;
+    c.save();
+    c.translate(px, py);
+    c.rotate(rot);
+    if (bid === 'tundra') {
+      c.fillStyle = rng() > 0.45 ? 'rgba(205, 236, 255, 0.08)' : 'rgba(12, 26, 44, 0.16)';
+    } else if (bid === 'desfiladeiro') {
+      c.fillStyle = rng() > 0.45 ? 'rgba(210, 128, 82, 0.11)' : 'rgba(38, 16, 10, 0.18)';
+    } else if (bid === 'arquipelago') {
+      c.fillStyle = rng() > 0.5 ? 'rgba(54, 174, 198, 0.11)' : 'rgba(6, 24, 38, 0.18)';
+    } else {
+      c.fillStyle = rng() > 0.55 ? 'rgba(92, 56, 66, 0.15)' : 'rgba(12, 6, 9, 0.24)';
+    }
+    c.beginPath();
+    c.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+  }
+
+  // Detalhes sutis de solo: fissuras de gelo / lava
+  if (bid === 'tundra' || bid === 'cidadela') {
+    c.save();
+    c.lineWidth = bid === 'cidadela' ? 1.4 : 1;
+    c.strokeStyle = bid === 'cidadela' ? 'rgba(255, 105, 42, 0.22)' : 'rgba(175, 232, 255, 0.12)';
+    for (let i = 0; i < 16; i++) {
+      let x = rng() * MUNDO_W, y = rng() * MUNDO_H;
+      c.beginPath(); c.moveTo(x, y);
+      for (let s = 0; s < 4; s++) {
+        x += (rng() - 0.5) * 42;
+        y += (rng() - 0.5) * 42;
+        c.lineTo(x, y);
+      }
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  // No Arquipélago, desenha ilhotas suaves sob agrupamentos de slots
+  if (bid === 'arquipelago') {
+    for (let r = 0; r < ROWS; r++) {
+      for (let col = 0; col < COLS; col++) {
+        const tipo = J.celulas[r][col];
+        if (tipo === 'slot' || tipo === 'enfeite') {
+          const p = celParaPx(col, r);
+          c.fillStyle = 'rgba(72, 198, 184, 0.18)';
+          c.beginPath(); c.arc(p.x, p.y, CEL * 0.68, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#36584b';
+          c.beginPath(); c.arc(p.x, p.y, CEL * 0.54, 0, Math.PI * 2); c.fill();
+        }
+      }
+    }
+  }
+
+  // 3. Estradas / Pontes artesanais
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  for (const rota of J.rotasPx) {
+    // Sombra / talude profundo
+    c.beginPath();
+    rota.forEach((p, i) => i === 0 ? c.moveTo(p.x, p.y + 3) : c.lineTo(p.x, p.y + 3));
+    c.strokeStyle = 'rgba(0, 0, 0, 0.42)';
+    c.lineWidth = 38;
+    c.stroke();
+
+    // Borda / meio-fio
+    c.beginPath();
+    rota.forEach((p, i) => i === 0 ? c.moveTo(p.x, p.y) : c.lineTo(p.x, p.y));
+    if (bid === 'tundra') c.strokeStyle = '#9ac3e0';
+    else if (bid === 'desfiladeiro') c.strokeStyle = '#a66b46';
+    else if (bid === 'arquipelago') c.strokeStyle = '#5a3b22';
+    else c.strokeStyle = '#804133';
+    c.lineWidth = 34;
+    c.stroke();
+
+    // Leito principal
+    if (bid === 'tundra') c.strokeStyle = '#47617d';
+    else if (bid === 'desfiladeiro') c.strokeStyle = '#7e5238';
+    else if (bid === 'arquipelago') c.strokeStyle = '#7d5736';
+    else c.strokeStyle = '#41353e';
+    c.lineWidth = 28;
+    c.stroke();
+
+    // Faixa central de desgaste
+    if (bid === 'tundra') c.strokeStyle = 'rgba(182, 218, 242, 0.18)';
+    else if (bid === 'desfiladeiro') c.strokeStyle = 'rgba(235, 185, 130, 0.16)';
+    else if (bid === 'arquipelago') c.strokeStyle = 'rgba(218, 174, 118, 0.18)';
+    else c.strokeStyle = 'rgba(255, 122, 58, 0.14)';
+    c.lineWidth = 14;
+    c.stroke();
+
+    // Detalhes ao longo de cada segmento: tábuas de ponte (arquipélago) ou lajes/pedras
+    for (let i = 0; i < rota.length - 1; i++) {
+      const a = rota[i], b = rota[i + 1];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy);
+      const ang = Math.atan2(dy, dx);
+      if (bid === 'arquipelago') {
+        const passo = 8;
+        for (let d = 6; d < dist - 4; d += passo) {
+          const px = a.x + (dx / dist) * d;
+          const py = a.y + (dy / dist) * d;
+          c.save();
+          c.translate(px, py);
+          c.rotate(ang);
+          c.fillStyle = (Math.floor(d / passo) % 2 === 0) ? '#8d643e' : '#7b5533';
+          c.fillRect(-2.5, -13, 5, 26);
+          c.fillStyle = 'rgba(0,0,0,0.28)';
+          c.fillRect(2.5, -13, 1.5, 26);
+          c.fillStyle = '#3b2c20';
+          c.fillRect(-1, -11, 2, 2);
+          c.fillRect(-1, 9, 2, 2);
+          c.restore();
+        }
+      } else {
+        const passo = 14;
+        for (let d = 8; d < dist - 6; d += passo) {
+          const px = a.x + (dx / dist) * d;
+          const py = a.y + (dy / dist) * d;
+          const lat = (rng() - 0.5) * 14;
+          const nx = -dy / dist, ny = dx / dist;
+          c.save();
+          c.translate(px + nx * lat, py + ny * lat);
+          c.rotate(ang + (rng() - 0.5) * 0.4);
+          if (bid === 'tundra') c.fillStyle = rng() > 0.5 ? 'rgba(140, 178, 208, 0.25)' : 'rgba(30, 48, 68, 0.28)';
+          else if (bid === 'desfiladeiro') c.fillStyle = rng() > 0.5 ? 'rgba(218, 162, 114, 0.24)' : 'rgba(72, 40, 24, 0.28)';
+          else c.fillStyle = rng() > 0.45 ? 'rgba(102, 86, 98, 0.35)' : 'rgba(255, 110, 48, 0.22)';
+          roundRect(c, -5, -3.5, 10, 7, 2);
+          c.fill();
+          c.restore();
+        }
+      }
+    }
+  }
+
+  // 4. Pedestais táticos (slots construíveis) com acabamento em pedra/madeira
+  const slotPal = {
+    tundra:       { base: '#243c57', borda: '#5d8bb3', interno: '#1c3047', rebites: '#9ed4f5' },
+    desfiladeiro: { base: '#623a29', borda: '#b57b55', interno: '#4c2b1e', rebites: '#e0ad7e' },
+    arquipelago:  { base: '#254a4a', borda: '#5eb0a0', interno: '#1c3a3c', rebites: '#9ce6d4' },
+    cidadela:     { base: '#38222a', borda: '#945348', interno: '#2a181f', rebites: '#eb8b5e' },
+  }[bid];
+
+  for (let r = 0; r < ROWS; r++) {
+    for (let col = 0; col < COLS; col++) {
+      const x = MARGEM_X + col * CEL;
+      const y = MARGEM_Y + r * CEL;
+      const tipo = J.celulas[r][col];
+      if (tipo === 'slot') {
+        c.fillStyle = 'rgba(0, 0, 0, 0.28)';
+        roundRect(c, x + 4, y + 6, CEL - 8, CEL - 8, 8);
+        c.fill();
+
+        c.fillStyle = slotPal.base;
+        c.strokeStyle = slotPal.borda;
+        c.lineWidth = 1.25;
+        roundRect(c, x + 4, y + 4, CEL - 8, CEL - 8, 8);
+        c.fill();
+        c.stroke();
+
+        c.fillStyle = slotPal.interno;
+        roundRect(c, x + 8, y + 8, CEL - 16, CEL - 16, 5);
+        c.fill();
+
+        c.strokeStyle = 'rgba(255,255,255,0.11)';
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(x + CEL / 2 - 5, y + CEL / 2); c.lineTo(x + CEL / 2 + 5, y + CEL / 2);
+        c.moveTo(x + CEL / 2, y + CEL / 2 - 5); c.lineTo(x + CEL / 2, y + CEL / 2 + 5);
+        c.stroke();
+
+        c.fillStyle = slotPal.rebites;
+        c.globalAlpha = 0.45;
+        const pts = [[x + 8, y + 8], [x + CEL - 8, y + 8], [x + 8, y + CEL - 8], [x + CEL - 8, y + CEL - 8]];
+        for (const [rx, ry] of pts) {
+          c.beginPath(); c.arc(rx, ry, 1.3, 0, Math.PI * 2); c.fill();
+        }
+        c.globalAlpha = 1;
+      } else if (tipo === 'enfeite') {
+        desenharEnfeiteEstatico(c, x + CEL / 2, y + CEL / 2, bid, (r * 7 + col * 13) % 3);
+      }
+    }
+  }
+
+  // Vinheta suave nas bordas do tabuleiro
+  const vin = c.createRadialGradient(MUNDO_W / 2, MUNDO_H / 2, MUNDO_W * 0.38, MUNDO_W / 2, MUNDO_H / 2, MUNDO_H * 0.68);
+  vin.addColorStop(0, 'rgba(0,0,0,0)');
+  vin.addColorStop(1, 'rgba(0,0,0,0.28)');
+  c.fillStyle = vin;
+  c.fillRect(0, 0, MUNDO_W, MUNDO_H);
+
+  // Moldura sutil do campo de batalha
+  c.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+  c.lineWidth = 1.5;
+  c.strokeRect(1, 1, MUNDO_W - 2, MUNDO_H - 2);
+
+  J.mapaCanvas = off;
+}
+
+function desenharEnfeiteEstatico(c, cx, cy, biomaId, varIdx) {
+  c.save();
+  c.translate(cx, cy);
+  if (biomaId === 'tundra') {
+    if (varIdx === 0) {
+      c.fillStyle = 'rgba(0,0,0,0.32)';
+      c.beginPath(); c.ellipse(0, 12, 16, 7, 0, 0, Math.PI * 2); c.fill();
+      const cristais = [[-9, 3, -12, -10, -2, -5], [8, 4, 13, -8, 3, -3], [0, 8, -1, -18, 9, -2]];
+      for (const [x0, y0, xt, yt, x1, y1] of cristais) {
+        c.fillStyle = '#2d76ad';
+        c.beginPath(); c.moveTo(x0, y0); c.lineTo(xt, yt); c.lineTo(x1, y1); c.lineTo((x0 + x1) / 2, y0 + 5); c.closePath(); c.fill();
+        c.fillStyle = '#9deaff';
+        c.beginPath(); c.moveTo(x0, y0); c.lineTo(xt, yt); c.lineTo((x0 + x1) / 2, (y0 + yt) / 2 + 2); c.closePath(); c.fill();
+      }
+    } else if (varIdx === 1) {
+      const arvores = [[-7, 4, 0.8], [6, 1, 1.0]];
+      for (const [ax, ay, sc] of arvores) {
+        c.save(); c.translate(ax, ay); c.scale(sc, sc);
+        c.fillStyle = 'rgba(0,0,0,0.32)';
+        c.beginPath(); c.ellipse(0, 11, 12, 5, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#4a3122'; c.fillRect(-2.5, 5, 5, 7);
+        c.fillStyle = '#18473e';
+        c.beginPath(); c.moveTo(0, -14); c.lineTo(12, 7); c.lineTo(-12, 7); c.closePath(); c.fill();
+        c.fillStyle = '#216154';
+        c.beginPath(); c.moveTo(0, -18); c.lineTo(9, -1); c.lineTo(-9, -1); c.closePath(); c.fill();
+        c.fillStyle = '#e5f7ff';
+        c.beginPath(); c.moveTo(0, -18); c.lineTo(6, -6); c.lineTo(2, -4); c.lineTo(0, -7); c.lineTo(-3, -4); c.lineTo(-6, -6); c.closePath(); c.fill();
+        c.restore();
+      }
+    } else {
+      c.fillStyle = 'rgba(0,0,0,0.34)';
+      c.beginPath(); c.ellipse(0, 12, 13, 6, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#53687e';
+      c.beginPath(); c.moveTo(-10, 11); c.lineTo(-8, -11); c.lineTo(1, -15); c.lineTo(9, -9); c.lineTo(11, 11); c.closePath(); c.fill();
+      c.fillStyle = '#738ca6';
+      c.beginPath(); c.moveTo(-8, -11); c.lineTo(1, -15); c.lineTo(2, 11); c.lineTo(-10, 11); c.closePath(); c.fill();
+      c.strokeStyle = '#7de6ff'; c.lineWidth = 1.6;
+      c.beginPath(); c.moveTo(0, -8); c.lineTo(0, 6); c.moveTo(0, -4); c.lineTo(5, -1); c.moveTo(0, 1); c.lineTo(-4, 4); c.stroke();
+      c.fillStyle = '#e6f7ff';
+      c.beginPath(); c.ellipse(0, -13, 7, 3, -0.1, 0, Math.PI * 2); c.fill();
+    }
+  } else if (biomaId === 'desfiladeiro') {
+    c.fillStyle = 'rgba(0,0,0,0.35)';
+    c.beginPath(); c.ellipse(1, 12, 16, 7, 0, 0, Math.PI * 2); c.fill();
+    if (varIdx === 0) {
+      c.fillStyle = '#6e3722';
+      c.beginPath(); c.moveTo(-16, 11); c.lineTo(-12, -8); c.lineTo(11, -10); c.lineTo(16, 11); c.closePath(); c.fill();
+      c.fillStyle = '#995032';
+      c.beginPath(); c.moveTo(-12, -8); c.lineTo(-7, -14); c.lineTo(8, -14); c.lineTo(11, -8); c.closePath(); c.fill();
+      c.fillStyle = '#c4794d';
+      c.beginPath(); c.ellipse(0, -11, 9, 3.5, 0, 0, Math.PI * 2); c.fill();
+    } else {
+      c.fillStyle = '#7a3f28';
+      c.beginPath(); c.moveTo(-14, 10); c.lineTo(-10, -4); c.lineTo(2, -7); c.lineTo(8, 10); c.closePath(); c.fill();
+      c.fillStyle = '#b06943';
+      c.fillRect(3, -13, 8, 22);
+      c.fillStyle = '#d49468';
+      c.fillRect(3, -13, 8, 4);
+    }
+  } else if (biomaId === 'arquipelago') {
+    c.fillStyle = '#c2a472';
+    c.beginPath(); c.ellipse(0, 4, 15, 11, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#487a52';
+    c.beginPath(); c.ellipse(-1, 2, 11, 8, 0, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#6e4c2e'; c.lineWidth = 3.2;
+    c.beginPath(); c.moveTo(-1, 5); c.quadraticCurveTo(4, -4, 2, -11); c.stroke();
+    c.fillStyle = '#2d9e64';
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2 + varIdx;
+      c.beginPath();
+      c.ellipse(2 + Math.cos(a) * 6, -11 + Math.sin(a) * 4.5, 6.5, 2.5, a, 0, Math.PI * 2);
+      c.fill();
+    }
+  } else {
+    c.fillStyle = 'rgba(0,0,0,0.42)';
+    c.beginPath(); c.ellipse(0, 10, 16, 8, 0, 0, Math.PI * 2); c.fill();
+    if (varIdx === 0) {
+      c.fillStyle = '#33222b';
+      c.beginPath(); c.moveTo(-14, 10); c.lineTo(-9, -13); c.lineTo(-1, 2); c.lineTo(4, -16); c.lineTo(14, 10); c.closePath(); c.fill();
+      c.fillStyle = '#573a48';
+      c.beginPath(); c.moveTo(-9, -13); c.lineTo(-5, 6); c.lineTo(-14, 10); c.closePath(); c.fill();
+      c.fillStyle = '#6b4555';
+      c.beginPath(); c.moveTo(4, -16); c.lineTo(8, 8); c.lineTo(-1, 2); c.closePath(); c.fill();
+    } else {
+      c.fillStyle = '#3b242c';
+      c.beginPath(); c.ellipse(0, 2, 15, 11, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#e84c1c';
+      c.beginPath(); c.ellipse(0, 2, 10, 6.5, 0, 0, Math.PI * 2); c.fill();
+    }
+  }
+  c.restore();
 }
 
 function desenhar() {
@@ -2245,70 +2984,79 @@ function desenhar() {
 
   desenharTerreno(bioma);
   desenharZonas();
+  desenharOndasChoque();
   desenharTorres();
   desenharInimigos();
   desenharProjeteisERaios();
+  desenharMeteoros();
   desenharParticulasEFlutuantes();
   desenharClima(bioma);
+  if (J.nevascaFlash > 0) {
+    ctx.fillStyle = `rgba(145, 232, 255, ${J.nevascaFlash * 0.34})`;
+    ctx.fillRect(0, 0, MUNDO_W, MUNDO_H);
+  }
   desenharArrasteEAjuda();
 
   ctx.restore();
 }
 
 function desenharTerreno(bioma) {
-  // Base da grade
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-      const x = MARGEM_X + c * CEL;
-      const y = MARGEM_Y + r * CEL;
-      const tipo = J.celulas[r][c];
+  if (J.mapaCanvas) {
+    ctx.drawImage(J.mapaCanvas, 0, 0, MUNDO_W, MUNDO_H);
+  }
 
-      if (tipo === 'slot') {
-        ctx.fillStyle = bioma.slot;
-        ctx.strokeStyle = bioma.slotBorda;
-        ctx.lineWidth = 1;
-        roundRect(ctx, x + 3, y + 3, CEL - 6, CEL - 6, 8);
-        ctx.fill();
-        ctx.stroke();
-
-        // Realce quando torre armada para construção
-        if (J.torreArmada && !torreEm(c, r)) {
-          const pulso = 0.22 + 0.14 * Math.sin(J.tempo * 6);
-          ctx.fillStyle = `rgba(255, 209, 92, ${pulso})`;
-          roundRect(ctx, x + 3, y + 3, CEL - 6, CEL - 6, 8);
-          ctx.fill();
+  // Animações sutis nos enfeites (espuma no arquipélago, lava pulsante na cidadela)
+  if (bioma.id === 'arquipelago' || bioma.id === 'cidadela') {
+    for (let r = 0; r < ROWS; r++) {
+      for (let col = 0; col < COLS; col++) {
+        if (J.celulas[r][col] !== 'enfeite') continue;
+        const p = celParaPx(col, r);
+        const varIdx = (r * 7 + col * 13) % 3;
+        if (bioma.id === 'arquipelago') {
+          ctx.strokeStyle = 'rgba(180, 242, 255, 0.34)';
+          ctx.lineWidth = 1.2;
+          const dr = 14 + Math.sin(J.tempo * 2.2 + varIdx * 2) * 2.5;
+          ctx.beginPath(); ctx.ellipse(p.x, p.y + 4, dr + 3, dr * 0.72, 0, 0, Math.PI * 2); ctx.stroke();
+        } else if (varIdx !== 0) {
+          const glow = 0.7 + 0.3 * Math.sin(J.tempo * 4.2 + varIdx * 2);
+          ctx.fillStyle = `rgba(255, 214, 92, ${glow})`;
+          ctx.beginPath(); ctx.ellipse(p.x, p.y + 2, 5.5 * glow, 3.5 * glow, 0, 0, Math.PI * 2); ctx.fill();
         }
-      } else if (tipo === 'enfeite') {
-        desenharEnfeite(x + CEL / 2, y + CEL / 2, bioma.id, (r * 7 + c * 13) % 3);
       }
     }
   }
 
-  // Caminhos suaves (borda + miolo + setas sutis)
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
+  // Realce animado dos slots livres quando torre está selecionada na barra
+  if (J.torreArmada) {
+    const pulso = 0.18 + 0.14 * Math.sin(J.tempo * 6.5);
+    for (let r = 0; r < ROWS; r++) {
+      for (let col = 0; col < COLS; col++) {
+        if (J.celulas[r][col] === 'slot' && !torreEm(col, r)) {
+          const x = MARGEM_X + col * CEL, y = MARGEM_Y + r * CEL;
+          ctx.fillStyle = `rgba(255, 209, 92, ${pulso})`;
+          ctx.strokeStyle = `rgba(255, 224, 128, ${pulso + 0.3})`;
+          ctx.lineWidth = 1.6;
+          roundRect(ctx, x + 4, y + 4, CEL - 8, CEL - 8, 8);
+          ctx.fill(); ctx.stroke();
+        }
+      }
+    }
+  }
+
+  // Setas direcionais sutis fluindo no caminho
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+  ctx.lineWidth = 1.8;
+  ctx.setLineDash([4, 12]);
+  ctx.lineDashOffset = -J.tempo * 22;
   for (const rota of J.rotasPx) {
     ctx.beginPath();
     rota.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
-    ctx.strokeStyle = bioma.caminhoBorda;
-    ctx.lineWidth = 34;
     ctx.stroke();
-
-    ctx.strokeStyle = bioma.caminho;
-    ctx.lineWidth = 28;
-    ctx.stroke();
-
-    // Linha pontilhada direcional sutil
-    ctx.save();
-    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([5, 9]);
-    ctx.lineDashOffset = -J.tempo * 20;
-    ctx.stroke();
-    ctx.restore();
   }
+  ctx.restore();
 
-  // Portais de entrada e Bastião na base
+  // Portais de invasão e Cidadela do Bastião
   const portaisVistos = new Set();
   for (const rota of J.rotasPx) {
     const ini = rota[0];
@@ -2322,100 +3070,148 @@ function desenharTerreno(bioma) {
   desenharBastiao(fim.x, fim.y);
 }
 
-function desenharEnfeite(cx, cy, biomaId, varIdx) {
-  ctx.save();
-  ctx.translate(cx, cy);
-  if (biomaId === 'tundra') {
-    // Pinheiro nevado / cristal de gelo
-    ctx.fillStyle = 'rgba(0,0,0,0.28)';
-    ctx.beginPath(); ctx.ellipse(0, 12, 13, 6, 0, 0, Math.PI * 2); ctx.fill();
-    if (varIdx === 0) {
-      ctx.fillStyle = '#3b82b8';
-      ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(11, 2); ctx.lineTo(0, 13); ctx.lineTo(-11, 2); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#9be8ff';
-      ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(6, 0); ctx.lineTo(0, 6); ctx.closePath(); ctx.fill();
-    } else {
-      ctx.fillStyle = '#1e5749';
-      ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(13, 10); ctx.lineTo(-13, 10); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#dff5ff';
-      ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(7, -2); ctx.lineTo(0, 1); ctx.lineTo(-7, -2); ctx.closePath(); ctx.fill();
-    }
-  } else if (biomaId === 'desfiladeiro') {
-    ctx.fillStyle = '#6b3b29';
-    ctx.beginPath(); ctx.moveTo(-14, 11); ctx.lineTo(-9, -10); ctx.lineTo(6, -13); ctx.lineTo(15, 11); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#9e5d40';
-    ctx.beginPath(); ctx.moveTo(-8, -9); ctx.lineTo(6, -13); ctx.lineTo(9, 2); ctx.lineTo(-4, 2); ctx.closePath(); ctx.fill();
-  } else if (biomaId === 'arquipelago') {
-    ctx.fillStyle = '#1b6d85';
-    ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(170,240,255,0.45)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(0, 0, 8 + Math.sin(J.tempo * 2.5 + varIdx) * 2.5, 0, Math.PI * 2); ctx.stroke();
-  } else {
-    ctx.fillStyle = '#ff5b24';
-    ctx.beginPath(); ctx.ellipse(0, 2, 13, 9, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffd15c';
-    ctx.beginPath(); ctx.ellipse(0, 2, 6 + Math.sin(J.tempo * 4 + varIdx) * 2, 4, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.restore();
-}
-
 function desenharPortal(x, y) {
   ctx.save();
   ctx.translate(x, y);
-  const p = 1 + Math.sin(J.tempo * 4) * 0.08;
-  ctx.fillStyle = '#1a0a24';
-  ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#ff4f6d';
-  ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.arc(0, 0, 15 * p, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = 'rgba(255, 79, 109, 0.32)';
-  ctx.beginPath(); ctx.arc(0, 0, 10 * p, 0, Math.PI * 2); ctx.fill();
+  const t = J.tempo;
+
+  const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 24);
+  aura.addColorStop(0, 'rgba(255, 58, 96, 0.55)');
+  aura.addColorStop(1, 'rgba(120, 16, 48, 0)');
+  ctx.fillStyle = aura;
+  ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.fill();
+
+  ctx.fillStyle = '#18061f';
+  ctx.beginPath(); ctx.arc(0, 1, 14, 0, Math.PI * 2); ctx.fill();
+  ctx.save();
+  ctx.rotate(t * 2.4);
+  for (let k = 0; k < 3; k++) {
+    ctx.rotate((Math.PI * 2) / 3);
+    ctx.strokeStyle = k === 0 ? '#ff5474' : '#b83df2';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 9.5, 0, 1.5);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  ctx.fillStyle = '#2d2938';
+  ctx.strokeStyle = '#675d7a';
+  ctx.lineWidth = 1.4;
+  roundRect(ctx, -18, -11, 7, 22, 2); ctx.fill(); ctx.stroke();
+  roundRect(ctx, 11, -11, 7, 22, 2); ctx.fill(); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-19, -10); ctx.lineTo(-10, -17); ctx.lineTo(10, -17); ctx.lineTo(19, -10);
+  ctx.lineTo(14, -7); ctx.lineTo(-14, -7); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+
+  const fl = Math.sin(t * 14) * 1.4;
+  for (const bx of [-14.5, 14.5]) {
+    ctx.fillStyle = '#ff6d2e';
+    ctx.beginPath(); ctx.arc(bx, -13, 3.6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffe27a';
+    ctx.beginPath(); ctx.arc(bx, -13.8 + fl * 0.3, 1.8, 0, Math.PI * 2); ctx.fill();
+  }
   ctx.restore();
 }
 
 function desenharBastiao(x, y) {
   ctx.save();
   ctx.translate(x, y);
-  // Aura de calor da cidadela
-  const r = 24 + Math.sin(J.tempo * 3.5) * 2;
-  const g = ctx.createRadialGradient(0, 0, 4, 0, 0, r);
-  g.addColorStop(0, 'rgba(255, 196, 86, 0.55)');
+  const t = J.tempo;
+  const frac = J.vidas / Math.max(1, J.vidasMax);
+
+  const rAura = 28 + Math.sin(t * 3.4) * 2.5;
+  const g = ctx.createRadialGradient(0, 0, 5, 0, 0, rAura);
+  g.addColorStop(0, 'rgba(255, 206, 102, 0.52)');
+  g.addColorStop(0.6, 'rgba(98, 216, 255, 0.16)');
   g.addColorStop(1, 'rgba(255, 120, 40, 0)');
   ctx.fillStyle = g;
-  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, 0, rAura, 0, Math.PI * 2); ctx.fill();
 
-  // Torreão central
-  ctx.fillStyle = '#1f3759';
-  ctx.strokeStyle = '#8be8ff';
-  ctx.lineWidth = 2;
-  roundRect(ctx, -17, -15, 34, 30, 6);
-  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(0,0,0,0.42)';
+  roundRect(ctx, -21, -13, 42, 31, 6); ctx.fill();
 
-  // Fornalha / chama no centro
-  ctx.fillStyle = '#ff8438';
-  ctx.beginPath(); ctx.arc(0, 1, 8, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#ffe585';
-  ctx.beginPath(); ctx.arc(0, 1, 4.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#2d4666';
+  ctx.strokeStyle = '#90c7eb';
+  ctx.lineWidth = 1.6;
+  roundRect(ctx, -18, -14, 36, 28, 5); ctx.fill(); ctx.stroke();
 
-  // Barra de vida do bastião
-  const frac = J.vidas / Math.max(1, J.vidasMax);
-  ctx.fillStyle = 'rgba(0,0,0,0.65)';
-  ctx.fillRect(-16, 17, 32, 4);
+  ctx.fillStyle = '#43658f';
+  for (let mx = -14; mx <= 10; mx += 8) {
+    ctx.fillRect(mx, -17, 5, 5);
+  }
+
+  ctx.fillStyle = '#3b2416';
+  ctx.beginPath();
+  ctx.arc(0, 3, 6.5, Math.PI, 0);
+  ctx.lineTo(6.5, 14); ctx.lineTo(-6.5, 14); ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#b0c9e0'; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.strokeStyle = '#1f120b'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, -3.5); ctx.lineTo(0, 14); ctx.stroke();
+
+  const vento = Math.sin(t * 7) * 2.2;
+  for (const sx of [-16, 16]) {
+    ctx.fillStyle = '#38567d';
+    ctx.strokeStyle = '#9fd4f5';
+    ctx.lineWidth = 1.3;
+    roundRect(ctx, sx - 6, -15, 12, 27, 3); ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = '#1c4f82';
+    ctx.beginPath();
+    ctx.moveTo(sx - 7.5, -14); ctx.lineTo(sx, -24); ctx.lineTo(sx + 7.5, -14); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = '#ffd15c';
+    ctx.beginPath();
+    ctx.moveTo(sx, -24);
+    ctx.lineTo(sx + 7.5, -22 + vento * 0.45);
+    ctx.lineTo(sx, -19.5);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  const ch = 1 + Math.sin(t * 11) * 0.14;
+  ctx.fillStyle = '#ff7d2e';
+  ctx.beginPath(); ctx.arc(0, -8, 5.2 * ch, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff09e';
+  ctx.beginPath(); ctx.arc(0, -8.5, 2.7 * ch, 0, Math.PI * 2); ctx.fill();
+
+  if (frac < 0.5 && Math.random() < 0.18) {
+    J.particulas.push({ x: x + (Math.random() - 0.5) * 16, y: y - 14, vx: (Math.random() - 0.5) * 10, vy: -18, r: 3.2, cor: '#7d8794', t: 0.45, maxT: 0.45 });
+  }
+
+  ctx.fillStyle = 'rgba(6, 12, 22, 0.85)';
+  roundRect(ctx, -19, 16, 38, 6, 3); ctx.fill();
   ctx.fillStyle = frac > 0.5 ? '#6cf0a3' : frac > 0.25 ? '#ffd15c' : '#ff5768';
-  ctx.fillRect(-16, 17, 32 * frac, 4);
+  roundRect(ctx, -18, 17, Math.max(0, 36 * frac), 4, 2); ctx.fill();
   ctx.restore();
 }
 
 function desenharZonas() {
   for (const z of J.zonas) {
-    const a = Math.min(1, z.t / 0.8) * 0.34;
+    const a = Math.min(1, z.t / 0.8) * 0.38;
     const g = ctx.createRadialGradient(z.x, z.y, 4, z.x, z.y, z.raio);
-    g.addColorStop(0, `rgba(255, 200, 80, ${a * 1.4})`);
-    g.addColorStop(0.6, `rgba(255, 100, 35, ${a})`);
+    g.addColorStop(0, `rgba(255, 210, 92, ${a * 1.4})`);
+    g.addColorStop(0.55, `rgba(255, 102, 34, ${a})`);
     g.addColorStop(1, 'rgba(255, 60, 20, 0)');
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(z.x, z.y, z.raio, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+function desenharOndasChoque() {
+  for (const oc of J.ondasChoque) {
+    const a = Math.max(0, oc.t / oc.maxT);
+    ctx.save();
+    ctx.globalAlpha = a * 0.82;
+    ctx.strokeStyle = oc.cor;
+    ctx.lineWidth = oc.lw * (0.4 + 0.6 * a);
+    ctx.beginPath();
+    ctx.arc(oc.x, oc.y, oc.r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
 }
 
@@ -2462,133 +3258,851 @@ function desenharTorres() {
   }
 }
 
-function desenharUmaTorre(x, y, t, selecionada) {
-  const def = TORRES_DEF[t.tipo];
-  const s = 1 + t.pulso * 0.12;
+// Miniatura do defensor que opera cada torre (Guarnição do Norte)
+function desenharDefensor(x, y, cfg) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(s, s);
-
-  // Sombra
-  ctx.fillStyle = 'rgba(0,0,0,0.34)';
-  ctx.beginPath(); ctx.ellipse(0, 14, 16, 7, 0, 0, Math.PI * 2); ctx.fill();
-
-  // Base pedestal (muda cor da borda conforme nível)
-  const bordasNv = ['#9fb4cc', '#6cf0a3', '#62d8ff', '#d08aff', '#ffd15c'];
-  ctx.fillStyle = '#15253d';
-  ctx.strokeStyle = selecionada ? '#ffffff' : bordasNv[Math.min(t.nivel - 1, 4)];
-  ctx.lineWidth = t.nivel >= 4 ? 2.6 : 2;
-  roundRect(ctx, -17, -15, 34, 32, 9);
-  ctx.fill(); ctx.stroke();
-
-  // Corpo temático do arquétipo
-  ctx.fillStyle = def.cor;
-  ctx.beginPath(); ctx.arc(0, -1, 12.5, 0, Math.PI * 2); ctx.fill();
-
-  // Detalhe direcional/arma
-  ctx.save();
-  if (t.tipo === 'balista' || t.tipo === 'morteiro') ctx.rotate(t.ang);
-  if (t.tipo === 'balista') {
-    ctx.strokeStyle = '#eef6ff'; ctx.lineWidth = 2.4;
-    ctx.beginPath(); ctx.moveTo(-4, -9); ctx.quadraticCurveTo(6, 0, -4, 9); ctx.stroke();
-    ctx.strokeStyle = '#ffd15c'; ctx.lineWidth = 2.2;
-    ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(13, 0); ctx.stroke();
-  } else if (t.tipo === 'morteiro') {
-    ctx.fillStyle = '#2d3748';
-    ctx.fillRect(-4, -5.5, 16, 11);
-    ctx.fillStyle = '#ff9d6e';
-    ctx.fillRect(10, -4, 3, 8);
-  } else if (t.tipo === 'gelo') {
-    ctx.fillStyle = '#ccf7ff';
-    ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(8, 0); ctx.lineTo(0, 10); ctx.lineTo(-8, 0); ctx.closePath(); ctx.fill();
-  } else if (t.tipo === 'tesla') {
-    ctx.strokeStyle = '#e7d4ff'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(0, -1, 7, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(0, -1, 3.5, 0, Math.PI * 2); ctx.fill();
-  } else if (t.tipo === 'forja') {
-    ctx.fillStyle = '#ffdf78';
-    ctx.beginPath(); ctx.moveTo(0, -10); ctx.quadraticCurveTo(8, 0, 0, 8); ctx.quadraticCurveTo(-8, 0, 0, -10); ctx.fill();
+  // Sombra do soldado
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath(); ctx.ellipse(0, 5.2, 5.2, 2.4, 0, 0, Math.PI * 2); ctx.fill();
+  // Capa / ombros
+  ctx.fillStyle = cfg.capa;
+  ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+  ctx.lineWidth = 0.9;
+  ctx.beginPath(); ctx.ellipse(0, 2.2, 5.6, 3.9, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  // Detalhe de pele/barba ou gola
+  if (cfg.barba) {
+    ctx.fillStyle = cfg.barba;
+    ctx.beginPath(); ctx.arc(0, 1.4, 2.8, 0, Math.PI); ctx.fill();
   }
-  ctx.restore();
-
-  // Indicador de buff ativo da Forja
-  if (t.buffVel > 1.01) {
-    ctx.fillStyle = '#ffd15c';
-    ctx.beginPath(); ctx.arc(13, -12, 3.4, 0, Math.PI * 2); ctx.fill();
-  }
-
-  // Emblema de Nível (1–5) com estrelas / número nítido
-  ctx.fillStyle = '#09111f';
-  ctx.strokeStyle = bordasNv[Math.min(t.nivel - 1, 4)];
-  ctx.lineWidth = 1.4;
-  ctx.beginPath(); ctx.arc(-13, 12, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '800 10px system-ui, sans-serif';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(String(t.nivel), -13, 12.5);
-
-  // Coroa dourada no Nível 5 (Mítica!)
-  if (t.nivel >= 5) {
-    ctx.fillStyle = '#ffd15c';
-    ctx.font = '11px system-ui, sans-serif';
-    ctx.fillText('👑', 0, -18);
+  // Cabeça / rosto
+  ctx.fillStyle = cfg.pele || '#f3caa7';
+  ctx.beginPath(); ctx.arc(0, -1.6, 3.2, 0, Math.PI * 2); ctx.fill();
+  // Elmo ou capuz
+  if (cfg.capuz) {
+    ctx.fillStyle = cfg.elmo;
+    ctx.beginPath();
+    ctx.arc(0, -2.0, 3.7, Math.PI * 0.9, Math.PI * 2.1);
+    ctx.lineTo(3.5, 0.2); ctx.lineTo(-3.5, 0.2); ctx.closePath();
+    ctx.fill();
+    if (cfg.oculos) {
+      ctx.fillStyle = '#ffd66b';
+      ctx.fillRect(-2.4, -1.8, 1.9, 1.3);
+      ctx.fillRect(0.5, -1.8, 1.9, 1.3);
+    }
+  } else {
+    ctx.fillStyle = cfg.elmo;
+    ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.arc(0, -2.3, 3.6, Math.PI, Math.PI * 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // Nasal ou chifres no elmo
+    if (cfg.chifres) {
+      ctx.strokeStyle = '#efe5d0'; ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-3.2, -2.6); ctx.quadraticCurveTo(-5.8, -4.6, -4.4, -6.5);
+      ctx.moveTo(3.2, -2.6); ctx.quadraticCurveTo(5.8, -4.6, 4.4, -6.5);
+      ctx.stroke();
+    } else if (cfg.pluma) {
+      ctx.fillStyle = cfg.pluma;
+      ctx.beginPath(); ctx.ellipse(0, -6.3, 1.8, 2.6, 0.25, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = '#d9e6f5';
+      ctx.fillRect(-0.6, -3.5, 1.2, 2.5);
+    }
   }
   ctx.restore();
 }
 
+function desenharUmaTorre(x, y, t, selecionada) {
+  const s = 1 + t.pulso * 0.11;
+  const nv = t.nivel;
+  const rec = t.recoil || 0;
+  const tempo = J.tempo;
+  const bordasNv = ['#9fb4cc', '#6cf0a3', '#62d8ff', '#d699ff', '#ffd15c'];
+  const corTier = bordasNv[Math.min(nv - 1, 4)];
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+
+  // Halo rúnico giratório exclusivo do Nível 5 (Mítica!)
+  if (nv >= 5) {
+    ctx.save();
+    ctx.rotate(tempo * 0.9);
+    ctx.strokeStyle = 'rgba(255, 214, 92, 0.58)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.arc(0, 1, 21.5, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Sombra projetada da torre
+  ctx.fillStyle = 'rgba(0,0,0,0.42)';
+  roundRect(ctx, -18, -12, 36, 32, 9);
+  ctx.fill();
+
+  // Base arquitetônica que evolui do Nv 1 (madeira/pedra) ao Nv 5 (cidadela dourada)
+  const baseFill = nv === 1 ? '#3d3027' : nv === 2 ? '#293b52' : nv === 3 ? '#243c5c' : nv === 4 ? '#2b2247' : '#3a2d1b';
+  const deckFill = nv === 1 ? '#574334' : nv === 2 ? '#364d69' : nv === 3 ? '#2d4d73' : nv === 4 ? '#3c2e63' : '#574222';
+
+  ctx.fillStyle = baseFill;
+  ctx.strokeStyle = selecionada ? '#ffffff' : corTier;
+  ctx.lineWidth = nv >= 4 ? 2.3 : 1.7;
+  roundRect(ctx, -17.5, -15.5, 35, 33, 8);
+  ctx.fill(); ctx.stroke();
+
+  // Plataforma superior chanfrada
+  ctx.fillStyle = deckFill;
+  roundRect(ctx, -14, -12, 28, 25, 6);
+  ctx.fill();
+
+  // Ameias / reforços de fortaleza a partir do Nv 3
+  if (nv >= 3) {
+    ctx.fillStyle = nv >= 5 ? '#ffd15c' : nv === 4 ? '#b782ff' : '#7ac8e8';
+    const cantos = [[-16.5, -14.5], [12.5, -14.5], [-16.5, 13], [12.5, 13]];
+    for (const [cx, cy] of cantos) {
+      ctx.fillRect(cx, cy, 4, 4);
+    }
+  }
+
+  // Aura sutil de buff da Forja nas torres vizinhas
+  if (t.buffVel > 1.01) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 200, 74, 0.55)';
+    ctx.lineWidth = 1.4;
+    roundRect(ctx, -19, -17, 38, 36, 9);
+    ctx.stroke();
+    const angOrb = tempo * 2.8 + t.id;
+    ctx.fillStyle = '#ffe078';
+    ctx.beginPath(); ctx.arc(Math.cos(angOrb) * 16, Math.sin(angOrb) * 15, 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // ===== CORPO TEMÁTICO + OCUPANTE POR ARQUÉTIPO =====
+  if (t.tipo === 'balista') {
+    // Aljava de flechas no canto
+    ctx.fillStyle = '#6e4728';
+    ctx.fillRect(8, 5, 4.5, 7);
+    ctx.fillStyle = '#e8f4ff';
+    ctx.fillRect(8.5, 3, 1.5, 2.5);
+    ctx.fillRect(10.7, 3.4, 1.5, 2.2);
+
+    // Base giratória + Balista de torção + Vigia do Norte
+    ctx.save();
+    ctx.translate(0, -1);
+    ctx.rotate(t.ang);
+    const puxa = 1 - rec;
+
+    // Defensor (Vigia) atrás da coronha
+    ctx.save();
+    ctx.translate(-8.5, 0);
+    ctx.rotate(-t.ang);
+    desenharDefensor(0, 0, {
+      capa: '#2560b8', elmo: nv >= 4 ? '#f2c95d' : '#a9bdd4',
+      pluma: nv >= 3 ? '#62d8ff' : null
+    });
+    ctx.restore();
+
+    // Trilho de madeira reforçada
+    ctx.fillStyle = nv >= 5 ? '#b37a24' : '#7a5130';
+    ctx.strokeStyle = '#2b1b0e';
+    ctx.lineWidth = 1;
+    roundRect(ctx, -6, -2.8, 19, 5.6, 2);
+    ctx.fill(); ctx.stroke();
+
+    // Braços curvos do arco de torção (flexionam com recuo)
+    const flex = puxa * 2.4;
+    ctx.strokeStyle = nv >= 5 ? '#ffe078' : nv >= 3 ? '#8be8ff' : '#d6e4f2';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(6, -2); ctx.quadraticCurveTo(10 - flex * 0.5, -10, 1 - flex, -12.5);
+    ctx.moveTo(6, 2); ctx.quadraticCurveTo(10 - flex * 0.5, 10, 1 - flex, 12.5);
+    ctx.stroke();
+
+    // Corda tensionada
+    ctx.strokeStyle = '#eef6ff';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(1 - flex, -12);
+    ctx.lineTo(-4 + rec * 5, 0);
+    ctx.lineTo(1 - flex, 12);
+    ctx.stroke();
+
+    // Virotes / flechas prontas (Nv 3+ exibe flechas duplas!)
+    const offsets = nv >= 5 ? [-2.4, 0, 2.4] : nv >= 3 ? [-1.6, 1.6] : [0];
+    for (const oy of offsets) {
+      ctx.strokeStyle = '#ffd15c';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(-3 + rec * 4, oy); ctx.lineTo(14.5, oy); ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(16.5, oy); ctx.lineTo(12.5, oy - 2.2); ctx.lineTo(12.5, oy + 2.2);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+
+  } else if (t.tipo === 'morteiro') {
+    // Pilha de 3 balas de ferro no canto inferior direito
+    ctx.fillStyle = '#262d38';
+    ctx.strokeStyle = '#6c7c94'; ctx.lineWidth = 0.8;
+    for (const [bx, by] of [[8.5, 9.5], [12.2, 9.5], [10.4, 6.5]]) {
+      ctx.beginPath(); ctx.arc(bx, by, 2.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+
+    // Artilheiro / Bombardeiro Anão no canto superior esquerdo (100% visível!)
+    desenharDefensor(-9, -5.5, {
+      capa: '#b54624', elmo: '#8fa0b5', chifres: true, barba: '#d97a36'
+    });
+
+    // Canhão Morteiro giratório com recuo de disparo
+    ctx.save();
+    ctx.translate(2.5, 1);
+    ctx.rotate(t.ang);
+    const kick = -rec * 4.2;
+
+    // Carreta de madeira
+    ctx.fillStyle = '#5c3c24';
+    roundRect(ctx, -9 + kick * 0.4, -7.5, 14, 15, 3);
+    ctx.fill();
+
+    // Cano pesado de ferro fundido
+    ctx.fillStyle = nv >= 5 ? '#4a3a22' : '#2d3748';
+    ctx.strokeStyle = '#111824';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-7 + kick, -6);
+    ctx.lineTo(11 + kick, -4.8);
+    ctx.lineTo(11 + kick, 4.8);
+    ctx.lineTo(-7 + kick, 6);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // Cintas de bronze/ouro + boca incandescente
+    ctx.fillStyle = nv >= 3 ? '#ffd15c' : '#d68942';
+    ctx.fillRect(-3 + kick, -5.8, 2.6, 11.6);
+    ctx.fillRect(6.5 + kick, -5.2, 2.6, 10.4);
+    ctx.fillStyle = rec > 0.3 ? '#ffe078' : '#ff6f33';
+    ctx.fillRect(10.5 + kick, -3.4, 2.4, 6.8);
+    ctx.restore();
+
+  } else if (t.tipo === 'gelo') {
+    // Círculo rúnico glacial entalhado na pedra
+    ctx.strokeStyle = 'rgba(130, 238, 255, 0.48)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(1, 0, 11.5, 0, Math.PI * 2); ctx.stroke();
+
+    // Criomante (Runomante do Gelo) no canto superior esquerdo com cajado de cristal
+    desenharDefensor(-9.2, -5.2, {
+      capa: '#1a6c8a', elmo: '#62d8ff', capuz: true, barba: '#e6f7ff'
+    });
+    // Cajado de cristal
+    ctx.strokeStyle = '#9ceeff'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(-13.2, -1); ctx.lineTo(-13.2, -10.5); ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(-13.2, -11.5, 2 + rec * 1.4, 0, Math.PI * 2); ctx.fill();
+
+    // Obelisco de cristal levitando suavemente no centro-direito
+    const flut = Math.sin(tempo * 3.2 + t.id) * 1.8;
+    const brilho = rec * 0.6;
+    ctx.save();
+    ctx.translate(3, -1 + flut);
+    // Brilho glacial
+    const gl = ctx.createRadialGradient(0, 0, 2, 0, 0, 13 + brilho * 6);
+    gl.addColorStop(0, `rgba(175, 248, 255, ${0.65 + brilho * 0.35})`);
+    gl.addColorStop(1, 'rgba(98, 216, 255, 0)');
+    ctx.fillStyle = gl;
+    ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill();
+
+    // Prisma facetado
+    ctx.fillStyle = '#1d9ec4';
+    ctx.beginPath(); ctx.moveTo(0, -12.5); ctx.lineTo(7.5, -1); ctx.lineTo(0, 10.5); ctx.lineTo(-7.5, -1); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#a6f4ff';
+    ctx.beginPath(); ctx.moveTo(0, -12.5); ctx.lineTo(0, 10.5); ctx.lineTo(-7.5, -1); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.moveTo(0, -12.5); ctx.lineTo(2.5, -2); ctx.lineTo(-2.5, -2); ctx.closePath(); ctx.fill();
+
+    // Cristais orbitantes a partir do Nv 2
+    if (nv >= 2) {
+      const qtd = Math.min(3, nv - 1);
+      for (let k = 0; k < qtd; k++) {
+        const a = tempo * 2.2 + (k * Math.PI * 2) / qtd;
+        const ox = Math.cos(a) * 10.5, oy = Math.sin(a) * 5.2;
+        ctx.fillStyle = '#d4faff';
+        ctx.beginPath(); ctx.moveTo(ox, oy - 3); ctx.lineTo(ox + 2.2, oy); ctx.lineTo(ox, oy + 3); ctx.lineTo(ox - 2.2, oy); ctx.closePath(); ctx.fill();
+      }
+    }
+    ctx.restore();
+
+  } else if (t.tipo === 'tesla') {
+    // Tecnomago / Arcanista com óculos de latão
+    desenharDefensor(9.5, 5.5, {
+      capa: '#5a2ca8', elmo: '#8b5cf6', capuz: true, oculos: true
+    });
+
+    // Torre da Bobina Tesla: isoladores de cobre + esfera de plasma
+    ctx.save();
+    ctx.translate(-1.5, 1);
+    // Haste e anéis de cobre
+    ctx.fillStyle = '#534a66';
+    ctx.fillRect(-3, -11, 6, 17);
+    const aneis = nv >= 4 ? [-1, -5, -9] : [-2, -6.5];
+    for (const ay of aneis) {
+      ctx.fillStyle = '#d98a42';
+      ctx.strokeStyle = '#592e14'; ctx.lineWidth = 0.8;
+      roundRect(ctx, -8.5, ay, 17, 3.2, 1.5);
+      ctx.fill(); ctx.stroke();
+    }
+
+    // Eletrodos laterais no Nv 3+
+    if (nv >= 3) {
+      ctx.strokeStyle = '#ffd15c'; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-7, -8); ctx.lineTo(-11, -13);
+      ctx.moveTo(7, -8); ctx.lineTo(11, -13);
+      ctx.stroke();
+    }
+
+    // Esfera de plasma crepitante no topo
+    const rOrb = 5.4 + rec * 1.8 + Math.sin(tempo * 12 + t.id) * 0.5;
+    const gp = ctx.createRadialGradient(0, -11, 1, 0, -11, rOrb + 6);
+    gp.addColorStop(0, '#ffffff');
+    gp.addColorStop(0.45, '#c496ff');
+    gp.addColorStop(1, 'rgba(126, 74, 224, 0)');
+    ctx.fillStyle = gp;
+    ctx.beginPath(); ctx.arc(0, -11, rOrb + 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f5ebff';
+    ctx.beginPath(); ctx.arc(0, -11, 3.6, 0, Math.PI * 2); ctx.fill();
+
+    // Mini arco elétrico ao redor da esfera
+    if (Math.sin(tempo * 18 + t.id) > 0.2 || rec > 0.1) {
+      const a0 = tempo * 7 + t.id;
+      ctx.strokeStyle = '#efe0ff'; ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a0) * 4, -11 + Math.sin(a0) * 4);
+      ctx.lineTo(Math.cos(a0 + 0.5) * 9, -11 + Math.sin(a0 + 0.5) * 8);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+  } else if (t.tipo === 'forja') {
+    // Fornalha anã com brasas incandescentes + bigorna + Ferreiro batendo martelo!
+    // Braseiro / lareira de pedra no topo
+    ctx.fillStyle = '#33292c';
+    ctx.strokeStyle = '#735e63'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(0, -4.5, 9.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    const ch = 1 + Math.sin(tempo * 10 + t.id) * 0.14 + rec * 0.25;
+    const gf = ctx.createRadialGradient(0, -4.5, 1, 0, -4.5, 9 * ch);
+    gf.addColorStop(0, '#fff5a8');
+    gf.addColorStop(0.55, '#ff8d2b');
+    gf.addColorStop(1, 'rgba(220, 60, 15, 0)');
+    ctx.fillStyle = gf;
+    ctx.beginPath(); ctx.arc(0, -4.5, 9.5 * ch, 0, Math.PI * 2); ctx.fill();
+
+    // Canais de magma no Nv 3+
+    if (nv >= 3) {
+      ctx.strokeStyle = '#ff9d3b'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(-11, -4.5); ctx.lineTo(-8, -4.5); ctx.moveTo(8, -4.5); ctx.lineTo(11, -4.5); ctx.stroke();
+    }
+
+    // Bigorna de ferro no centro-esquerdo (livre do escudo de nível)
+    ctx.fillStyle = '#566478';
+    ctx.strokeStyle = '#1b222c'; ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(-7.5, 3); ctx.lineTo(3.5, 3); ctx.lineTo(1, 6.5); ctx.lineTo(2, 9.5);
+    ctx.lineTo(-6, 9.5); ctx.lineTo(-5, 6.5); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // Ferreiro Rúnico à direita da bigorna (100% visível!)
+    desenharDefensor(8.5, 4.8, {
+      capa: '#7d3a1c', elmo: '#9aa8b8', barba: '#e0a24b'
+    });
+
+    // Braço com martelo rúnico batendo na bigorna ao atacar
+    ctx.save();
+    ctx.translate(4.5, 4);
+    const swing = rec > 0 ? Math.sin(rec * Math.PI) * 1.15 : Math.sin(tempo * 3.5 + t.id) * 0.16;
+    ctx.rotate(0.65 - swing);
+    ctx.strokeStyle = '#a8703b'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-8.5, -2.5); ctx.stroke();
+    ctx.fillStyle = nv >= 4 ? '#ffd15c' : '#c7d5e6';
+    ctx.fillRect(-10.7, -5.5, 4.2, 5.5);
+    ctx.restore();
+  }
+
+  // Emblema de Nível (escudo compacto no canto inferior esquerdo)
+  ctx.fillStyle = '#091221';
+  ctx.strokeStyle = corTier;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(-19, 7.5); ctx.lineTo(-8, 7.5); ctx.lineTo(-8, 13.5);
+  ctx.lineTo(-13.5, 18); ctx.lineTo(-19, 13.5); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 9.5px system-ui, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(String(nv), -13.5, 12.6);
+
+  // Coroa dourada desenhada no topo no Nível 5 (Mítica!)
+  if (nv >= 5) {
+    ctx.fillStyle = '#ffd15c';
+    ctx.strokeStyle = '#6e4208';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-6, -15.5); ctx.lineTo(-7.5, -21.5); ctx.lineTo(-2.8, -18.5);
+    ctx.lineTo(0, -23); ctx.lineTo(2.8, -18.5); ctx.lineTo(7.5, -21.5); ctx.lineTo(6, -15.5);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
 function desenharInimigos() {
+  const biomaId = J.bioma ? J.bioma.id : 'tundra';
   for (const i of J.inimigos) {
     ctx.save();
     ctx.translate(i.x, i.y);
 
-    // Sombra
-    ctx.fillStyle = 'rgba(0,0,0,0.34)';
-    ctx.beginPath(); ctx.ellipse(0, i.raio * 0.72, i.raio * 0.9, i.raio * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+    const step = i.congT > 0 ? 0 : Math.sin(i.passo);
+    const bob = i.congT > 0 ? 0 : Math.abs(Math.cos(i.passo)) * 1.8;
+    const dir = Math.cos(i.ang) < -0.15 ? -1 : 1;
+    const flash = i.hitFlash > 0;
 
-    // Corpo
-    ctx.fillStyle = i.hitFlash > 0 ? '#ffffff' : (i.congT > 0 ? '#7de8ff' : i.cor);
-    ctx.strokeStyle = i.escudo > 0 ? '#62d8ff' : i.borda;
-    ctx.lineWidth = i.chefe ? 3 : 2;
-    ctx.beginPath(); ctx.arc(0, 0, i.raio, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // Sombra no chão
+    ctx.fillStyle = 'rgba(0,0,0,0.38)';
+    ctx.beginPath();
+    ctx.ellipse(0, i.raio * 0.72, i.raio * 0.95, i.raio * 0.44, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-    // Olhos / detalhe expressivo
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(-i.raio * 0.28, -2, i.chefe ? 3 : 2, 0, Math.PI * 2); ctx.arc(i.raio * 0.28, -2, i.chefe ? 3 : 2, 0, Math.PI * 2); ctx.fill();
-    if (i.chefe) {
-      ctx.font = '13px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('👑', 0, -i.raio - 5);
+    // Desenho do personagem conforme arquétipo
+    if (i.tipo === 'saqueador') {
+      // Guerreiro Bárbaro: botas marchando, capa vermelha com pele, elmo com chifres, machado e broquel
+      ctx.save();
+      ctx.scale(dir, 1);
+      ctx.translate(0, -bob);
+      // Botas alternando
+      ctx.fillStyle = '#33221a';
+      ctx.beginPath(); ctx.ellipse(-3 + step * 2.5, 7, 2.5, 1.8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(3 - step * 2.5, 7, 2.5, 1.8, 0, 0, Math.PI * 2); ctx.fill();
+      // Capa e túnica bárbara
+      ctx.fillStyle = flash ? '#ffffff' : '#b83232';
+      ctx.strokeStyle = '#471010'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.ellipse(0, 2, 8.2, 6.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // Gola de pele
+      ctx.fillStyle = '#d4c3a3';
+      ctx.beginPath(); ctx.ellipse(0, -1, 6.5, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+      // Broquel de madeira à esquerda
+      ctx.fillStyle = '#7d522c'; ctx.strokeStyle = '#c9d4e0'; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.arc(-7.2, 2.5 - step * 1.2, 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // Machado de guerra balançando à direita
+      ctx.save();
+      ctx.translate(6.5, 1);
+      ctx.rotate(-0.35 + step * 0.35);
+      ctx.strokeStyle = '#6e4726'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(0, 3); ctx.lineTo(2, -7.5); ctx.stroke();
+      ctx.fillStyle = '#d5e2f0';
+      ctx.beginPath(); ctx.moveTo(2, -7); ctx.quadraticCurveTo(7.5, -5.5, 5.5, -2); ctx.lineTo(1.5, -3.5); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      // Cabeça + elmo de ferro com chifres
+      ctx.fillStyle = '#ebbc94';
+      ctx.beginPath(); ctx.arc(0, -3.5, 4.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = flash ? '#ffffff' : '#6f7e8f';
+      ctx.beginPath(); ctx.arc(0, -4.4, 4.5, Math.PI, Math.PI * 2); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#f2e8d0'; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-4, -5); ctx.quadraticCurveTo(-7.5, -7.5, -5.5, -10);
+      ctx.moveTo(4, -5); ctx.quadraticCurveTo(7.5, -7.5, 5.5, -10);
+      ctx.stroke();
+      // Olhos ferozes
+      ctx.fillStyle = '#241410';
+      ctx.fillRect(0.2, -3.6, 1.5, 1.4); ctx.fillRect(2.4, -3.6, 1.5, 1.4);
+      ctx.restore();
+
+    } else if (i.tipo === 'lobo') {
+      // Lobo-das-Neves em galope orientado na direção da marcha
+      ctx.save();
+      ctx.rotate(i.ang);
+      const est = 1 + step * 0.1;
+      ctx.scale(est, 2 - est);
+      // Cauda peluda balançando
+      ctx.strokeStyle = flash ? '#ffffff' : '#6c7c8c';
+      ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-7, 0); ctx.quadraticCurveTo(-12, step * 4, -14.5, step * 2.5); ctx.stroke();
+      // Patas em galope
+      ctx.fillStyle = '#475563';
+      ctx.beginPath(); ctx.ellipse(5 + step * 2.5, -4.5, 2.8, 1.4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(5 - step * 2.5, 4.5, 2.8, 1.4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-5 - step * 2.5, -4.2, 2.6, 1.4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-5 + step * 2.5, 4.2, 2.6, 1.4, 0, 0, Math.PI * 2); ctx.fill();
+      // Corpo alongado + juba clara
+      ctx.fillStyle = flash ? '#ffffff' : '#8596a8';
+      ctx.strokeStyle = '#2c3947'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.ellipse(0, 0, 8.8, 5.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#b9c9d9';
+      ctx.beginPath(); ctx.ellipse(3.5, 0, 4.5, 4.4, 0, 0, Math.PI * 2); ctx.fill();
+      // Cabeça + focinho + orelhas pontudas
+      ctx.fillStyle = flash ? '#ffffff' : '#7a8c9e';
+      ctx.beginPath(); ctx.moveTo(5, -3.5); ctx.lineTo(13, 0); ctx.lineTo(5, 3.5); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#2a3440';
+      ctx.beginPath(); ctx.moveTo(4, -3); ctx.lineTo(1.5, -6.5); ctx.lineTo(6.5, -4); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(4, 3); ctx.lineTo(1.5, 6.5); ctx.lineTo(6.5, 4); ctx.closePath(); ctx.fill();
+      // Olhos âmbar
+      ctx.fillStyle = '#ffd15c';
+      ctx.fillRect(7, -2.1, 1.8, 1.3); ctx.fillRect(7, 0.8, 1.8, 1.3);
+      ctx.restore();
+
     } else if (i.tipo === 'blindado') {
-      ctx.strokeStyle = '#e2effc'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(0, 0, i.raio - 3, -0.7, 0.7); ctx.stroke();
+      // Escudeiro / Falangista: armadura pesada, lança e grande escudo torre com rebites
+      ctx.save();
+      ctx.scale(dir, 1);
+      ctx.translate(0, -bob * 0.7);
+      // Botas blindadas
+      ctx.fillStyle = '#2c3d52';
+      ctx.fillRect(-5 + step * 2, 7, 4, 3);
+      ctx.fillRect(1 - step * 2, 7, 4, 3);
+      // Ombreiras de aço + manto azul-aço
+      ctx.fillStyle = flash ? '#ffffff' : '#435e7d';
+      ctx.strokeStyle = '#1b2938'; ctx.lineWidth = 1.4;
+      roundRect(ctx, -9.5, -3, 19, 11.5, 5); ctx.fill(); ctx.stroke();
+      // Lança apontando adiante
+      ctx.strokeStyle = '#7d5736'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(-4, 1); ctx.lineTo(14.5, -2.5); ctx.stroke();
+      ctx.fillStyle = '#e6f2ff';
+      ctx.beginPath(); ctx.moveTo(17, -3); ctx.lineTo(12.5, -5); ctx.lineTo(13, -0.5); ctx.closePath(); ctx.fill();
+      // Grande escudo torre curvo à frente
+      ctx.fillStyle = flash ? '#ffffff' : '#6684a6';
+      ctx.strokeStyle = '#dcebff'; ctx.lineWidth = 1.6;
+      roundRect(ctx, 2.5, -5.5, 8, 14.5, 3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffd15c';
+      ctx.fillRect(5.6, -2.5, 1.8, 8.5);
+      // Grande elmo de cavaleiro com visor T
+      ctx.fillStyle = flash ? '#ffffff' : '#859eb8';
+      ctx.strokeStyle = '#243547'; ctx.lineWidth = 1.2;
+      roundRect(ctx, -4.5, -10, 9, 8.5, 3.5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#101924';
+      ctx.fillRect(-1.5, -6.5, 5, 1.5);
+      ctx.fillRect(0.6, -6.5, 1.5, 3.8);
+      ctx.restore();
+
     } else if (i.tipo === 'xama') {
-      ctx.fillStyle = '#dfffe9';
-      ctx.fillRect(-1.5, -5, 3, 10); ctx.fillRect(-5, -1.5, 10, 3);
+      // Xamã Tribal: manto esmeralda, chifres de cervo e cajado totêmico brilhante
+      ctx.save();
+      ctx.scale(dir, 1);
+      ctx.translate(0, -bob);
+      // Manto longo esmeralda
+      ctx.fillStyle = flash ? '#ffffff' : '#1f7a4d';
+      ctx.strokeStyle = '#0d3d25'; ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(-7.5, 8.5); ctx.lineTo(-5.5, -3); ctx.lineTo(5.5, -3); ctx.lineTo(7.5, 8.5);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      // Colar tribal de ossos
+      ctx.fillStyle = '#e8dfc5';
+      for (const ox of [-3.5, 0, 3.5]) { ctx.beginPath(); ctx.arc(ox, -0.5, 1.3, 0, Math.PI * 2); ctx.fill(); }
+      // Cajado com orbe de cura pulsante
+      ctx.strokeStyle = '#6e4b2a'; ctx.lineWidth = 1.9;
+      ctx.beginPath(); ctx.moveTo(7.5, 8); ctx.lineTo(8.5, -9); ctx.stroke();
+      const gp = 3.2 + Math.sin(J.tempo * 6 + i.id) * 0.8;
+      ctx.fillStyle = '#6cf0a3';
+      ctx.beginPath(); ctx.arc(8.5, -10, gp, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e8fff2';
+      ctx.beginPath(); ctx.arc(8.5, -10, 1.4, 0, Math.PI * 2); ctx.fill();
+      // Capuz + máscara de madeira + galhada de cervo
+      ctx.fillStyle = flash ? '#ffffff' : '#2fb370';
+      ctx.beginPath(); ctx.arc(0, -4.5, 4.8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#dfd2b4';
+      ctx.beginPath(); ctx.ellipse(1, -4, 3, 3.3, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#6cf0a3';
+      ctx.fillRect(0.2, -5, 1.3, 1.3); ctx.fillRect(2.1, -5, 1.3, 1.3);
+      ctx.strokeStyle = '#d9ccb0'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-2.5, -8); ctx.lineTo(-6.5, -12.5); ctx.moveTo(-4.5, -10.5); ctx.lineTo(-3, -13);
+      ctx.moveTo(2.5, -8); ctx.lineTo(6.5, -12.5); ctx.moveTo(4.5, -10.5); ctx.lineTo(3, -13);
+      ctx.stroke();
+      ctx.restore();
+
+    } else if (i.tipo === 'golem') {
+      // Golem de Rocha: torso poligonal de granito, punhos pesados alternando e runas incandescentes
+      ctx.save();
+      ctx.scale(dir, 1);
+      ctx.translate(0, -bob * 0.8);
+      // Punhos de pedra oscilando
+      ctx.fillStyle = flash ? '#ffffff' : '#785b3f';
+      ctx.strokeStyle = '#38291a'; ctx.lineWidth = 1.4;
+      roundRect(ctx, -15, -2 + step * 3, 6.5, 8, 2.5); ctx.fill(); ctx.stroke();
+      roundRect(ctx, 8.5, -2 - step * 3, 6.5, 8, 2.5); ctx.fill(); ctx.stroke();
+      // Torso facetado de rocha
+      ctx.fillStyle = flash ? '#ffffff' : '#96724f';
+      ctx.beginPath();
+      ctx.moveTo(-10, -8); ctx.lineTo(0, -12.5); ctx.lineTo(10, -8);
+      ctx.lineTo(11.5, 4); ctx.lineTo(6, 10); ctx.lineTo(-6, 10); ctx.lineTo(-11.5, 4);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      // Faceta iluminada superior
+      ctx.fillStyle = '#b8926a';
+      ctx.beginPath(); ctx.moveTo(-8, -7); ctx.lineTo(0, -11); ctx.lineTo(8, -7); ctx.lineTo(4, 0); ctx.lineTo(-4, 0); ctx.closePath(); ctx.fill();
+      // Fissuras e olhos rúnicos âmbar
+      ctx.strokeStyle = '#ffb84d'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(-3, 2); ctx.lineTo(0, 6); ctx.lineTo(4, 3); ctx.stroke();
+      ctx.fillStyle = '#ffe066';
+      ctx.fillRect(-4, -5.5, 2.8, 2); ctx.fillRect(1.5, -5.5, 2.8, 2);
+      ctx.restore();
+
+    } else if (i.tipo === 'minigolem') {
+      // Fragmento de Rocha saltitante com núcleo mineral
+      ctx.save();
+      ctx.translate(0, -Math.abs(step) * 3.5);
+      ctx.rotate(step * 0.25);
+      ctx.fillStyle = flash ? '#ffffff' : '#a8835e';
+      ctx.strokeStyle = '#402d1b'; ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(-6, -4); ctx.lineTo(1, -7.5); ctx.lineTo(7, -3); ctx.lineTo(6, 5); ctx.lineTo(-2, 7); ctx.lineTo(-7, 3);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffbe4d';
+      ctx.beginPath(); ctx.arc(0, -1, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+    } else if (i.tipo === 'espectro') {
+      // Espectro do Véu: figura encapuzada flutuante com cauda etérea ondulante
+      ctx.save();
+      const fl = Math.sin(J.tempo * 6 + i.id) * 2.5;
+      ctx.translate(0, -4 + fl);
+      ctx.globalAlpha = flash ? 1 : 0.86;
+      // Cauda fantasmagórica em 3 pontas ondulando
+      ctx.fillStyle = flash ? '#ffffff' : '#7b32c9';
+      ctx.beginPath();
+      ctx.moveTo(-7.5, -2);
+      ctx.quadraticCurveTo(-8, 6, -5 + Math.sin(J.tempo * 8 + i.id) * 2.5, 11);
+      ctx.lineTo(-1, 7);
+      ctx.lineTo(Math.cos(J.tempo * 8 + i.id) * 2.2, 12.5);
+      ctx.lineTo(3, 7);
+      ctx.lineTo(6 + Math.sin(J.tempo * 8 + i.id + 1) * 2.2, 10.5);
+      ctx.quadraticCurveTo(8, 5, 7.5, -2);
+      ctx.arc(0, -2, 7.5, 0, Math.PI, true);
+      ctx.closePath(); ctx.fill();
+      // Capuz escuro interior + olhos ciano brilhantes
+      ctx.fillStyle = '#1f0838';
+      ctx.beginPath(); ctx.ellipse(dir * 1.2, -3, 4.2, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#9cf5ff';
+      ctx.beginPath(); ctx.arc(dir * 1.2 - 1.5, -3.2, 1.3, 0, Math.PI * 2); ctx.arc(dir * 1.2 + 1.8, -3.2, 1.3, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+    } else if (i.tipo === 'ariete') {
+      // Carro de Aríete com teto de madeira blindado, 4 rodas e tora com cabeça de bronze
+      ctx.save();
+      ctx.rotate(i.ang);
+      // 4 rodas de madeira
+      ctx.fillStyle = '#291b12';
+      ctx.fillRect(-11, -13, 6, 3.5); ctx.fillRect(4, -13, 6, 3.5);
+      ctx.fillRect(-11, 9.5, 6, 3.5); ctx.fillRect(4, 9.5, 6, 3.5);
+      // Tora do aríete batendo na frente
+      const emp = Math.sin(i.passo * 1.5) * 1.8;
+      ctx.fillStyle = '#633c1e';
+      ctx.fillRect(5 + emp, -3.2, 13, 6.4);
+      ctx.fillStyle = '#ffd15c';
+      ctx.strokeStyle = '#6e450c'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(18 + emp, 0, 4.2, -Math.PI * 0.65, Math.PI * 0.65); ctx.closePath(); ctx.fill(); ctx.stroke();
+      // Cobertura inclinada de madeira com cintas de ferro
+      ctx.fillStyle = flash ? '#ffffff' : '#853c28';
+      ctx.strokeStyle = '#2e130c'; ctx.lineWidth = 1.5;
+      roundRect(ctx, -14, -10.5, 24, 21, 3.5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#a85038';
+      ctx.fillRect(-13, -9.5, 22, 9);
+      // Cumeeira central e cintas de ferro
+      ctx.strokeStyle = '#ffd15c'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(10, 0); ctx.stroke();
+      ctx.fillStyle = '#4f5d70';
+      ctx.fillRect(-8, -10.5, 2.8, 21);
+      ctx.fillRect(2, -10.5, 2.8, 21);
+      ctx.restore();
+
+    } else if (i.chefe) {
+      // 4 CHEFES ÚNICOS — UM POR BIOMA!
+      desenharChefeTematico(i, biomaId, step, bob, dir, flash);
     }
 
-    // Aura de gelo ou queimadura
-    if (i.lentoT > 0) {
-      ctx.strokeStyle = 'rgba(130, 235, 255, 0.75)'; ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.arc(0, 0, i.raio + 2.5, 0, Math.PI * 2); ctx.stroke();
+    // ===== EFEITOS VISUAIS DE STATUS =====
+    // Bloco de gelo encaixotando o inimigo congelado!
+    if (i.congT > 0) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(130, 236, 255, 0.42)';
+      ctx.strokeStyle = '#d4faff';
+      ctx.lineWidth = 1.6;
+      const r = i.raio + 2;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.8, -r); ctx.lineTo(r * 0.7, -r * 0.85); ctx.lineTo(r, r * 0.6);
+      ctx.lineTo(r * 0.5, r); ctx.lineTo(-r * 0.85, r * 0.8); ctx.lineTo(-r, -r * 0.3);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    } else if (i.lentoT > 0) {
+      ctx.strokeStyle = 'rgba(130, 235, 255, 0.75)';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.arc(0, 0, i.raio + 3, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
     }
+
     if (i.queimaT > 0) {
-      ctx.fillStyle = 'rgba(255, 130, 45, 0.8)';
-      ctx.beginPath(); ctx.arc(i.raio * 0.6, -i.raio * 0.6, 3, 0, Math.PI * 2); ctx.fill();
+      const f = Math.sin(J.tempo * 16 + i.id) * 2;
+      ctx.fillStyle = '#ff7b29';
+      ctx.beginPath(); ctx.arc(i.raio * 0.55, -i.raio * 0.55 + f * 0.3, 3.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffe57a';
+      ctx.beginPath(); ctx.arc(i.raio * 0.55, -i.raio * 0.55, 1.8, 0, Math.PI * 2); ctx.fill();
     }
 
-    // Barra de vida
-    const bw = Math.max(20, i.raio * 2.1);
-    const frac = Math.max(0, i.hp / i.hpMax);
-    ctx.fillStyle = 'rgba(0,0,0,0.62)';
-    ctx.fillRect(-bw / 2, -i.raio - 8, bw, 4);
-    ctx.fillStyle = i.chefe ? '#ff5768' : (frac > 0.5 ? '#6cf0a3' : frac > 0.25 ? '#ffd15c' : '#ff5768');
-    ctx.fillRect(-bw / 2, -i.raio - 8, bw * frac, 4);
     if (i.escudo > 0) {
-      ctx.fillStyle = '#62d8ff';
-      ctx.fillRect(-bw / 2, -i.raio - 10, bw * Math.min(1, i.escudo / (i.hpMax * 0.2)), 2);
+      ctx.strokeStyle = 'rgba(98, 216, 255, 0.88)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, i.raio + 4.5, 0, Math.PI * 2); ctx.stroke();
     }
 
+    // Barra de vida limpa e emoldurada
+    const bw = Math.max(22, i.raio * 2.15);
+    const by = -i.raio - (i.chefe ? 13 : 9);
+    const frac = Math.max(0, i.hp / i.hpMax);
+    ctx.fillStyle = 'rgba(6, 11, 20, 0.78)';
+    roundRect(ctx, -bw / 2 - 1, by - 1, bw + 2, i.chefe ? 6 : 5, 2.5); ctx.fill();
+    ctx.fillStyle = i.chefe ? '#ff4d64' : (frac > 0.5 ? '#6cf0a3' : frac > 0.25 ? '#ffd15c' : '#ff5768');
+    roundRect(ctx, -bw / 2, by, bw * frac, i.chefe ? 4 : 3, 1.5); ctx.fill();
+    if (i.escudo > 0) {
+      ctx.fillStyle = '#7de8ff';
+      ctx.fillRect(-bw / 2, by - 2.5, bw * Math.min(1, i.escudo / (i.hpMax * 0.2)), 2);
+    }
+
+    ctx.restore();
+  }
+}
+
+function desenharChefeTematico(i, biomaId, step, bob, dir, flash) {
+  if (biomaId === 'tundra') {
+    // MAMUTE BLINDADO: corpo peludo enorme, presas curvas de marfim, placa frontal de aço e torre de guerra nas costas
+    ctx.save();
+    ctx.rotate(i.ang);
+    // Patas pesadas
+    ctx.fillStyle = '#47362a';
+    ctx.beginPath(); ctx.ellipse(-7 + step * 3, -12, 4.5, 3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-7 - step * 3, 12, 4.5, 3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(7 - step * 3, -12, 4.5, 3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(7 + step * 3, 12, 4.5, 3, 0, 0, Math.PI * 2); ctx.fill();
+    // Presas curvas gigantes de marfim
+    ctx.strokeStyle = '#f5ecd4'; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(12, -5); ctx.quadraticCurveTo(22, -11, 25, -5);
+    ctx.moveTo(12, 5); ctx.quadraticCurveTo(22, 11, 25, 5);
+    ctx.stroke();
+    // Tromba
+    ctx.strokeStyle = '#634938'; ctx.lineWidth = 4.2;
+    ctx.beginPath(); ctx.moveTo(12, 0); ctx.quadraticCurveTo(18, step * 3, 21, step * 4); ctx.stroke();
+    // Corpo peludo massivo
+    ctx.fillStyle = flash ? '#ffffff' : '#6b4d3a';
+    ctx.strokeStyle = '#2e1f16'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.ellipse(-1, 0, 17, 13.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // Sela blindada de ferro e ouro nas costas
+    ctx.fillStyle = '#476180'; ctx.strokeStyle = '#ffd15c'; ctx.lineWidth = 1.5;
+    roundRect(ctx, -11, -9, 15, 18, 4); ctx.fill(); ctx.stroke();
+    // Placa blindada na testa + olhos ferozes
+    ctx.fillStyle = '#8fa9c4';
+    ctx.beginPath(); ctx.moveTo(9, -7); ctx.lineTo(16, 0); ctx.lineTo(9, 7); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ff5768';
+    ctx.fillRect(11, -4.5, 2.2, 2); ctx.fillRect(11, 2.5, 2.2, 2);
+    ctx.restore();
+
+  } else if (biomaId === 'desfiladeiro') {
+    // COLOSSO DE OBSIDIANA: titã vulcânico negro com rachaduras de magma e coroa de chifres
+    ctx.save();
+    ctx.scale(dir, 1);
+    ctx.translate(0, -bob);
+    // Punhos titânicos flamejantes
+    ctx.fillStyle = flash ? '#ffffff' : '#2b2024';
+    ctx.strokeStyle = '#ff7a3d'; ctx.lineWidth = 1.5;
+    roundRect(ctx, -22, -3 + step * 4, 8.5, 11, 3); ctx.fill(); ctx.stroke();
+    roundRect(ctx, 13.5, -3 - step * 4, 8.5, 11, 3); ctx.fill(); ctx.stroke();
+    // Corpo poligonal de obsidiana
+    ctx.fillStyle = flash ? '#ffffff' : '#302229';
+    ctx.strokeStyle = '#120a0d'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-15, -11); ctx.lineTo(0, -18); ctx.lineTo(15, -11);
+    ctx.lineTo(16, 7); ctx.lineTo(9, 15); ctx.lineTo(-9, 15); ctx.lineTo(-16, 7);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    // Veias pulsantes de magma no peito
+    ctx.strokeStyle = '#ff8b38'; ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-8, -4); ctx.lineTo(0, 2); ctx.lineTo(8, -4);
+    ctx.moveTo(0, 2); ctx.lineTo(0, 11);
+    ctx.stroke();
+    // Chifres vulcânicos + olhos incandescentes
+    ctx.fillStyle = '#523842';
+    ctx.beginPath(); ctx.moveTo(-8, -14); ctx.lineTo(-15, -23); ctx.lineTo(-3, -17); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(8, -14); ctx.lineTo(15, -23); ctx.lineTo(3, -17); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffe066';
+    ctx.fillRect(-6, -10, 4, 2.6); ctx.fillRect(2, -10, 4, 2.6);
+    ctx.restore();
+
+  } else if (biomaId === 'arquipelago') {
+    // KRAKEN DE FERRO: casco abissal de bronze rebitado com 6 tentáculos articulados varrendo atrás
+    ctx.save();
+    ctx.rotate(i.ang);
+    // 6 tentáculos rebitados ondulando atrás
+    ctx.lineCap = 'round';
+    for (let k = -2.5; k <= 2.5; k += 1) {
+      const angT = k * 0.28;
+      const ond = Math.sin(J.tempo * 6 + k * 1.3) * 5;
+      ctx.strokeStyle = flash ? '#ffffff' : (Math.abs(k) < 1 ? '#8c693e' : '#5e4c38');
+      ctx.lineWidth = 3.6;
+      ctx.beginPath();
+      ctx.moveTo(-6, k * 3.5);
+      ctx.quadraticCurveTo(-16, k * 6 + ond, -24, k * 7 - ond * 0.7);
+      ctx.stroke();
+    }
+    // Carapaça blindada de bronze-esverdeado
+    ctx.fillStyle = flash ? '#ffffff' : '#2d5c63';
+    ctx.strokeStyle = '#d4a353'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.ellipse(2, 0, 16, 13, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // Rebites dourados na borda do casco
+    ctx.fillStyle = '#ffd15c';
+    for (let a = 0; a < 6; a++) {
+      const th = (a / 6) * Math.PI * 2;
+      ctx.beginPath(); ctx.arc(2 + Math.cos(th) * 11, Math.sin(th) * 8.5, 1.5, 0, Math.PI * 2); ctx.fill();
+    }
+    // Visor de escotilha brilhando em água-marinha
+    ctx.fillStyle = '#7af5ff';
+    ctx.beginPath(); ctx.arc(10, -4, 3, 0, Math.PI * 2); ctx.arc(10, 4, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+  } else {
+    // SENHOR DO CERCO (Cidadela): senhor sombrio de armadura negra e ouro, capa rubra e montante flamejante
+    ctx.save();
+    ctx.scale(dir, 1);
+    ctx.translate(0, -bob);
+    // Capa rubra esvoaçante
+    ctx.fillStyle = '#9e162e';
+    ctx.beginPath();
+    ctx.moveTo(-12, -4); ctx.lineTo(-17, 15 + step * 2); ctx.lineTo(14, 15 - step * 2); ctx.lineTo(12, -4);
+    ctx.closePath(); ctx.fill();
+    // Armadura negra com ombreiras com espinhos dourados
+    ctx.fillStyle = flash ? '#ffffff' : '#27202b';
+    ctx.strokeStyle = '#ffd15c'; ctx.lineWidth = 1.8;
+    roundRect(ctx, -14, -7, 28, 18, 6); ctx.fill(); ctx.stroke();
+    // Espada montante flamejante na mão direita
+    ctx.save();
+    ctx.translate(14, 2);
+    ctx.rotate(-0.4 + step * 0.22);
+    ctx.fillStyle = '#ff6b2b';
+    ctx.beginPath(); ctx.moveTo(-2, 0); ctx.lineTo(0, -21); ctx.lineTo(3.5, -18); ctx.lineTo(2, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffe585';
+    ctx.fillRect(-0.5, -17, 1.8, 15);
+    ctx.fillStyle = '#ffd15c';
+    ctx.fillRect(-4.5, -1, 9, 2.6);
+    ctx.restore();
+    // Elmo negro + coroa flamejante de pontas douradas + olhos rubros
+    ctx.fillStyle = '#1b1621';
+    ctx.beginPath(); ctx.arc(0, -10, 7.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffd15c';
+    ctx.beginPath();
+    ctx.moveTo(-7, -14); ctx.lineTo(-9, -22); ctx.lineTo(-3, -17);
+    ctx.lineTo(0, -23.5); ctx.lineTo(3, -17); ctx.lineTo(9, -22); ctx.lineTo(7, -14);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ff425b';
+    ctx.fillRect(-3.8, -11, 2.8, 2); ctx.fillRect(1.2, -11, 2.8, 2);
     ctx.restore();
   }
 }
@@ -2596,30 +4110,115 @@ function desenharInimigos() {
 function desenharProjeteisERaios() {
   for (const r of J.raios) {
     ctx.save();
-    ctx.globalAlpha = Math.min(1, r.t / 0.16);
-    ctx.strokeStyle = r.cor;
-    ctx.lineWidth = r.largura;
-    ctx.beginPath();
-    ctx.moveTo(r.x1, r.y1);
+    const alpha = Math.min(1, r.t / (r.maxT || 0.18));
     if (r.raioEletrico) {
-      const mx = (r.x1 + r.x2) / 2 + (Math.random() - 0.5) * 14;
-      const my = (r.y1 + r.y2) / 2 + (Math.random() - 0.5) * 14;
-      ctx.lineTo(mx, my);
+      // Relâmpago multi-segmento com halo lilás + núcleo branco elétrico
+      const segs = 4;
+      const pts = [{ x: r.x1, y: r.y1 }];
+      for (let s = 1; s < segs; s++) {
+        const f = s / segs;
+        pts.push({
+          x: r.x1 + (r.x2 - r.x1) * f + (Math.random() - 0.5) * 14,
+          y: r.y1 + (r.y2 - r.y1) * f + (Math.random() - 0.5) * 14
+        });
+      }
+      pts.push({ x: r.x2, y: r.y2 });
+
+      ctx.globalAlpha = alpha * 0.55;
+      ctx.strokeStyle = '#a86bff';
+      ctx.lineWidth = r.largura + 3.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+      ctx.stroke();
+
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    } else if (r.gelo) {
+      // Raio glacial cristalino com núcleo branco-azul
+      ctx.globalAlpha = alpha * 0.5;
+      ctx.strokeStyle = '#62d8ff';
+      ctx.lineWidth = r.largura + 2.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(r.x1, r.y1); ctx.lineTo(r.x2, r.y2); ctx.stroke();
+
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = '#e8fbff';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    } else {
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = r.cor;
+      ctx.lineWidth = r.largura;
+      ctx.beginPath(); ctx.moveTo(r.x1, r.y1); ctx.lineTo(r.x2, r.y2); ctx.stroke();
     }
-    ctx.lineTo(r.x2, r.y2);
-    ctx.stroke();
     ctx.restore();
   }
 
   for (const pr of J.projeteis) {
     ctx.save();
-    ctx.fillStyle = pr.cor;
     if (pr.tipo === 'morteiro') {
-      ctx.beginPath(); ctx.arc(pr.x, pr.y, 5.5, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#ffe585'; ctx.lineWidth = 1.5; ctx.stroke();
+      // Sombra no solo acompanhando o arco da bomba!
+      const gx = pr.sx + (pr.tx - pr.sx) * pr.prog;
+      const gy = pr.sy + (pr.ty - pr.sy) * pr.prog;
+      const alt = Math.sin(pr.prog * Math.PI);
+      ctx.fillStyle = `rgba(0,0,0,${0.38 - alt * 0.16})`;
+      ctx.beginPath();
+      ctx.ellipse(gx, gy, 5.5 - alt * 1.5, 2.8 - alt * 0.7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Bomba de ferro com pavio aceso
+      const esc = 1 + alt * 0.35;
+      ctx.translate(pr.x, pr.y);
+      ctx.scale(esc, esc);
+      ctx.fillStyle = '#222834';
+      ctx.strokeStyle = '#69788f'; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.arc(0, 0, 5.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ff7d2e';
+      ctx.beginPath(); ctx.arc(-3.5, -3.5, 2.4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff09e';
+      ctx.beginPath(); ctx.arc(-3.5, -3.5, 1.2, 0, Math.PI * 2); ctx.fill();
     } else {
-      ctx.beginPath(); ctx.arc(pr.x, pr.y, 3.6, 0, Math.PI * 2); ctx.fill();
+      // Virote / flecha real da Balista orientada na trajetória
+      ctx.translate(pr.x, pr.y);
+      ctx.rotate(pr.ang || 0);
+      // Rastro de vento/crítico
+      ctx.strokeStyle = pr.crit ? 'rgba(255, 224, 102, 0.55)' : 'rgba(190, 232, 255, 0.38)';
+      ctx.lineWidth = pr.crit ? 2.4 : 1.5;
+      ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(-4, 0); ctx.stroke();
+      // Haste de madeira
+      ctx.strokeStyle = pr.crit ? '#ffd15c' : '#c9935b';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(5, 0); ctx.stroke();
+      // Empenagem branca
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(-8.5, -2.5); ctx.moveTo(-6, 0); ctx.lineTo(-8.5, 2.5); ctx.stroke();
+      // Ponta de aço
+      ctx.fillStyle = pr.crit ? '#fff3a8' : '#eaf5ff';
+      ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(3.5, -2.3); ctx.lineTo(3.5, 2.3); ctx.closePath(); ctx.fill();
     }
+    ctx.restore();
+  }
+}
+
+function desenharMeteoros() {
+  for (const m of J.meteoros) {
+    const f = Math.min(1, m.t / m.dur);
+    const x = m.sx + (m.tx - m.sx) * f;
+    const y = m.sy + (m.ty - m.sy) * f;
+    ctx.save();
+    const grad = ctx.createLinearGradient(x, y, x - 26, y - 48);
+    grad.addColorStop(0, 'rgba(255, 226, 122, 0.95)');
+    grad.addColorStop(0.5, 'rgba(255, 110, 38, 0.65)');
+    grad.addColorStop(1, 'rgba(255, 70, 20, 0)');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 24, y - 44); ctx.stroke();
+    ctx.fillStyle = '#fff5bd';
+    ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 }
@@ -2782,7 +4381,7 @@ canvas.addEventListener('pointerup', (e) => {
     orig.col = cel.col; orig.row = cel.row;
     orig.pulso = 0.7;
     recalcularBuffs();
-    Som.construir();
+    Som.construir(celParaPx(cel.col, cel.row).x);
   } else if (dest.id !== orig.id) {
     if (dest.tipo === orig.tipo && dest.nivel === orig.nivel && dest.nivel < NIVEL_MAX) {
       fundirTorres(orig, dest);
@@ -2793,7 +4392,7 @@ canvas.addEventListener('pointerup', (e) => {
       dest.col = tc; dest.row = tr;
       orig.pulso = 0.6; dest.pulso = 0.6;
       recalcularBuffs();
-      Som.construir();
+      Som.construir(celParaPx(orig.col, orig.row).x);
     }
   }
   atualizarInspetor();
@@ -2822,6 +4421,7 @@ window.addEventListener('keydown', (e) => {
       else abrirPausa();
     } else if (J.tela === 'pausa') {
       fecharOverlays(); J.tela = 'jogando';
+      if (J.bioma) Som.definirAmbiente(J.bioma.id);
     }
     return;
   }
@@ -2891,6 +4491,14 @@ function clicarPoder(idx) {
   }
 }
 
+const TORRES_SVG = {
+  balista: `<svg viewBox="0 0 28 28" aria-hidden="true"><rect x="3" y="4" width="22" height="20" rx="5" fill="#2b415e" stroke="#8bc3ff" stroke-width="1.5"/><path d="M9 17c0-2.5 2-4 5-4s5 1.5 5 4" fill="#2560b8"/><circle cx="14" cy="11" r="3" fill="#f3caa7"/><path d="M10.8 11a3.2 3.2 0 0 1 6.4 0z" fill="#b7cce3"/><path d="M7 10q7-5 14 0" fill="none" stroke="#e8f5ff" stroke-width="2.1" stroke-linecap="round"/><line x1="14" y1="20" x2="14" y2="5" stroke="#ffd15c" stroke-width="2"/><polygon points="14,3 11.5,7.5 16.5,7.5" fill="#fff"/></svg>`,
+  morteiro: `<svg viewBox="0 0 28 28" aria-hidden="true"><rect x="3" y="4" width="22" height="20" rx="5" fill="#4a2c20" stroke="#ff9d6e" stroke-width="1.5"/><rect x="8" y="13" width="12" height="7" rx="2" fill="#6e472b"/><path d="M11 16l6-9 4 2.5-6 9z" fill="#2c3747" stroke="#0f1520" stroke-width="1"/><line x1="14" y1="11.5" x2="18" y2="14" stroke="#ffd15c" stroke-width="2"/><circle cx="19.5" cy="7.5" r="2.1" fill="#ff8438"/><circle cx="9" cy="18.5" r="2.2" fill="#252c36"/><circle cx="12.2" cy="18.5" r="2.2" fill="#252c36"/></svg>`,
+  gelo: `<svg viewBox="0 0 28 28" aria-hidden="true"><rect x="3" y="4" width="22" height="20" rx="5" fill="#183d4f" stroke="#8df0ff" stroke-width="1.5"/><circle cx="14" cy="14" r="8" fill="none" stroke="#62d8ff" stroke-opacity=".45" stroke-width="1.2"/><polygon points="14,4.5 20.5,14 14,23.5 7.5,14" fill="#1d9ec4"/><polygon points="14,4.5 14,23.5 7.5,14" fill="#9cf3ff"/><polygon points="14,6.5 16.2,13 11.8,13" fill="#ffffff"/></svg>`,
+  tesla: `<svg viewBox="0 0 28 28" aria-hidden="true"><rect x="3" y="4" width="22" height="20" rx="5" fill="#2f1e52" stroke="#cba6ff" stroke-width="1.5"/><rect x="11.8" y="11" width="4.4" height="10" fill="#5e5478"/><rect x="8" y="14" width="12" height="2.4" rx="1" fill="#d98a42"/><rect x="9" y="18" width="10" height="2.4" rx="1" fill="#d98a42"/><circle cx="14" cy="9.5" r="4.2" fill="#d3adff"/><circle cx="14" cy="9.5" r="2.1" fill="#fff"/><path d="M7 8l3 2m11-2l-3 2" stroke="#f0deff" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+  forja: `<svg viewBox="0 0 28 28" aria-hidden="true"><rect x="3" y="4" width="22" height="20" rx="5" fill="#4a2b16" stroke="#ffd778" stroke-width="1.5"/><circle cx="14" cy="11" r="5.5" fill="#ff7d29"/><circle cx="14" cy="11" r="3" fill="#fff19e"/><path d="M7.5 17.5h13l-2.5 3.5h1l.5 2h-11l.5-2h1z" fill="#7c8ea6" stroke="#222b38" stroke-width="1"/></svg>`
+};
+
 function montarBarraTorres() {
   const bar = document.getElementById('barra-torres');
   bar.innerHTML = '';
@@ -2899,7 +4507,7 @@ function montarBarraTorres() {
     const b = document.createElement('button');
     b.className = 'btn-torre';
     b.dataset.tipo = id;
-    b.innerHTML = `<span class="t-ico">${def.ico}</span><span class="t-nome">${def.nome}</span><span class="t-preco">${def.preco}g</span>`;
+    b.innerHTML = `<span class="t-ico">${TORRES_SVG[id]}</span><span class="t-nome">${def.nome}</span><span class="t-preco">${def.preco}g</span>`;
     b.addEventListener('click', () => {
       if (J.tela !== 'jogando') return;
       Som.desbloquear();
@@ -2911,6 +4519,10 @@ function montarBarraTorres() {
     });
     bar.appendChild(b);
   }
+  document.querySelectorAll('.legenda-dot[data-svg]').forEach(el => {
+    const id = el.dataset.svg;
+    if (TORRES_SVG[id]) el.innerHTML = TORRES_SVG[id];
+  });
 }
 
 function atualizarBarraTorres() {
@@ -3075,6 +4687,7 @@ function abrirInfinito() {
 
 function abrirPausa() {
   J.tela = 'pausa';
+  Som.pararAmbiente();
   document.getElementById('pausa-titulo').textContent = J.fase ? J.fase.nome : 'Pausa';
   document.getElementById('pausa-desc').textContent = `Onda ${Math.max(1, J.ondaIdx)} · ${J.abates} abates · ${J.fusoes} fusões`;
   abrirOverlay('ov-pausa');
@@ -3082,6 +4695,7 @@ function abrirPausa() {
 
 function irParaMenu() {
   J.tela = 'menu';
+  Som.pararAmbiente();
   J.torreSelId = null;
   atualizarInspetor();
   atualizarMenu();
@@ -3114,7 +4728,7 @@ document.getElementById('btn-jogar-diario').onclick = () => iniciarPartida('diar
 document.getElementById('btn-jogar-infinito').onclick = abrirInfinito;
 document.getElementById('btn-voltar-camp').onclick = irParaMenu;
 document.getElementById('btn-voltar-inf').onclick = irParaMenu;
-document.getElementById('btn-retomar').onclick = () => { fecharOverlays(); J.tela = 'jogando'; };
+document.getElementById('btn-retomar').onclick = () => { fecharOverlays(); J.tela = 'jogando'; if (J.bioma) Som.definirAmbiente(J.bioma.id); };
 document.getElementById('btn-reiniciar-pausa').onclick = () => iniciarPartida(J.modo, J.faseIdx);
 document.getElementById('btn-menu-pausa').onclick = irParaMenu;
 document.getElementById('btn-menu-fim').onclick = irParaMenu;
@@ -3131,7 +4745,7 @@ atualizarMenu();
 redimensionarCanvas();
 
 if (location.hash === '#teste') {
-  window.bastiao = { J, FASES, BIOMAS, TORRES_DEF, iniciarPartida, invocarAleatoria, construirDireta, fundirTorres, iniciarProximaOnda };
+  window.bastiao = { J, FASES, BIOMAS, TORRES_DEF, Som, iniciarPartida, invocarAleatoria, construirDireta, criarTorre, criarInimigo, fundirTorres, iniciarProximaOnda, acionarPoder };
 }
 
 let ultimoT = performance.now();
