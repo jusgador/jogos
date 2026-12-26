@@ -81,6 +81,8 @@
     flex-direction: column;
     overflow: hidden;
     border-radius: 3px;
+    container-type: inline-size;
+    container-name: page;
   }
 
   /* Crisp ruled notebook lines + red margin blended onto Blender's shaded paper */
@@ -122,15 +124,24 @@
 
   /* ===== TOP HUD ON NOTEBOOK PAGE ===== */
   .hud-top {
-    display: flex; align-items: flex-start; justify-content: space-between;
-    gap: 8px; flex-shrink: 0; position: relative;
+    display: grid;
+    grid-template-columns: auto auto 1fr auto;
+    grid-template-rows: auto auto;
+    grid-template-areas:
+      "home cat tape actions"
+      "home cat tape status";
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 2px;
+    flex-shrink: 0;
+    position: relative;
     padding-bottom: 2px;
   }
-
-  /* Left: Sticky note category + compact action buttons */
-  .hud-left {
-    display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; min-width: 0;
-  }
+  #btn-home { grid-area: home; align-self: start; white-space: nowrap; }
+  #btn-cat-menu { grid-area: cat; align-self: start; }
+  #btn-lang-menu { grid-area: tape; justify-self: center; align-self: start; }
+  .hud-right-row { grid-area: actions; justify-self: end; display: flex; align-items: center; gap: 5px; }
+  .hud-status { grid-area: status; justify-self: end; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
 
   .sticky-note {
     position: relative;
@@ -139,18 +150,18 @@
     border: 0; border-radius: 2px 2px 2px 10px;
     padding: 5px 11px 6px 10px;
     font-family: var(--font-hand);
-    font-size: clamp(13px, 1.45vw, 18px);
+    font-size: clamp(13px, 1.35vw, 17px);
     font-weight: 700; letter-spacing: 0.03em;
     box-shadow: 2px 3px 6px var(--sticky-shadow), inset 0 -1px 0 rgba(160,120,20,0.22);
-    transform: rotate(-2.2deg);
+    transform: rotate(-1.8deg);
     cursor: pointer;
     display: inline-flex; align-items: center; gap: 6px;
     transition: transform .15s, box-shadow .15s;
-    max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .sticky-note:hover { transform: rotate(-1deg) translateY(-1px); box-shadow: 3px 5px 9px rgba(48,32,12,0.28); }
-  .sticky-note:active { transform: rotate(-2deg) scale(0.97); }
-  .sticky-note svg { width: 16px; height: 16px; flex-shrink: 0; stroke: #3d2e14; fill: none; stroke-width: 2; }
+  .sticky-note:hover { transform: rotate(-0.8deg) translateY(-1px); box-shadow: 3px 5px 9px rgba(48,32,12,0.28); }
+  .sticky-note:active { transform: rotate(-1.8deg) scale(0.97); }
+  .sticky-note svg { width: 15px; height: 15px; flex-shrink: 0; stroke: #3d2e14; fill: none; stroke-width: 2; }
 
   .mini-btn {
     background: rgba(255,253,245,0.68);
@@ -160,11 +171,11 @@
     font-family: var(--font-hand);
     font-size: clamp(12px, 1.15vw, 15px);
     font-weight: 700;
-    padding: 3px 7px;
+    padding: 3px 8px;
     cursor: pointer;
     display: inline-flex; align-items: center; justify-content: center; gap: 4px;
     transition: background .12s, transform .1s;
-    line-height: 1.1;
+    line-height: 1.1; white-space: nowrap;
   }
   .mini-btn:hover { background: rgba(255,253,245,0.95); transform: translateY(-1px); }
   .mini-btn:active { transform: scale(0.95); }
@@ -174,15 +185,15 @@
   .tape-badge {
     background: var(--tape);
     border: 1px dashed rgba(120, 102, 68, 0.35);
-    padding: 3px 13px;
+    padding: 3px 12px;
     font-family: var(--font-hand);
-    font-size: clamp(13px, 1.3vw, 17px);
+    font-size: clamp(12.5px, 1.25vw, 16px);
     font-weight: 700;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.05em;
     color: #362e20;
-    transform: rotate(0.8deg);
+    transform: rotate(0.7deg);
     box-shadow: 0 2px 4px rgba(0,0,0,0.09);
-    display: inline-flex; align-items: center; gap: 6px;
+    display: inline-flex; align-items: center; gap: 5px;
     cursor: pointer; white-space: nowrap;
   }
   .tape-badge .lang-pill {
@@ -194,18 +205,10 @@
   .tape-badge .lang-pill.en { background: #1e5b78; }
   .tape-badge .lang-pill.pt { background: #266a47; }
 
-  /* Right: Mode + Ink Hearts + Controls */
-  .hud-right {
-    display: flex; flex-direction: column; align-items: flex-end; gap: 2px;
-    flex-shrink: 0;
-  }
-  .hud-right-row {
-    display: flex; align-items: center; gap: 5px;
-  }
   .diff-tag {
     font-size: clamp(11px, 1.05vw, 14px);
     font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
-    color: var(--ink-soft);
+    color: var(--ink-soft); white-space: nowrap;
   }
   body.hard .diff-tag { color: #b52b27; }
 
@@ -213,8 +216,8 @@
     display: flex; align-items: center; gap: 2px;
   }
   .heart-ico {
-    width: clamp(16px, 1.7vw, 22px);
-    height: clamp(16px, 1.7vw, 22px);
+    width: clamp(15px, 1.6vw, 21px);
+    height: clamp(15px, 1.6vw, 21px);
     transition: transform .25s ease;
   }
   .heart-ico.pop { animation: heartLose .35s ease; }
@@ -227,7 +230,38 @@
   .streak-mini {
     font-size: clamp(11px, 1.05vw, 13.5px);
     color: var(--ink-soft);
-    display: flex; align-items: center; gap: 6px;
+    display: flex; align-items: center; gap: 5px; white-space: nowrap;
+  }
+
+  /* 2-row responsive HUD whenever the notebook page itself is narrow (mobile portrait & mobile landscape!) */
+  @container page (max-width: 590px) {
+    .hud-top {
+      grid-template-columns: auto 1fr auto;
+      grid-template-rows: auto auto;
+      grid-template-areas:
+        "home tape actions"
+        "cat cat status";
+      column-gap: 6px;
+      row-gap: 5px;
+    }
+    #btn-home { font-size: clamp(12px, 3.1cqw, 14.5px); padding: 4px 8px; }
+    #btn-cat-menu {
+      justify-self: start;
+      align-self: center;
+      font-size: clamp(12px, 3.3cqw, 16px);
+      padding: 4px 10px 5px 9px;
+    }
+    #btn-lang-menu {
+      font-size: clamp(11.5px, 2.9cqw, 14.5px);
+      padding: 3px 8px;
+      align-self: center;
+    }
+    .hud-right-row { align-self: center; gap: 4px; }
+    .diff-tag { font-size: clamp(10.5px, 2.7cqw, 13px); }
+    .mini-btn.icon-only { min-width: 26px; height: 26px; padding: 2px 5px; font-size: 13px; }
+    .hud-status { align-self: center; }
+    .heart-ico { width: clamp(14px, 3.8cqw, 19px); height: clamp(14px, 3.8cqw, 19px); }
+    .streak-mini { font-size: clamp(10.5px, 2.7cqw, 13px); }
   }
 
   /* ===== MIDDLE: GALLOWS + MARGIN DOODLE + HINT BANNER ===== */
@@ -710,6 +744,21 @@
       font-size: 18px;
     }
   }
+
+  /* Short landscape phone screens: compact keyboard/word/HUD so gallows stays large & prominent */
+  @media (max-height: 480px) and (min-aspect-ratio: 11/10) {
+    #page-content { padding: 1.2% 2.2% 1.2% 2.8%; }
+    .hud-top { row-gap: 2px; padding-bottom: 0; }
+    .hud-status { flex-direction: row; align-items: center; gap: 6px; }
+    .hint-btn { padding: 2px 8px; font-size: 11px; }
+    #word-area { min-height: 28px; padding: 0 4px 3px; }
+    .slot { height: 24px; min-width: 18px; font-size: 20px; }
+    #word-slots.long .slot { height: 22px; min-width: 14px; font-size: 16px; }
+    #keyboard { gap: 3px; padding: 1px 0 2px; }
+    .kb-row { gap: 3px; }
+    .key-btn { height: clamp(22px, 6.2dvh, 28px); width: clamp(22px, 3.4vw, 34px); font-size: 14px; border-width: 1.5px; }
+    #gallows-svg { max-height: 150px; }
+  }
 </style>
 </head>
 <body>
@@ -726,25 +775,23 @@
       <div id="page-content">
         <!-- TOP HUD -->
         <header class="hud-top">
-          <div class="hud-left">
-            <button class="mini-btn" id="btn-home" title="Voltar aos Jogos">← Jogos</button>
-            <button class="sticky-note" id="btn-cat-menu" title="Trocar categoria ou modo">
-              <svg id="cat-icon-svg" viewBox="0 0 24 24"></svg>
-              <span id="hud-cat-label">Carregando…</span>
-            </button>
-          </div>
+          <button class="mini-btn" id="btn-home" title="Voltar aos Jogos">← Jogos</button>
+          <button class="sticky-note" id="btn-cat-menu" title="Trocar categoria ou modo">
+            <svg id="cat-icon-svg" viewBox="0 0 24 24"></svg>
+            <span id="hud-cat-label">Carregando…</span>
+          </button>
 
           <button class="tape-badge" id="btn-lang-menu" title="Configurar idioma e modo">
             <span id="hud-lang-mode">PT / EN</span>
             <span class="lang-pill pt" id="hud-word-lang">PT</span>
           </button>
 
-          <div class="hud-right">
-            <div class="hud-right-row">
-              <span class="diff-tag" id="hud-diff">NORMAL</span>
-              <button class="mini-btn icon-only" id="btn-sound" title="Som ligado/desligado" aria-label="Som">🔊</button>
-              <button class="mini-btn icon-only" id="btn-menu" title="Menu e Opções (Esc)" aria-label="Menu">☰</button>
-            </div>
+          <div class="hud-right-row">
+            <span class="diff-tag" id="hud-diff">NORMAL</span>
+            <button class="mini-btn icon-only" id="btn-sound" title="Som ligado/desligado" aria-label="Som">🔊</button>
+            <button class="mini-btn icon-only" id="btn-menu" title="Menu e Opções (Esc)" aria-label="Menu">☰</button>
+          </div>
+          <div class="hud-status">
             <div class="hearts" id="hud-hearts" aria-label="Tentativas restantes"></div>
             <div class="streak-mini">
               <span id="hud-streak">🔥 0</span>
