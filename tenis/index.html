@@ -58,7 +58,26 @@ h3{margin:14px 0 7px;font-size:13px;text-transform:uppercase;letter-spacing:2px;
   background:rgba(255,255,255,.07);color:#fff;transition:transform .12s,background .12s}
 .card:hover{transform:translateY(-2px);background:rgba(255,255,255,.12)}
 .card.sel{border-color:var(--yellow);background:rgba(255,210,58,.14)}
-.card canvas{width:56px;height:56px;border-radius:12px;flex:none;background:#0003}
+.retrato{display:block;width:64px;height:64px;border-radius:14px;flex:none;overflow:hidden;box-shadow:inset 0 0 0 2px #ffffff30}
+.retrato img,.retrato canvas{display:block;width:100%;height:100%;pointer-events:none}
+.retrato.mini{width:34px;height:34px;border-radius:10px}
+.retrato.grande{width:96px;height:96px;border-radius:24px;margin:0 auto 6px}
+.chip.comFoto{display:flex;align-items:center;gap:7px;padding:4px 12px 4px 5px}
+#poolFotos{display:flex;gap:5px;margin-top:8px}#poolFotos:empty{display:none}
+#racketList.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}
+.chip.foto{display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 4px 6px;font-size:12px}
+.rkFoto{width:64px;height:64px;filter:drop-shadow(0 3px 4px #0007)}
+.chip.foto.lock{opacity:1}.chip.foto.lock span:last-child{opacity:.6}
+.chip.foto.lock .rkFoto{filter:brightness(0) invert(1) opacity(.2)}
+.chip.foto.sel{background:rgba(255,210,58,.16);border-color:var(--yellow)}
+.cup.foto{width:46px;height:46px}.cup.foto i{display:block;width:100%;height:100%;filter:drop-shadow(0 2px 3px #0008)}
+.cup.foto.vazia i{filter:brightness(0) invert(1) opacity(.14)}
+.tacaGrande{display:inline-block;width:122px;height:122px;margin:-6px 4px -4px;filter:drop-shadow(0 6px 14px #000a);animation:taca .7s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes taca{from{transform:scale(.2) rotate(-14deg);opacity:0}}
+/* celular deitado: a foto fica ao lado do texto, para os botões caberem na tela */
+@media (max-height:480px){.tacaGrande{width:104px;height:104px;display:block}.retrato.grande{width:84px;height:84px}
+  #endArte{float:left;margin-right:10px}#endScreen h2{font-size:28px;margin:0}#endScreen #endSets{font-size:17px}
+  #endScreen .row{clear:both}#endScreen .big{margin-top:8px;padding:9px;font-size:17px}#endScreen .homeBtn{margin-top:9px}}
 .card b{display:block;font-size:16px}
 .card i{display:block;font-style:normal;font-size:11px;opacity:.75;line-height:1.25}
 .stats{display:flex;gap:3px;margin-top:4px}
@@ -210,7 +229,7 @@ body.cine .bar{height:9vh}
     <h3>Modo</h3><div id="modeList" class="chips"></div>
     <div id="tourOpts" class="hidden">
       <h3>Campeonato</h3><div id="tourList" class="chips"></div>
-      <h3>Adversários</h3><div id="poolList" class="chips"></div><div class="sub" id="poolInfo"></div>
+      <h3>Adversários</h3><div id="poolList" class="chips"></div><div id="poolFotos"></div><div class="sub" id="poolInfo"></div>
     </div>
     <div id="oppOpts"><h3>Adversário</h3><div id="oppList" class="chips"></div></div>
     <h3>Dificuldade</h3><div id="diffList" class="chips"></div>
@@ -262,7 +281,7 @@ body.cine .bar{height:9vh}
 </div>
 
 <div id="endScreen" class="overlay hidden">
-  <div class="panel"><h2 id="endTitle">VITÓRIA!</h2><div id="endSub"></div><div id="endSets"></div><div id="endNews"></div>
+  <div class="panel"><div id="endArte"></div><h2 id="endTitle">VITÓRIA!</h2><div id="endSub"></div><div id="endSets"></div><div id="endNews"></div>
     <div class="row"><button class="big" id="againBtn">REINICIAR</button><button class="big alt" id="menuBtn">MENU</button></div>
     <button class="chip homeBtn" title="Voltar aos jogos">⌂ Jogos</button>
   </div>
@@ -450,7 +469,7 @@ function carregarModelo(n) {
     (e) => { console.warn('Modelo não carregado:', n, e); delete baixando[n]; return false; }));
 }
 // O que aparece no menu vem antes; o resto da turma, depois dele; os profissionais, só no campeonato em que jogam
-const carregarModelos = () => Promise.all(['estadio', 'torcida', 'juiz', CHARS[S.sel.char].modelo].map(carregarModelo));
+const carregarModelos = () => Promise.all(['estadio', 'torcida', 'juiz', 'raquetes', CHARS[S.sel.char].modelo].map(carregarModelo));
 async function carregarTurma() { for (const d of CHARS) await carregarModelo(d.modelo); }
 const pecaModelo = (arq, nome) => MODELOS[arq].getObjectByName(nome);
 
@@ -505,7 +524,7 @@ async function init() {
   camera.position.set(0, 5, 22);
 
   $('loadInfo').textContent = 'Carregando modelos…';
-  await carregarModelos();
+  await Promise.all([carregarModelos(), carregarFotos()]);
   buildSky();
   buildLights();
   buildCourt(S.sel.surface);
@@ -2430,7 +2449,58 @@ function buildHair(head, def, M) {
 }
 
 // rk = raquete especial do jogador (RACKETS); sem ela, a raquete lisa na cor do personagem
+// Raquetes modeladas no Blender: um nó por raquete, com a cor nos vértices. Na clássica, o aro ('aro') é branco e
+// recebe a cor do personagem. As cordas são desenhadas aqui, com o símbolo de cada raquete, como nas de verdade.
+const SIMBOLO = {
+  coq: (c) => { for (let k = 0; k < 7; k++) { const a = -Math.PI * (0.02 + k * 0.16); c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(Math.cos(a) * 26, Math.sin(a) * 34, Math.cos(a) * 46, Math.sin(a) * 24 + 10); c.stroke(); } c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(8, 26, 0, 52); c.stroke(); },
+  clu: (c) => { c.beginPath(); c.moveTo(-30, -36); c.lineTo(30, -36); c.lineTo(30, 6); c.quadraticCurveTo(26, 34, 0, 46); c.quadraticCurveTo(-26, 34, -30, 6); c.closePath(); c.stroke(); },
+  neo: (c) => { for (const s of [44, 28]) { c.beginPath(); c.moveTo(0, -s); c.lineTo(s * 0.9, s * 0.62); c.lineTo(-s * 0.9, s * 0.62); c.closePath(); c.stroke(); } },
+  pne: (c) => { for (const s of [42, 18]) { c.beginPath(); c.arc(0, 0, s, 0, 7); c.stroke(); } },
+  rel: (c) => { c.beginPath(); [[14, -48], [-24, 6], [-3, 6], [-14, 48], [26, -10], [4, -10]].forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); },
+  djo: (c) => { c.beginPath(); c.arc(0, 0, 46, 0, 7); c.stroke(); estrelaCanvas(c, 30); },
+  pra: (c) => estrelaCanvas(c, 44), our: (c) => estrelaCanvas(c, 44),
+};
+function estrelaCanvas(c, R) {
+  c.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + (k * Math.PI) / 5, q = k % 2 ? R * 0.45 : R; c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.closePath(); c.fill();
+}
+const raqueteMats = new Map();                          // materiais por raquete (ou por cor, na clássica)
+function matsRaquete(color, rk) {
+  const id = rk ? rk.id : 'cla' + color;
+  if (raqueteMats.has(id)) return raqueteMats.get(id);
+  const fisico = (o) => new THREE.MeshPhysicalMaterial(Object.assign({ vertexColors: true, roughness: 0.24, clearcoat: 0.8, clearcoatRoughness: 0.12 }, o));
+  const env = canvasTex(64, 32, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#ffffff'); g.addColorStop(0.42, '#a9c4ea'); g.addColorStop(0.5, '#f6f9ff'); g.addColorStop(0.56, '#46587a'); g.addColorStop(1, '#20304c'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+  env.mapping = THREE.EquirectangularReflectionMapping;
+  const tex = canvasTex(256, 256, (c, w, h) => {
+    c.clearRect(0, 0, w, h); c.strokeStyle = (rk && (rk.strings || (rk.id === 'neo' ? '#8df6ff' : rk.id === 'our' ? '#ffe9a8' : ''))) || 'rgba(250,250,252,0.95)'; c.lineWidth = 3.4;
+    for (let i = 1; i < 16; i++) { const q = i * 16; c.beginPath(); c.moveTo(q, 0); c.lineTo(q, h); c.stroke(); }
+    for (let i = 1; i < 20; i++) { const q = i * 12.8; c.beginPath(); c.moveTo(0, q); c.lineTo(w, q); c.stroke(); }
+    if (rk && SIMBOLO[rk.id]) {                         // tinta só sobre as cordas
+      c.save(); c.globalCompositeOperation = 'source-atop'; c.translate(w / 2, h / 2); c.scale(1.5, 1.2);
+      c.strokeStyle = c.fillStyle = { clu: '#1f6b3a', pne: '#1a1a1a', our: '#c0670c', pra: '#2f62c4', rel: '#ffd21f', djo: '#d61f26', neo: '#ff2fd0', coq: '#1f8a3c' }[rk.id]; c.lineWidth = 11; SIMBOLO[rk.id](c); c.restore();
+    }
+  });
+  const m = {
+    aro: fisico({ color }), brilho: fisico({}), gema: fisico({ roughness: 0.05, emissive: 0xffffff, emissiveIntensity: 0.06 }), tecido: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
+    folha: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide }),
+    metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.24, metalness: 0.92, envMap: env, envMapIntensity: 0.95 }),
+    luz: new THREE.MeshBasicMaterial({ vertexColors: true }),
+    cordas: new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.6 }),
+  };
+  raqueteMats.set(id, m); return m;
+}
+const cordasGeo = new THREE.CircleGeometry(0.149, 28); cordasGeo.scale(1, 1.265, 1); cordasGeo.rotateZ(Math.PI);   // a cabeça aponta para -y
+function buildRacketModel(color, rk) {
+  const r = new THREE.Group(), M = matsRaquete(color, rk);
+  r.rotation.x = -0.45;
+  pecaModelo('raquetes', rk ? rk.id : 'cla').traverse((o) => {
+    if (!o.isMesh) return;
+    const m = new THREE.Mesh(o.geometry, M[o.material.name]); m.castShadow = o.material.name !== 'luz'; m.receiveShadow = false; r.add(m);
+  });
+  const s = new THREE.Mesh(cordasGeo, M.cordas); s.position.y = -0.52; r.add(s);
+  return r;
+}
 function buildRacket(color, rk) {
+  if (MODELOS.raquetes) return buildRacketModel(color, rk);
   const r = new THREE.Group();
   r.rotation.x = -0.45;
   const fc = rk && rk.frame !== undefined ? rk.frame : color;
@@ -3823,6 +3893,29 @@ function endReplay() {
 // ============================================================
 // 17. INTERFACE (menu, placar, mensagens, medidor, fim de partida)
 // ============================================================
+// Fotos renderizadas no Blender: retratos (um arquivo por pessoa), raquetes.webp (6 x 2) e tacas.webp (3 metais x 4 taças).
+// Se a folha não carregar, ficam os desenhos feitos por código.
+const FOTOS = {};
+async function carregarFotos() {
+  if (CLASSICO) return;
+  await Promise.all(['raquetes', 'tacas'].map((n) => new Promise((ok) => {
+    const im = new Image(); im.onload = () => { FOTOS[n] = true; ok(); }; im.onerror = ok; im.src = `modelos/${n}.webp`;
+  })));
+}
+function quadroFoto(arq, i, col, lin) {
+  const x = i % col, y = Math.floor(i / col);
+  return `background-image:url(modelos/${arq}.webp);background-size:${col * 100}% ${lin * 100}%;background-position:${(x / (col - 1)) * 100}% ${(y / (lin - 1)) * 100}%`;
+}
+const fundoRetrato = (def) => `background:radial-gradient(circle at 50% 35%,${css(tintHex(def.shirt, 0.35))},${css(tintHex(def.shirt, -0.45))})`;
+function retrato(def, cls = '') {
+  const el = document.createElement('span'); el.className = 'retrato ' + cls; el.title = def.name;
+  if (CLASSICO) { const cv = document.createElement('canvas'); cv.width = cv.height = 72; drawPortrait(cv, def); el.appendChild(cv); return el; }
+  el.style = fundoRetrato(def);
+  const im = new Image(); im.alt = ''; im.draggable = false;
+  im.onerror = () => { const cv = document.createElement('canvas'); cv.width = cv.height = 72; drawPortrait(cv, def); im.replaceWith(cv); };
+  im.src = `modelos/retrato_${def.modelo}.webp`; el.appendChild(im);
+  return el;
+}
 function drawPortrait(cv, def) {
   const g = cv.getContext('2d'), W = cv.width;
   g.clearRect(0, 0, W, W);
@@ -3932,9 +4025,9 @@ function initUI() {
     const b = document.createElement('button'); b.className = 'card'; b.dataset.i = i;
     const st = d.stats;
     const bar = (v, c) => `<u style="--v:${Math.round(clamp((v - 0.6) / 0.55, 0.05, 1) * 100)}%;--c:${c}"></u>`;
-    b.innerHTML = `<canvas width="72" height="72"></canvas><div><b>${d.name}</b><i>${d.desc}</i>
+    b.innerHTML = `<div><b>${d.name}</b><i>${d.desc}</i>
       <div class="stats" title="velocidade • força • precisão">${bar(st.speed, '#25c26a')}${bar(st.power, '#ff7a1a')}${bar(st.accuracy, '#2f9bff')}</div></div>`;
-    drawPortrait(b.querySelector('canvas'), d);
+    b.prepend(retrato(d));
     b.onclick = () => { AudioFX.init(); AudioFX.click(); S.sel.char = i; if (S.sel.opp === i) S.sel.opp = -1; refreshMenu(); refreshPreview(); };
     cl.appendChild(b);
   });
@@ -3961,6 +4054,8 @@ function initUI() {
     chips($('lenList'), [['Normal', false], ['Curta (1 set de 4 games)', true]], () => S.sel.short, (v) => { S.sel.short = v; store('bt-short', v ? '1' : '0'); });
     $('playBtn').textContent = tour ? 'JOGAR CAMPEONATO ▶' : 'JOGAR ▶';
     chips($('oppList'), [['Aleatório', -1], ...CHARS.map((d, i) => [d.name, i]).filter(([, i]) => i !== S.sel.char)], () => S.sel.opp, (v) => (S.sel.opp = v));
+    [...$('oppList').children].slice(1).forEach((b, k) => { b.classList.add('comFoto'); b.prepend(retrato(CHARS.filter((_, i) => i !== S.sel.char)[k], 'mini')); });
+    if (tour) $('poolFotos').replaceChildren(...(S.sel.pool === 'pros' ? PROS : CHARS.filter((_, i) => i !== S.sel.char)).map((d) => retrato(d, 'mini')));
     chips($('diffList'), DIFF.map((d, i) => [d.name, i]), () => S.sel.diff, (v) => (S.sel.diff = v));
     chips($('fpsList'), [['Ocultar', false], ['Mostrar', true]], () => S.showFps, (v) => setShowFps(v));
     chips($('surfList'), Object.entries(SURFACES).map(([k, s]) => [s.name, k]), () => S.sel.surface, (v) => { if (v !== S.sel.surface) { S.sel.surface = v; buildCourt(v); } });
@@ -4150,11 +4245,16 @@ function renderRackets() {
   const A = loadAch(), cur = curRacket(), el = $('racketList');
   const n = RACKETS.filter((r) => unlocked(r, A)).length;
   el.innerHTML = '';
-  RACKETS.forEach((r) => {
+  el.classList.toggle('grade', !!FOTOS.raquetes);
+  RACKETS.forEach((r, i) => {
     const open = unlocked(r, A), sel = (cur ? cur.id : 'cla') === r.id;
     const b = document.createElement('button'); b.className = 'chip' + (sel ? ' sel' : '') + (open ? '' : ' lock');
     const col = css(r.frame !== undefined ? r.frame : CHARS[S.sel.char].racket);
-    b.innerHTML = open ? `<span class="rk" style="background:${col}${r.glow || r.metal ? `;box-shadow:0 0 8px ${col}` : ''}"></span>${r.name}` : `🔒 ${r.name}`;
+    if (FOTOS.raquetes) {
+      b.className += ' foto'; b.title = r.name;
+      const q = i === 0 ? S.sel.char : i + 3;                  // as quatro primeiras fotos são a clássica na cor de cada um
+      b.innerHTML = `<span class="rkFoto" style="${quadroFoto('raquetes', q, 6, 2)}"></span><span>${open ? '' : '🔒 '}${r.name}</span>`;
+    } else b.innerHTML = open ? `<span class="rk" style="background:${col}${r.glow || r.metal ? `;box-shadow:0 0 8px ${col}` : ''}"></span>${r.name}` : `🔒 ${r.name}`;
     b.onclick = () => {
       AudioFX.init(); AudioFX.click();
       if (!open) { $('racketInfo').textContent = `🔒 ${r.name}: ${r.how}`; return; }
@@ -4165,8 +4265,9 @@ function renderRackets() {
   });
   $('racketInfo').textContent = `${n} de ${RACKETS.length} raquetes. Toque numa bloqueada para ver como ganhar.`;
 }
-function cupSVG(color, n, tip) {
+function cupSVG(color, n, tip, foto) {
   const full = n > 0;
+  if (FOTOS.tacas) return `<div class="cup foto${full ? '' : ' vazia'}" title="${tip}"><i style="${quadroFoto('tacas', foto, 3, 4)}"></i>${n > 1 ? `<b>${n}</b>` : ''}</div>`;
   return `<div class="cup" title="${tip}"><svg viewBox="0 0 26 26"><path d="M6 5H2.5v2.5A4.5 4.5 0 0 0 7 12M20 5h3.5v2.5A4.5 4.5 0 0 1 19 12" fill="none" stroke="${full ? color : '#ffffff40'}" stroke-width="1.8"/>
     <path d="M5.5 2h15v7.5a7.5 7.5 0 0 1-15 0zM11 16.5h4v4h-4zM7 20.5h12V24H7z" fill="${full ? color : '#ffffff14'}" stroke="${full ? '#00000040' : '#ffffff40'}" stroke-width="1" ${full ? '' : 'stroke-dasharray="2 2"'}/>
     ${full ? '<path d="M9 4.5v4" stroke="#ffffff90" stroke-width="1.6" stroke-linecap="round"/>' : ''}</svg>${n > 1 ? `<b>${n}</b>` : ''}</div>`;
@@ -4174,8 +4275,8 @@ function cupSVG(color, n, tip) {
 function renderShelf() {
   const A = loadAch();
   const row = (name, cups, cls = '') => `<div class="shRow ${cls}"><span>${name}</span>${cups}</div>`;
-  $('shelf').innerHTML = TOURNEYS.map((t) => row(t.name, MEDALS.map((m, d) => cupSVG(m.color, A.cups[t.id][d], `${t.name} • ${m.name} (${DIFF[d].name})`)).join(''))).join('')
-    + row('Grand Slam', MEDALS.map((m, d) => cupSVG(m.color, slam(A, d) ? 1 : 0, `Grand Slam ${m.name}: os 3 campeonatos no ${DIFF[d].name}${d < 2 ? ' ou acima' : ''}`)).join(''), 'slam')
+  $('shelf').innerHTML = TOURNEYS.map((t, k) => row(t.name, MEDALS.map((m, d) => cupSVG(m.color, A.cups[t.id][d], `${t.name} • ${m.name} (${DIFF[d].name})`, k * 3 + d)).join(''))).join('')
+    + row('Grand Slam', MEDALS.map((m, d) => cupSVG(m.color, slam(A, d) ? 1 : 0, `Grand Slam ${m.name}: os 3 campeonatos no ${DIFF[d].name}${d < 2 ? ' ou acima' : ''}`, 9 + d)).join(''), 'slam')
     + '<div class="histMore">Bronze no Fácil, prata no Médio, ouro no Difícil.</div>';
 }
 // Fim de partida: guarda taças e feitos e devolve as novidades para a tela final
@@ -4216,8 +4317,9 @@ function showEnd() {
   S.chars[w].mood = 'win'; S.chars[other(w)].mood = 'lose';
   $('hud').classList.add('hidden'); $('touchUI').classList.add('hidden'); $('pauseBtn').classList.add('hidden');
   const me = S.chars[0].def, op = S.chars[1].def, sets = score.sets.map((s) => `${s[0]}-${s[1]}`).join('   ');
-  let title, sub, again, line = sets;
+  let title, sub, again, line = sets, arte = '';
   recordMatch(w === 0);
+  const A0 = loadAch(), d0 = S.sel.diff, slam0 = slam(A0, d0);
   $('endNews').innerHTML = recordAchievements(w === 0).join('<br>');
   if (!S.tour) {
     title = w === 0 ? 'VITÓRIA!' : 'DERROTA';
@@ -4232,6 +4334,7 @@ function showEnd() {
       title = 'VITÓRIA!';
       sub = `${me.name} passou por ${op.name} ${IN[r]}. Agora: ${ROUNDS[r + 1].toLowerCase()} contra ${next.name}.`;
       T.round++; saveTour();                              // já fica salvo na próxima rodada, mesmo que feche o jogo aqui
+      arte = retrato(next, 'grande');
       again = ['PRÓXIMA ▶', () => playTourMatch()];
     } else if (w === 0) {
       clearTour();
@@ -4239,6 +4342,10 @@ function showEnd() {
       store(key, String(n));
       title = me.fem ? '🏆 CAMPEÃ!' : '🏆 CAMPEÃO!';
       sub = `${me.name} venceu ${op.name} na final e levou o ${T.t.name}!` + (n > 1 ? ` (${n}º título)` : '');
+      if (FOTOS.tacas) {                                   // a taça conquistada; no Grand Slam, a dele ao lado
+        arte = document.createElement('div'); const i = TOURNEYS.indexOf(T.t) * 3 + d0;
+        arte.innerHTML = [i, ...(slam(loadAch(), d0) && !slam0 ? [9 + d0] : [])].map((q) => `<i class="tacaGrande" style="${quadroFoto('tacas', q, 3, 4)}"></i>`).join('');
+      }
       again = ['NOVO CAMPEONATO', startTour];
     } else {
       clearTour();
@@ -4247,7 +4354,8 @@ function showEnd() {
       again = ['TENTAR DE NOVO', startTour];
     }
   }
-  $('endTitle').textContent = title; $('endSub').textContent = sub; $('endSets').textContent = line;
+  $('endArte').replaceChildren(...(arte ? [arte] : []));
+  $('endTitle').textContent = arte ? title.replace('🏆 ', '') : title; $('endSub').textContent = sub; $('endSets').textContent = line;
   $('againBtn').textContent = again[0]; S.againAction = again[1];
   $('endScreen').classList.remove('hidden');
   S.excite = 1.4; AudioFX.cheer(1);

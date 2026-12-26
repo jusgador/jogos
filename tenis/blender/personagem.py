@@ -1,5 +1,6 @@
 """Gera um personagem: corpo, roupa, tênis e cabelo com esqueleto, a partir da ficha dele em fichas.py.
-Uso: blender -b --python personagem.py -- --quem leonardo
+Uso: blender -b --python personagem.py -- --quem leonardo             (modelo)
+     blender -b --python personagem.py -- --quem leonardo --retrato   (foto do menu)
 As juntas são as mesmas do buildCharacter do jogo. Olhos, sobrancelhas, nariz, boca, lentes, munhequeira e raquete
 continuam sendo montados pelo jogo. As duas mãos são fechadas, para o backhand de duas mãos."""
 import os, sys
@@ -324,6 +325,12 @@ for g, viz in vizinhos.items():
             tom = np.array([1.0, .80, .74]) if p.mat == 'pele' else np.array([1.0, 1.0, 1.0])  # na pele a sombra puxa para o quente
             k = (1 - ao)[:, None] * {'cabelo': .85, 'pele': .45 if g == 'cabeca' else .7}.get(p.mat, .72)
             p.c = p.c * (1 - k * (1.0 - .25 * (tom - .74) / .26 * (p.mat == 'pele')))
+
+if '--retrato' in sys.argv:                                    # só a foto para o menu: busto com o rosto, que no jogo é montado à parte
+    from estudio import *
+    from rosto import rosto
+    objeto('busto', pecas + rosto(F, C)); estudio(224, .90 if F['estilo'] in ('princesa', 'cachos') else .82, (0, C + (.23 if FEM else .25), 0), (.30, .06, 1.0), ceu=.7, amostras=64)
+    gravar([foto(224)], 1, f'retrato_{QUEM}.webp', 88); sys.stdout.flush(); os._exit(0)
 
 objeto(QUEM, pecas, esqueleto(JUNTAS))
 print('TRIS', QUEM, sum(p.tris for p in pecas), {m: sum(p.tris for p in pecas if p.mat == m) for m in sorted({p.mat for p in pecas})})

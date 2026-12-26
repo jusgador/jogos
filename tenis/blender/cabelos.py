@@ -189,10 +189,10 @@ def cabelos(F, C):
         por(f, 3500, corFluxo(ATRAS, 6), (-.38, -.02, -.38), (.38, .64, .32))
         B = cor(F['faixaCabeca'])
 
-        faixa = lambda x, y, z: tira(x, y, z, .412, .13, .013, .040)
+        faixa = lambda x, y, z: tira(x, y, z, .440, .13, .013, .042)
         por(faixa, 640, B, (-.33, .34, -.32), (.33, .50, .32), .0070, 'tecido', None)
-        nx = lambda s: [(0, .440, -.262), (s * .050, .345, -.312), (s * .092, .240, -.310)]
-        por(lambda x, y, z: uniao(elipsoide(x, y, z, (0, .443, -.264), (.034, .028, .024)), np.minimum(mecha(x, y, z, nx(1), lambda u: .015 + .007 * u, 7), mecha(x, y, z, nx(-1), lambda u: .015 + .007 * u, 7)), .012), 360, B * .93, (-.14, .19, -.35), (.14, .49, -.25), .0062, 'tecido', None)
+        nx = lambda s: [(0, .468, -.250), (s * .050, .345, -.312), (s * .092, .240, -.310)]
+        por(lambda x, y, z: uniao(elipsoide(x, y, z, (0, .470, -.252), (.034, .028, .024)), np.minimum(mecha(x, y, z, nx(1), lambda u: .015 + .007 * u, 7), mecha(x, y, z, nx(-1), lambda u: .015 + .007 * u, 7)), .012), 360, B * .93, (-.14, .19, -.35), (.14, .49, -.25), .0062, 'tecido', None)
 
     elif est == 'cachos':
         r = np.random.default_rng(11); P = []
