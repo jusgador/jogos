@@ -277,6 +277,8 @@ import { pass, screenUV, float, smoothstep } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as clonarModelo } from 'three/addons/utils/SkeletonUtils.js';
 
 // ============================================================
 // 1. CONSTANTES (medidas oficiais em metros) E CONFIGURAÇÃO
@@ -307,7 +309,7 @@ const DIFF = [
 
 // Personagens selecionáveis
 const CHARS = [
-  { id: 'leo', name: 'Leonardo', age: 13, desc: '13 anos. Muito bom! (mas não tão bom quanto acha)', height: 1.66,
+  { id: 'leo', modelo: 'leonardo', name: 'Leonardo', age: 13, desc: '13 anos. Muito bom! (mas não tão bom quanto acha)', height: 1.66,
     skin: 0xf2c48d, hair: 0xa0682f, brow: '#6b4421', style: 'swoop', shorts: 0xffffff, shirt: 0x2f7bff, trim: 0xffffff, racket: 0x1f6dff,
     stats: { speed: 1.12, power: 1.08, accuracy: 1.0, reach: 1.05 } },
   { id: 'ric', name: 'Ricardo', desc: 'Jogador clássico. Experiente. Aprendeu com os melhores.', height: 1.80,
@@ -436,6 +438,18 @@ function radialTex(inner = 'rgba(0,0,0,0.6)') {
   });
 }
 
+// Modelos feitos no Blender (tenis/blender/*.py -> tenis/modelos/*.glb). O que não carregar (ou com ?classico na URL)
+// aparece com as peças montadas por código. A cor e a sombra vêm gravadas nos vértices.
+const MODELOS = {};
+async function carregarModelos() {
+  if (/classico/i.test(location.search)) return;
+  const l = new GLTFLoader();
+  await Promise.all(['leonardo', 'torcida', 'estadio'].map(async (n) => {
+    try { MODELOS[n] = (await l.loadAsync(`modelos/${n}.glb`)).scene; } catch (e) { console.warn('Modelo não carregado:', n, e); }
+  }));
+}
+const pecaModelo = (arq, nome) => MODELOS[arq].getObjectByName(nome);
+
 // ============================================================
 // 3. ESTADO GLOBAL
 // ============================================================
@@ -486,6 +500,8 @@ async function init() {
   camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 1200);
   camera.position.set(0, 5, 22);
 
+  $('loadInfo').textContent = 'Carregando modelos…';
+  await carregarModelos();
   buildSky();
   buildLights();
   buildCourt(S.sel.surface);
@@ -570,6 +586,16 @@ function buildSky() {
   scene.add(sky);
   // Nuvens low-poly
   const cm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, fog: false, emissive: 0x9fb8d8, emissiveIntensity: 0.35 });
+  if (MODELOS.estadio) {
+    const nm = new THREE.MeshLambertMaterial({ vertexColors: true, fog: false, emissive: 0xc4d6f0, emissiveIntensity: 0.42 });
+    for (let i = 0; i < 15; i++) {
+      const a = (i / 15) * Math.PI * 2 + rand(-0.15, 0.15), d = rand(230, 390), s = rand(26, 44);
+      const m = new THREE.Mesh(pecaModelo('estadio', 'nuvem' + (1 + (i % 3))).geometry, nm);
+      m.position.set(Math.cos(a) * d, rand(62, 135), Math.sin(a) * d); m.scale.set(s, s * rand(0.7, 0.95), s); m.lookAt(0, m.position.y, 0);
+      scene.add(m);
+    }
+    return;
+  }
   for (let i = 0; i < 16; i++) {
     const cl = new THREE.Group();
     const a = rand(0, Math.PI * 2), r = rand(220, 380);
@@ -590,7 +616,7 @@ const SEA_Z = -32;                // na praia o fundo -z da arena é aberto e o 
 const CLUB_X = HDW + 6, CLUB_Z = HL + 11.7;   // cerca da quadra do clube (o fundo fica atrás da câmera de jogo)
 function buildBackdrop(kind) {
   if (kind === envKind) return;
-  if (envGroup) { scene.remove(envGroup); envGroup.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); }
+  if (envGroup) { scene.remove(envGroup); envGroup.traverse((o) => { if (o.isMesh && !o.userData.fixo) o.geometry.dispose(); }); }
   const wasClub = envKind === 'club';
   envKind = kind; foam.length = 0; rotors.length = 0; movers.length = 0;
   envGroup = new THREE.Group(); scene.add(envGroup);
@@ -608,6 +634,7 @@ function addGround(g, color) {
   g.add(ground);
 }
 function buildHills(g) {
+  if (MODELOS.estadio) { const m = new THREE.Mesh(pecaModelo('estadio', 'colinas').geometry, estadioMat); m.userData.fixo = true; g.add(m); addGround(g, 0x6dbb5e); return; }
   // Colinas distantes
   const hm = new THREE.MeshStandardMaterial({ color: 0x5fae5a, roughness: 1, flatShading: true });
   for (let i = 0; i < 34; i++) {
@@ -1099,13 +1126,13 @@ function updateBackdrop() {
 }
 
 function buildLights() {
-  scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x7a8f6a, 1.05));          // luz de preenchimento do céu
+  scene.add(new THREE.HemisphereLight(0xd8ebff, 0x9c9a98, 1.2));          // luz de preenchimento do céu
   sun = new THREE.DirectionalLight(0xfff1dc, 3.0);                          // sol
   sun.position.set(14, 32, 10);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   const sc = sun.shadow.camera; sc.left = -26; sc.right = 26; sc.top = 30; sc.bottom = -30; sc.near = 1; sc.far = 90;
-  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.055; sun.shadow.radius = 3;
   sun.shadow.autoUpdate = false;                              // atualizado manualmente em render()
   scene.add(sun); scene.add(sun.target);
   const fill = new THREE.DirectionalLight(0xbcd4ff, 0.55);                  // contra-luz fria
@@ -1232,8 +1259,9 @@ function setFeaturedBoard(spec) {
   old && old.dispose();
 }
 
+const estadioMat = new THREE.MeshLambertMaterial({ vertexColors: true });   // sem brilho: mais barato que o Standard
 const crowd = { n: 0 };
-let stadium = null;
+let stadium = null, assentos = null;
 function buildStadium() {
   const g = (stadium = new THREE.Group()); scene.add(g);
   const seats = [];
@@ -1243,9 +1271,10 @@ function buildStadium() {
   const boards = SPONSORS.map((_, i) => new THREE.MeshStandardMaterial({ map: sponsorTex(i), roughness: 0.5, emissive: 0xffffff, emissiveIntensity: 0.05 }));
   const GOLF = SPONSORS.findIndex((sp) => sp[0] === 'GOLF VILLE OPEN');
   featuredMat = boards[GOLF];
+  const doBlender = !!MODELOS.estadio;
   const addWall = (x, z, len, rotY, featured) => {
     const w = new THREE.Group(); w.position.set(x, 0, z); w.rotation.y = rotY; g.add(w);
-    box(w, len, 1.1, 0.25, wallMat, 0, 0.55, 0, 0.04).receiveShadow = true;
+    if (!doBlender) box(w, len, 1.1, 0.25, wallMat, 0, 0.55, 0, 0.04).receiveShadow = true;
     const nb = Math.floor(len / 4.2);
     for (let i = 0; i < nb; i++) {
       const bi = (i - Math.floor(nb / 2)) % (featured ? 2 : 3) === 0 ? GOLF : (i + Math.abs(Math.round(x + z))) % (boards.length - 1);   // placa do torneio no centro e repetida ao longo das muretas
@@ -1256,6 +1285,7 @@ function buildStadium() {
   };
   addWall(0, -ALz, 2 * AWx, 0, true); addWall(0, ALz, 2 * AWx, Math.PI, true);
   addWall(-AWx, 0, 2 * ALz, Math.PI / 2); addWall(AWx, 0, 2 * ALz, -Math.PI / 2);
+  if (doBlender) return montarEstadio(g);
   // Arquibancadas laterais (degraus low-poly)
   const standA = plastic(0x2a3d6a, 0.55), standB = plastic(0x36508c, 0.55);
   for (const sx of [-1, 1]) for (let i = 0; i < 10; i++) {
@@ -1303,6 +1333,36 @@ function buildStadium() {
   g.traverse((o) => { if (o.isMesh) o.castShadow = false; });   // estádio fora da área útil do mapa de sombras
   buildCrowd(seats, nSideSeats);
 }
+// Estádio modelado no Blender: estrutura, cobertura, refletores, bancos e assentos; o placar e as placas continuam dinâmicos
+function montarEstadio(g) {
+  const por = (nome, mat, pai = g) => { const m = new THREE.Mesh(pecaModelo('estadio', nome).geometry, mat); pai.add(m); return m; };
+  por('lados', estadioMat);
+  const beira = por('beira', estadioMat); beira.castShadow = beira.receiveShadow = true;
+  por('cobertura', new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xd8e4f5, emissiveIntensity: 0.16 })).castShadow = true;
+  por('luzes', new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xfff5d0, emissiveIntensity: 0.6 }));
+  endStands = grp(g);
+  por('fundos', estadioMat, endStands);
+  boardTex = canvasTex(1024, 400, () => {});
+  const screenMat = new THREE.MeshStandardMaterial({ map: boardTex, emissive: 0xffffff, emissiveMap: boardTex, emissiveIntensity: 0.55, roughness: 0.4 });
+  for (const sz of [-1, 1]) {
+    const sc = new THREE.Mesh(new THREE.PlaneGeometry(8.68, 3.44), screenMat);
+    sc.position.set(0, 9.3, sz * (HL + 6.4 + 11.5 - 0.26)); sc.rotation.y = sz > 0 ? Math.PI : 0; g.add(sc);
+  }
+  drawBoard();
+  // Assentos: [x, y, z, giro, luz] em centésimos, com a sombra da cobertura já calculada
+  const { assentos: A, nLados } = pecaModelo('estadio', 'lados').userData, seats = [];
+  for (let i = 0; i < A.length; i += 5) seats.push([A[i] / 100, A[i + 1] / 100, A[i + 2] / 100, A[i + 3] * Math.PI / 2, A[i + 4] / 100]);
+  if (MODELOS.torcida) {
+    const m = (assentos = new THREE.InstancedMesh(pecaModelo('torcida', 'assento').geometry, new THREE.MeshLambertMaterial({ vertexColors: true }), seats.length));
+    const o = new THREE.Object3D(), c = new THREE.Color();
+    seats.forEach((s, i) => {
+      o.position.set(s[0], s[1] + 0.03, s[2]); o.rotation.y = s[3]; o.updateMatrix(); m.setMatrixAt(i, o.matrix);
+      m.setColorAt(i, c.setHex(i % 23 < 2 ? 0xe8eefc : 0x2458c8).multiplyScalar(s[4]));
+    });
+    m.frustumCulled = false; m.userData.n = [seats.length, nLados]; g.add(m);
+  }
+  buildCrowd(seats, nLados);
+}
 // Estádio completo; na praia sem as arquibancadas de fundo (e a torcida delas); no clube sem estádio nem torcida
 let endStands = null;
 function setStands(kind) {
@@ -1310,6 +1370,10 @@ function setStands(kind) {
   endStands.visible = kind === 'stadium';
   crowd.n = kind === 'club' ? 0 : kind === 'stadium' ? crowd.nAll : crowd.nSide;
   crowd.bodies.count = crowd.heads.count = crowd.n; crowd.arms.count = crowd.n * 2;
+  // cabelos e assentos: [total, só as laterais]
+  const parte = kind === 'stadium' ? 0 : 1;
+  for (const h of crowd.hair) { h.visible = kind !== 'club'; h.count = h.userData.n[parte]; }
+  if (assentos) assentos.count = assentos.userData.n[parte];
   updateCrowd(0, true);
 }
 
@@ -1319,23 +1383,41 @@ function buildCrowd(seats, nSide) {
   const list = seats.filter((_, i) => keep[i]);
   const N = list.length; crowd.n = crowd.nAll = N;
   crowd.nSide = keep.slice(0, nSide).filter(Boolean).length;   // as laterais vêm primeiro na lista
-  const bodyGeo = new THREE.BoxGeometry(0.44, 0.56, 0.3); bodyGeo.translate(0, 0.28, 0);
-  const headGeo = new THREE.BoxGeometry(0.3, 0.3, 0.3); headGeo.translate(0, 0.15, 0);
-  const armGeo = new THREE.BoxGeometry(0.11, 0.42, 0.11); armGeo.translate(0, -0.19, 0);
-  const mat = new THREE.MeshStandardMaterial({ roughness: 0.5 });
+  let bodyGeo = new THREE.BoxGeometry(0.44, 0.56, 0.3); bodyGeo.translate(0, 0.28, 0);
+  let headGeo = new THREE.BoxGeometry(0.3, 0.3, 0.3); headGeo.translate(0, 0.15, 0);
+  let armGeo = new THREE.BoxGeometry(0.11, 0.42, 0.11); armGeo.translate(0, -0.19, 0);
+  const mat = MODELOS.torcida ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ roughness: 0.5 });
+  const M = MODELOS.torcida; crowd.hair = []; crowd.slot = null;
+  crowd.armX = M ? 0.215 : 0.28; crowd.armY = M ? 0.49 : 0.52;
+  if (M) {
+    [bodyGeo, headGeo, armGeo] = ['corpo', 'cabeca', 'braco'].map((n) => pecaModelo('torcida', n).geometry);
+    // três penteados, cada um na sua InstancedMesh: [malha, posição nela] de cada pessoa
+    const tipo = list.map(() => { const r = Math.random(); return r < 0.5 ? 0 : r < 0.78 ? 1 : 2; }), n = [0, 0, 0], lado = [0, 0, 0];
+    crowd.slot = tipo.map((t, i) => { if (i < crowd.nSide) lado[t]++; return [t, n[t]++]; });
+    ['cabelo_curto', 'cabelo_longo', 'bone'].forEach((nome, t) => {
+      const h = new THREE.InstancedMesh(pecaModelo('torcida', nome).geometry, mat, n[t]); h.userData.n = [n[t], lado[t]]; crowd.hair.push(h);
+    });
+  }
   crowd.bodies = new THREE.InstancedMesh(bodyGeo, mat, N);
   crowd.heads = new THREE.InstancedMesh(headGeo, mat, N);
   crowd.arms = new THREE.InstancedMesh(armGeo, mat, N * 2);
-  for (const m of [crowd.bodies, crowd.heads, crowd.arms]) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
+  for (const m of [crowd.bodies, crowd.heads, crowd.arms, ...crowd.hair]) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
   crowd.data = new Float32Array(N * 6); // x, y, z, yaw, fase, entusiasmo
   const skins = [0xf2c48d, 0xe0ac69, 0xc68642, 0x8d5524, 0xf5d2ad, 0xffdbac];
   const shirts = [0xff3b4e, 0x2f7bff, 0xffd23a, 0x22c55e, 0xa855f7, 0xff7a1a, 0x14d1d1, 0xffffff, 0xff5fa8, 0x2b2f3a];
+  const cabelos = [0x2a1c14, 0x3d2a1c, 0x5a3820, 0x7a4a28, 0xa8743e, 0xd0a868, 0x1a1614, 0x9a9a9e];
   const c = new THREE.Color();
   list.forEach((s, i) => {
     crowd.data.set([s[0], s[1], s[2], s[3], Math.random() * 6.28, rand(0.45, 1)], i * 6);
-    c.setHex(shirts[(Math.random() * shirts.length) | 0]);
+    const luz = s[4] ?? 1;                                       // sombra da cobertura naquele assento
+    c.setHex(shirts[(Math.random() * shirts.length) | 0]).multiplyScalar(luz);
     crowd.bodies.setColorAt(i, c); crowd.arms.setColorAt(i * 2, c); crowd.arms.setColorAt(i * 2 + 1, c);
-    c.setHex(skins[(Math.random() * skins.length) | 0]); crowd.heads.setColorAt(i, c);
+    c.setHex(skins[(Math.random() * skins.length) | 0]).multiplyScalar(luz); crowd.heads.setColorAt(i, c);
+    if (crowd.slot) {
+      const [t, k] = crowd.slot[i], cores = t === 2 ? shirts : cabelos;
+      crowd.hair[t].setColorAt(k, c.setHex(cores[(Math.random() * cores.length) | 0]).multiplyScalar(luz));
+      crowd.data[i * 6 + 3] += rand(-0.22, 0.22);                // cada um olha um pouco para um lado
+    }
   });
   crowd.dummy = new THREE.Object3D();
   crowd.acc = 1;
@@ -1370,13 +1452,15 @@ function updateCrowd(dt, force) {
     const cy = Math.cos(yaw), sy = Math.sin(yaw);
     writeTRS(B, i * 16, x, y, z, cy, sy, 0);
     writeTRS(H, i * 16, x, y + 0.58, z, cy, sy, 0);
+    if (crowd.slot) writeTRS(crowd.hair[crowd.slot[i][0]].instanceMatrix.array, crowd.slot[i][1] * 16, x, y + 0.58, z, cy, sy, 0);
     const wave = raise > 0 ? Math.sin(t * 12 + ph) * 0.15 * raise : 0;
     for (let a = 0; a < 2; a++) {
-      const lx = a ? 0.28 : -0.28, sgn = a ? 1 : -1;
-      writeTRS(A, (i * 2 + a) * 16, x + cy * lx, y + 0.52, z - sy * lx, cy, sy, sgn * (0.06 + raise * 2.75 + wave));
+      const lx = a ? crowd.armX : -crowd.armX, sgn = a ? 1 : -1;
+      writeTRS(A, (i * 2 + a) * 16, x + cy * lx, y + crowd.armY, z - sy * lx, cy, sy, sgn * (0.06 + raise * 2.75 + wave));
     }
   }
   crowd.bodies.instanceMatrix.needsUpdate = true; crowd.heads.instanceMatrix.needsUpdate = true; crowd.arms.instanceMatrix.needsUpdate = true;
+  for (const h of crowd.hair) h.instanceMatrix.needsUpdate = true;
 }
 
 // Desenha o placar 3D (textura de canvas)
@@ -2204,7 +2288,29 @@ function buildRacket(color, rk) {
 }
 
 // Monta o boneco articulado: hips > torso > head / ombros > cotovelos > mãos ; hips > quadris > joelhos
+// Personagem modelado no Blender: malha única com esqueleto, com as mesmas juntas (e poses) do boneco montado por código.
+// O rosto, que muda de expressão, a munhequeira e a raquete continuam sendo montados aqui.
+const BALDE = { pele: 'skin', tecido: 'cloth', cabelo: 'hair' };
+function buildModelCharacter(def, withRacket, rk) {
+  const root = new THREE.Group(), body = grp(root), j = {};
+  body.scale.setScalar(def.height / 2.04);
+  const m = clonarModelo(MODELOS[def.modelo]); body.add(m);
+  m.traverse((o) => {
+    if (o.isBone) j[o.name] = o;
+    if (o.isSkinnedMesh) { o.material = CHAR_MATS[BALDE[o.material.name]]; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; }
+  });
+  const faceRig = buildFace3D(j.head, def);
+  let racket = null;
+  if (withRacket) {
+    const band = rk && rk.frame !== undefined ? rk.frame : def.racket || 0xffd23a;
+    addPart(j.rEl, new THREE.CylinderGeometry(0.047, 0.046, 0.046, 16), charMat('cloth', band), 0, -CHAR_ARM_L + 0.055, 0);
+    racket = buildRacket(def.racket || 0x2f7bff, rk); racket.position.set(0, -0.035, 0.01); j.rHand.add(racket);
+  }
+  bakeCharByBucket(root);
+  return { root, j, faceRig, racket };
+}
 function buildCharacter(def, shirtHex, withRacket = true, rk) {
+  if (def.modelo && MODELOS[def.modelo]) return buildModelCharacter(def, withRacket, rk);
   const band = rk && rk.frame !== undefined ? rk.frame : def.racket || 0xffd23a;
   const root = new THREE.Group();
   const body = grp(root); body.scale.setScalar(def.height / 2.04);
@@ -2486,7 +2592,7 @@ function createPlayer(def, color, isAI, idx, rk) {
     ai: { react: 0, plan: null, replan: 0, err: { x: 0, z: 0 }, terr: 0, serveT: 1, tossVy: 0, letGo: false, judged: false, assistT: 0, stretch: -1 },
   };
 }
-function removePlayer(c) { scene.remove(c.root); scene.remove(c.shadow); }
+function removePlayer(c) { scene.remove(c.root); scene.remove(c.shadow); c.root.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.dispose(); }); }
 
 // Juiz de cadeira
 function buildUmpire() {

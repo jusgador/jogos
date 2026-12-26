@@ -1,12 +1,12 @@
 # Campos Tennis
 
-Jogo de tênis 3D em um único arquivo HTML ([index.html](index.html)), feito com three.js (WebGPURenderer, com troca automática para WebGL 2). Tudo é procedural: personagens, quadra, estádio, texturas e sons. Não usa nenhum asset externo além do three.js via CDN.
+Jogo de tênis 3D feito com three.js (WebGPURenderer, com troca automática para WebGL 2). O jogo está em [index.html](index.html), e parte do visual são modelos do Blender em `modelos/`. O resto é procedural: os outros personagens, a quadra, os cenários, as texturas e os sons.
 
 Jogue online: https://jusgador.github.io/jogos/tenis/
 
 ## Como jogar
 
-Abra pelo servidor de teste da raiz do repositório (ver o README de lá), em `http://localhost:8765/tenis/`. Abrir direto do disco funciona no Firefox, mas não em todos os navegadores. No celular, use o IP do PC na mesma rede Wi-Fi.
+Abra pelo servidor de teste da raiz do repositório (ver o README de lá), em `http://localhost:8765/tenis/`. Aberto direto do disco, o jogo não carrega os modelos do Blender e usa o visual antigo. No celular, use o IP do PC na mesma rede Wi-Fi.
 
 ## Controles
 
@@ -31,6 +31,16 @@ Abra pelo servidor de teste da raiz do repositório (ver o README de lá), em `h
 - Física da bola com arrasto, efeito Magnus (topspin e slice), quique e rede.
 - Replay em câmera lenta nos pontos de set e partida e, de vez em quando, nos pontos bonitos (ace, rally longo, winner de drop shot, lob, voleio ou golpe perfeito, quebra de saque).
 - Quadra de piso rígido ou de saibro.
+
+## Modelos do Blender
+
+Piloto da reformulação visual: **Leonardo**, a **torcida** e o **estádio principal** (com nuvens e colinas). As arquibancadas, a torcida e as nuvens novas aparecem também no Porto das Dunas e em Chicago. Os outros personagens e os cenários próprios de cada campeonato ainda são os antigos.
+
+- Os modelos são gerados por scripts em `blender/` e exportados para `modelos/*.glb`. Para refazer, rode `blender/gerar.bat` (ou `gerar.bat leonardo` para um só). O caminho do Blender está no começo do arquivo.
+- `comum.py` tem as ferramentas: escultura por campos de distância, sombra gravada na cor dos vértices, esqueleto e compactação do GLB. As medidas usam os eixos do jogo.
+- O esqueleto do personagem tem as mesmas juntas do boneco montado por código, e por isso usa as mesmas animações e o mesmo replay. Rosto, munhequeira e raquete continuam no `index.html`.
+- Para um personagem novo, crie o script, ponha o nome na lista de `carregarModelos` e o campo `modelo` na ficha dele em `CHARS` ou `PROS`.
+- Um modelo que não carregar é trocado pela versão antiga. Com `?classico` na URL, o jogo inteiro usa o visual antigo, para comparar.
 
 ## Desempenho
 
