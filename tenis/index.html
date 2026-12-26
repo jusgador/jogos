@@ -573,7 +573,9 @@ function onResize() {
 // ============================================================
 // 5. AMBIENTE: céu, luzes, quadra, rede, estádio, torcida, placas, placar
 // ============================================================
+const nuvens = new THREE.Group();
 function buildSky() {
+  scene.add(nuvens);
   // Domo com gradiente por cor de vértice
   const geo = new THREE.SphereGeometry(600, 32, 20);
   const pos = geo.attributes.position, cols = [];
@@ -597,7 +599,7 @@ function buildSky() {
       const a = (i / 15) * Math.PI * 2 + rand(-0.15, 0.15), d = rand(230, 390), s = rand(26, 44);
       const m = new THREE.Mesh(pecaModelo('estadio', 'nuvem' + (1 + (i % 3))).geometry, nm);
       m.position.set(Math.cos(a) * d, rand(62, 135), Math.sin(a) * d); m.scale.set(s, s * rand(0.7, 0.95), s); m.lookAt(0, m.position.y, 0);
-      scene.add(m);
+      nuvens.add(m);
     }
     return;
   }
@@ -616,20 +618,34 @@ function buildSky() {
 
 // Fundo do cenário (fora do estádio): colinas verdes, praia com coqueiros, areia e mar, ou clube com cercas
 let envGroup = null, envKind = '';
-const foam = [], rotors = [], movers = [];
+const foam = [], rotors = [], movers = [], animados = [];
 const SEA_Z = -32;                // na praia o fundo -z da arena é aberto e o mar começa aqui
 const CLUB_X = HDW + 6, CLUB_Z = HL + 11.7;   // cerca da quadra do clube (o fundo fica atrás da câmera de jogo)
+let envPedido = '';
+const CENARIOS = { beach: 'praia', city: 'chicago' };          // cenários com modelo próprio
 function buildBackdrop(kind) {
+  envPedido = kind;
+  const n = CENARIOS[kind];
+  // baixa o modelo com o cenário anterior ainda na tela; se falhar, monta a versão por código
+  if (n && !MODELOS[n] && !CLASSICO) carregarModelo(n).then(() => { if (envPedido === kind) montarCenario(kind); });
+  else montarCenario(kind);
+}
+function montarCenario(kind) {
   if (kind === envKind) return;
-  if (envGroup) { scene.remove(envGroup); envGroup.traverse((o) => { if (o.isMesh && !o.userData.fixo) o.geometry.dispose(); }); }
+  if (envGroup) { scene.remove(envGroup); envGroup.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.isMesh && !o.userData.fixo) o.geometry.dispose(); }); }
   const wasClub = envKind === 'club';
-  envKind = kind; foam.length = 0; rotors.length = 0; movers.length = 0;
+  envKind = kind; foam.length = 0; rotors.length = 0; movers.length = 0; animados.length = 0;
   envGroup = new THREE.Group(); scene.add(envGroup);
-  if (kind === 'beach') buildBeach(envGroup);
+  if (kind === 'beach' && MODELOS.praia) montarPraia(envGroup);
+  else if (kind === 'city' && MODELOS.chicago) montarChicago(envGroup);
+  else if (kind === 'beach') buildBeach(envGroup);
   else if (kind === 'club') buildClub(envGroup);
   else if (kind === 'city') buildCity(envGroup);
   else buildHills(envGroup);
-  scene.fog.near = kind === 'city' ? 150 : 70; scene.fog.far = kind === 'city' ? 700 : 290;   // na cidade o skyline precisa aparecer longe
+  const praia = kind === 'beach' && MODELOS.praia;
+  const chicago = kind === 'city' && MODELOS.chicago;
+  scene.fog.near = chicago ? 190 : kind === 'city' ? 150 : praia ? 110 : 70; scene.fog.far = chicago ? 1050 : kind === 'city' ? 700 : praia ? 520 : 290;   // na cidade o skyline precisa aparecer longe
+  nuvens.scale.setScalar(chicago ? 1.8 : 1);                                              // atrás dos prédios, do mesmo tamanho aparente
   setStands(kind);
   if (wasClub !== (kind === 'club')) buildCourt(S.sel.surface);   // no clube o piso vai até a cerca
 }
@@ -649,6 +665,154 @@ function buildHills(g) {
     g.add(m);
   }
   addGround(g, 0x6dbb5e);
+}
+// ------------------------------------------------------------
+// Cenários modelados no Blender (praia.glb e chicago.glb): peças fixas, peças repetidas e peças que se movem
+// ------------------------------------------------------------
+const folhaMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+const aguaMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.05 });
+function pecas(g, arq, nomes, mat) {
+  for (const n of nomes) { const m = new THREE.Mesh(pecaModelo(arq, n).geometry, mat); m.userData.fixo = true; g.add(m); }
+}
+// Várias cópias da mesma peça: [nome, material] de cada malha e pos(i, objeto, t) para o lugar de cada cópia
+function copias(g, arq, partes, n, pos, anima) {
+  const o = new THREE.Object3D(), ms = partes.map(([nome, mat]) => {
+    const m = new THREE.InstancedMesh(pecaModelo(arq, nome).geometry, mat, n); m.userData.fixo = true;
+    if (anima) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); }
+    g.add(m); return m;
+  });
+  const por = (t) => {
+    for (let i = 0; i < n; i++) { pos(i, o, t); o.updateMatrix(); for (const m of ms) m.setMatrixAt(i, o.matrix); }
+    for (const m of ms) m.instanceMatrix.needsUpdate = true;
+  };
+  por(0); if (anima) animados.push(por);
+}
+// Lista plana de inteiros (centésimos) vinda do modelo -> linhas de k números; a 1ª coluna pode ser um tipo
+function linhas(lista, k, tipo) {
+  const l = [];
+  for (let i = 0; i < lista.length; i += k) l.push(lista.slice(i, i + k).map((v, j) => (tipo && j === 0 ? v : v / 100)));
+  return l;
+}
+// Brilho que corre sobre a água
+let brilhoTex = null;
+function brilhoAgua(g, x0, x1, z0, z1, y) {
+  brilhoTex ??= canvasTex(256, 256, (c, w, h) => {
+    c.clearRect(0, 0, w, h); c.lineCap = 'round';
+    for (let i = 0; i < 90; i++) {
+      const x = rand(0, w), yy = rand(0, h), l = rand(8, 34);
+      c.strokeStyle = `rgba(255,255,255,${rand(0.15, 0.7)})`; c.lineWidth = rand(0.8, 2.2);
+      for (const dx of [0, -w]) { c.beginPath(); c.moveTo(x + dx, yy); c.quadraticCurveTo(x + dx + l / 2, yy + rand(-3, 3), x + dx + l, yy); c.stroke(); }
+    }
+  });
+  brilhoTex.wrapS = brilhoTex.wrapT = THREE.RepeatWrapping; brilhoTex.repeat.set((x1 - x0) / 22, (z1 - z0) / 16);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshBasicMaterial({ map: brilhoTex, transparent: true, opacity: 0.32, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); g.add(m);
+  animados.push((t) => brilhoTex.offset.set(t * 0.012, t * 0.02));
+}
+function montarPraia(g) {
+  addGround(g, 0xe2c68c); g.children[0].position.y = -8;
+  pecas(g, 'praia', ['areia', 'praia', 'vila'], estadioMat);
+  pecas(g, 'praia', ['panos'], folhaMat);
+  pecas(g, 'praia', ['mar'], aguaMat);
+  brilhoAgua(g, -260, 260, -280, -36, -0.12);
+  for (let i = 1; i <= 4; i++) {                               // espuma: vai e volta com a onda
+    const m = new THREE.Mesh(pecaModelo('praia', 'espuma' + i).geometry, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: i < 3 ? 0.8 : 0.6, depthWrite: false }));
+    m.userData.fixo = true; m.position.y = -0.15; g.add(m);
+    animados.push((t) => { const s = Math.sin(t * 0.7 + i * 1.7); m.position.z = (i < 3 ? 0.9 : 1.6) * s; if (i > 2) m.scale.y = 1 + 0.35 * s; });
+  }
+  const { lugares, eolicas } = pecaModelo('praia', 'areia').userData, L = linhas(lugares, 6, true), E = linhas(eolicas, 3);
+  const planta = (l) => (i, o) => { const [, x, y, z, giro, e] = l[i]; o.position.set(x, y, z); o.rotation.set(0, giro, 0); o.scale.setScalar(e); };
+  for (let t = 0; t < 3; t++) { const l = L.filter((p) => p[0] === t); copias(g, 'praia', [['coqueiro' + (t + 1), estadioMat], ['folhas' + (t + 1), folhaMat]], l.length, planta(l)); }
+  const arb = L.filter((p) => p[0] === 3), coq = L.filter((p) => p[0] < 3);
+  copias(g, 'praia', [['arbusto', estadioMat]], arb.length, planta(arb));
+  copias(g, 'praia', [['sombra', new THREE.MeshBasicMaterial({ color: 0x6b4f22, transparent: true, opacity: 0.28, depthWrite: false })]], coq.length,
+    (i, o) => { const [, x, y, z, , e] = coq[i]; o.position.set(x, y, z); o.rotation.set(0, 0, 0); o.scale.setScalar(e); });
+  // eólicas nas dunas, voltadas para o mar
+  copias(g, 'praia', [['eolica', estadioMat]], E.length, (i, o) => { o.position.set(...E[i]); o.rotation.set(0, 0, 0); o.scale.setScalar(1); });
+  copias(g, 'praia', [['rotor', estadioMat]], E.length, (i, o, t) => { o.position.set(E[i][0], E[i][1] + 39.9, E[i][2] - 3.5); o.rotation.set(0, 0, t * (0.95 + (i % 4) * 0.1) + i * 1.3); }, true);
+  // jangadas navegando devagar e kitesurf cruzando a enseada
+  const J = [[-20, -62, 0.5], [16, -88, -0.4], [48, -70, 0.35], [-4, -128, 0.6], [80, -110, -0.5]];
+  copias(g, 'praia', [['jangada', estadioMat], ['vela', folhaMat]], J.length, (i, o, t) => {
+    const [x, z, v] = J[i], u = ((((x + t * v + 40) % 150) + 150) % 150) - 40;
+    o.position.set(u, -0.28 + 0.12 * Math.sin(t * 1.1 + i), z); o.rotation.set(0.05 * Math.sin(t * 0.9 + i), v < 0 ? Math.PI : 0, 0.05 * Math.sin(t * 1.2 + i * 2)); o.scale.setScalar(1.25);
+  }, true);
+  const K = [[0, -50, 7], [30, -58, -6], [60, -54, 8]];
+  copias(g, 'praia', [['kite', estadioMat], ['pipa', folhaMat]], K.length, (i, o, t) => {
+    const [x, z, v] = K[i], f = (((x + t * Math.abs(v)) % 200) + 200) % 200, u = f < 100 ? f : 200 - f, salto = Math.max(0, Math.sin(t * 0.8 + i * 2.1) - 0.8) * 9;
+    o.position.set(u - 32, -0.1 + salto, z + 3 * Math.sin(t * 0.3 + i)); o.rotation.set(0, (f < 100 ? 1 : -1) * 0.45, (f < 100 ? -1 : 1) * 0.12); o.scale.setScalar(1.15);
+  }, true);
+}
+// Fachadas: a textura cobre 4 x 4 janelas e multiplica a cor de cada prédio (UV em metros, vindo do modelo)
+let fachadas = null;
+function matsFachada() {
+  if (fachadas) return fachadas;
+  const tex = (draw) => {
+    const t = canvasTex(256, 256, (c, w) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, w); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) draw(c, i * 64, j * 64); });
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = false; t.anisotropy = 8; return t;
+  };
+  const vidroCor = () => { const v = Math.random(); return v < 0.04 ? '#d9cfa8' : v < 0.35 ? '#8ea6b8' : v < 0.7 ? '#5c7488' : '#44596b'; };
+  const T = {
+    vidro: tex((c, x, y) => {                                   // pele de vidro com caixilhos finos
+      const g = c.createLinearGradient(x, y, x + 64, y + 64), k = Math.random();
+      g.addColorStop(0, k < 0.3 ? '#dcebf5' : '#b9cedd'); g.addColorStop(1, k < 0.6 ? '#7f9bb0' : '#94afc2');
+      c.fillStyle = g; c.fillRect(x + 2, y + 9, 60, 53); c.fillStyle = '#6f8798'; c.fillRect(x, y, 64, 8); c.fillStyle = '#e6eef4'; c.fillRect(x + 31, y + 8, 2, 56);
+    }),
+    tijolo: tex((c, x, y) => {                                  // janelas de guilhotina com verga e peitoril claros
+      c.fillStyle = 'rgba(0,0,0,0.07)'; for (let k = 0; k < 64; k += 5) c.fillRect(x, y + k, 64, 1.4);
+      for (const dx of [7, 36]) {
+        c.fillStyle = '#efe6d8'; c.fillRect(x + dx - 2, y + 9, 25, 5); c.fillRect(x + dx - 2, y + 50, 25, 4);
+        c.fillStyle = vidroCor(); c.fillRect(x + dx, y + 14, 21, 36); c.fillStyle = '#d9d2c6'; c.fillRect(x + dx, y + 31, 21, 2);
+      }
+    }),
+    concreto: tex((c, x, y) => {                                // pilares e janelas largas recuadas
+      c.fillStyle = 'rgba(0,0,0,0.16)'; c.fillRect(x + 8, y + 12, 48, 40); c.fillStyle = vidroCor(); c.fillRect(x + 11, y + 16, 45, 36);
+      c.fillStyle = '#c9c9c4'; c.fillRect(x + 32, y + 16, 2, 36); c.fillStyle = 'rgba(0,0,0,0.08)'; c.fillRect(x, y + 60, 64, 3);
+    }),
+  };
+  return (fachadas = Object.fromEntries(Object.entries(T).map(([k, map]) => [k, new THREE.MeshLambertMaterial({ map, vertexColors: true })])));
+}
+let espelhoMat = null;
+function montarChicago(g) {
+  addGround(g, 0x7f848b); g.children[0].position.y = -3;
+  const F = matsFachada();
+  for (const k in F) pecas(g, 'chicago', [k], F[k]);
+  pecas(g, 'chicago', ['solidos', 'lisas', 'chao', 'pavilhao', 'fonte', 'pier'], estadioMat);
+  pecas(g, 'chicago', ['chapas'], new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.35, metalness: 0.25 }));
+  pecas(g, 'chicago', ['agua'], aguaMat);
+  brilhoAgua(g, LAKE_X + 4, LAKE_X + 330, -260, 260, -0.2);
+  // Cloud Gate: aço polido refletindo o céu, os prédios e a praça
+  if (!espelhoMat) {
+    const env = canvasTex(1024, 512, (c, w, h) => {
+      const gr = c.createLinearGradient(0, 0, 0, h);
+      gr.addColorStop(0, '#3f7fd6'); gr.addColorStop(0.36, '#a9d0f5'); gr.addColorStop(0.499, '#eef6ff'); gr.addColorStop(0.5, '#7da06a'); gr.addColorStop(0.56, '#cfc9bd'); gr.addColorStop(1, '#a39d92');
+      c.fillStyle = gr; c.fillRect(0, 0, w, h);
+      for (let x = 0; x < w; x += rand(14, 34)) { const bh = rand(18, 105), bw = rand(14, 34); c.fillStyle = ['#51647a', '#8a5a44', '#c9bfae', '#33414f', '#7f97ab'][(Math.random() * 5) | 0]; c.fillRect(x, h / 2 - bh, bw, bh); }
+      c.fillStyle = '#ffffffcc'; for (let k = 0; k < 7; k++) { c.beginPath(); c.ellipse(rand(0, w), rand(50, 130), rand(40, 90), rand(8, 18), 0, 0, 7); c.fill(); }
+    });
+    env.mapping = THREE.EquirectangularReflectionMapping;
+    espelhoMat = new THREE.MeshStandardMaterial({ color: 0xe8edf2, metalness: 1, roughness: 0.1, envMap: env, envMapIntensity: 1 });
+  }
+  pecas(g, 'chicago', ['feijao'], espelhoMat);
+  // Buckingham Fountain: os jatos sobem e descem
+  const jm = new THREE.Mesh(pecaModelo('chicago', 'jatos').geometry, new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false, roughness: 0.3, emissive: 0xcfe9ff, emissiveIntensity: 0.3 }));
+  jm.userData.fixo = true; jm.position.set(12, 7.6, 58); g.add(jm);
+  animados.push((t) => { jm.scale.y = 1 + 0.05 * Math.sin(t * 1.3) + 0.02 * Math.sin(t * 7); });
+  // Navy Pier: a roda gira e as cabines ficam na vertical
+  const ex = pecaModelo('chicago', 'solidos').userData, [WX, WY, WZ, WR] = ex.roda, roda = new THREE.Mesh(pecaModelo('chicago', 'roda').geometry, estadioMat);
+  roda.userData.fixo = true; roda.position.set(WX, WY, WZ); g.add(roda); animados.push((t) => { roda.rotation.z = t * 0.05; });
+  copias(g, 'chicago', [['gondola', estadioMat]], 24, (i, o, t) => { const a = (i / 24) * Math.PI * 2 + t * 0.05; o.position.set(WX + Math.cos(a) * WR, WY + Math.sin(a) * WR, WZ); }, true);
+  // trens do "L", um em cada sentido
+  for (const [dir, ox] of [[1, -1.35], [-1, 1.35]]) {
+    const m = new THREE.Mesh(pecaModelo('chicago', 'trem').geometry, estadioMat); m.userData.fixo = true; m.position.set(-40 + ox, 6.6, 0); g.add(m);
+    Object.assign(m.userData, { v: dir > 0 ? 13 : 11, ph: dir > 0 ? 0 : 280, len: 600, dir }); movers.push(m);
+  }
+  const V = [[100, -40, 0.5], [120, -80, -0.4], [165, 20, 0.6], [112, 60, -0.5], [190, -120, 0.4], [135, 130, 0.5]];
+  copias(g, 'chicago', [['veleiro', estadioMat]], V.length, (i, o, t) => {
+    const [x, z, v] = V[i]; o.position.set(x, -0.2 + 0.08 * Math.sin(t + i), ((((z + t * v + 160) % 320) + 320) % 320) - 160); o.rotation.set(0.05 * Math.sin(t * 0.8 + i), v > 0 ? -Math.PI / 2 : Math.PI / 2, 0); o.scale.setScalar(1.3);
+  }, true);
+  const L = linhas(ex.lugares, 5, true);
+  ['arvore1', 'arvore2', 'poste'].forEach((nome, t) => { const l = L.filter((p) => p[0] === t); copias(g, 'chicago', [[nome, estadioMat]], l.length, (i, o) => { o.position.set(l[i][1], 0, l[i][2]); o.rotation.set(0, l[i][3], 0); o.scale.setScalar(l[i][4]); }); });
+  bandeirasChicago(g);
 }
 function buildBeach(g) {
   addGround(g, 0xead6a6);
@@ -863,6 +1027,28 @@ function buildClub(g) {
 // Chicago Open: skyline com Willis Tower, John Hancock, Marina City e companhia; Cloud Gate (o "Bean")
 // atrás de um fundo, Buckingham Fountain atrás do outro, trem elevado "L", lago Michigan com a roda-gigante do Navy Pier
 const LAKE_X = 75;
+function bandeirasChicago(g) {
+  // Bandeiras de Chicago (duas faixas azuis e quatro estrelas vermelhas de seis pontas) atrás dos placares
+  const flagTex = canvasTex(192, 128, (c, w, h) => {
+    c.fillStyle = '#fff'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#41b6e6'; c.fillRect(0, h * 0.16, w, h * 0.16); c.fillRect(0, h * 0.68, w, h * 0.16);
+    c.fillStyle = '#e4002b';
+    for (let k = 0; k < 4; k++) {
+      const cx = w * (0.2 + k * 0.2), cy = h / 2, R = 11;
+      c.beginPath();
+      for (let p = 0; p < 12; p++) { const rr = p % 2 ? R * 0.5 : R, a = -Math.PI / 2 + (p * Math.PI) / 6; c.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); }
+      c.closePath(); c.fill();
+    }
+  });
+  const flagMat = new THREE.MeshStandardMaterial({ map: flagTex, side: THREE.DoubleSide, roughness: 0.8 });
+  const poles = grp(g);
+  for (const sz of [-1, 1]) for (const fxp of [-9, 9]) {
+    const z = sz * 36, p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 14, 8), matte(0xd9dde3, 0.4));
+    p.position.set(fxp, 7, z); poles.add(p);
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.4), flagMat); f.position.set(fxp + 1.85, 12.6, z); g.add(f);
+  }
+  bakeGroups(poles);
+}
 function buildCity(g) {
   addGround(g, 0x8f9399);
   // Lago Michigan a leste (+x)
@@ -1052,26 +1238,7 @@ function buildCity(g) {
   wheel.userData = { w: 0.05, ph: 0 };
   rotors.push(wheel);
 
-  // Bandeiras de Chicago (duas faixas azuis e quatro estrelas vermelhas de seis pontas) atrás dos placares
-  const flagTex = canvasTex(192, 128, (c, w, h) => {
-    c.fillStyle = '#fff'; c.fillRect(0, 0, w, h);
-    c.fillStyle = '#41b6e6'; c.fillRect(0, h * 0.16, w, h * 0.16); c.fillRect(0, h * 0.68, w, h * 0.16);
-    c.fillStyle = '#e4002b';
-    for (let k = 0; k < 4; k++) {
-      const cx = w * (0.2 + k * 0.2), cy = h / 2, R = 11;
-      c.beginPath();
-      for (let p = 0; p < 12; p++) { const rr = p % 2 ? R * 0.5 : R, a = -Math.PI / 2 + (p * Math.PI) / 6; c.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); }
-      c.closePath(); c.fill();
-    }
-  });
-  const flagMat = new THREE.MeshStandardMaterial({ map: flagTex, side: THREE.DoubleSide, roughness: 0.8 });
-  const poles = grp(g);
-  for (const sz of [-1, 1]) for (const fxp of [-9, 9]) {
-    const z = sz * 36, p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 14, 8), matte(0xd9dde3, 0.4));
-    p.position.set(fxp, 7, z); poles.add(p);
-    const f = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.4), flagMat); f.position.set(fxp + 1.85, 12.6, z); g.add(f);
-  }
-  bakeGroups(poles);
+  bandeirasChicago(g);
 
   // Árvores nos parques
   const trees = grp(g);
@@ -1125,6 +1292,7 @@ function flattenInto(g) {
   for (const c of [...g.children]) if (!c.isMesh) g.remove(c);
 }
 function updateBackdrop() {
+  for (const f of animados) f(S.t);
   for (const f of foam) f.position.z = f.userData.z0 - Math.sin(S.t * 0.7 + f.userData.ph) * 1.1;
   for (const r of rotors) r.rotation.z = S.t * r.userData.w + r.userData.ph;
   for (const m of movers) { const u = m.userData; m.position.z = u.dir * ((((S.t * u.v + u.ph) % u.len) + u.len) % u.len - u.len / 2); }
@@ -3884,9 +4052,10 @@ function playTourMatch(saved) {
       showMsg(rd, `contra ${opp.name} • partida retomada`, T.round === 2 ? 'gold' : '');
     } else showMsg(rd, `contra ${opp.name} • ${S.chars[score.server].def.name} saca`, T.round === 2 ? 'gold' : '');
   });
-  // espera o modelo do adversário (no máximo 2,5 s) para ele já entrar pronto
-  if (MODELOS[opp.modelo] || CLASSICO) entrar();
-  else Promise.race([carregarModelo(opp.modelo), new Promise((ok) => setTimeout(ok, 2500))]).then(entrar);
+  // espera o adversário e o cenário (no máximo 3 s) para a partida já começar com tudo no lugar
+  const falta = [opp.modelo, CENARIOS[T.t.venue]].filter((n) => n && !MODELOS[n]);
+  if (!falta.length || CLASSICO) entrar();
+  else Promise.race([Promise.all(falta.map(carregarModelo)), new Promise((ok) => setTimeout(ok, 3000))]).then(entrar);
 }
 
 // ------------------------------------------------------------

@@ -3,7 +3,7 @@ rem Gera de novo os modelos em tenis\modelos. Para refazer so alguns: gerar.bat 
 setlocal
 set "BLENDER=D:\Blender Foundation\Blender 5.3\blender.exe"
 set "LISTA=%*"
-if "%LISTA%"=="" set "LISTA=torcida estadio juiz leonardo ricardo beatriz licia djokovic nadal federer guga alcaraz monteiro"
+if "%LISTA%"=="" set "LISTA=torcida estadio praia chicago juiz leonardo ricardo beatriz licia djokovic nadal federer guga alcaraz monteiro"
 for %%m in (%LISTA%) do call :um %%m || goto erro
 echo Pronto.
 pause

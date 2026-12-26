@@ -239,6 +239,9 @@ def objeto(nome, pecas, esqueleto=None, plano=False):
     a = me.color_attributes.new('Cor', 'FLOAT_COLOR', 'POINT')
     a.data.foreach_set('color', np.hstack([np.clip(c, 0, 1), np.ones((k, 1))]).astype('f4').ravel())
     me.color_attributes.active_color = a
+    if any(getattr(p, 'uv', None) is not None for p in pecas):
+        uv = np.vstack([p.uv if getattr(p, 'uv', None) is not None else np.zeros((len(p.v), 2)) for p in pecas])
+        lay = me.uv_layers.new(name='UV'); ix = np.empty(len(me.loops), int); me.loops.foreach_get('vertex_index', ix); lay.data.foreach_set('uv', uv[ix].ravel())
     me.update()
     if not plano:
         me.polygons.foreach_set('use_smooth', [True] * len(f))
@@ -320,7 +323,7 @@ def compactar(cam):
 
 def exportar(arquivo, extras=False):
     os.makedirs(SAIDA, exist_ok=True); cam = os.path.join(SAIDA, arquivo)
-    bpy.ops.export_scene.gltf(filepath=cam, export_format='GLB', export_yup=True, export_animations=False, export_texcoords=False,
+    bpy.ops.export_scene.gltf(filepath=cam, export_format='GLB', export_yup=True, export_animations=False, export_texcoords=any(m.uv_layers for m in bpy.data.meshes),
                               export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_extras=extras, export_morph=False)
     compactar(cam)
     print('GLB', arquivo, round(os.path.getsize(cam) / 1024), 'KB')

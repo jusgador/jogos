@@ -5,7 +5,7 @@ Nós do GLB: `lados` (vale para toda arena com arquibancada), `fundos` (só no e
 import os, sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from comum import *
+from cenario import *
 
 HL, HDW = 23.77 / 2, 10.97 / 2
 AX, AZ = HDW + 4.6, HL + 6.4               # muretas
@@ -14,62 +14,6 @@ SOL = np.array([14, 32, 10.0]); SOL /= np.linalg.norm(SOL)
 CONC, CONC2, VERDE, AZUL, AZUL2, BRANCO, METAL, ESCURO = [cor(h) for h in (0xc3cad6, 0xaab3c2, 0x1b5a43, 0x1f3f86, 0x2f62c4, 0xf4f6fa, 0xd3d9e2, 0x1a2340)]
 AMARELO = cor(0xffc93a)
 CORREDORES_Z, CORREDORES_X, LARG = (-12.4, -4.2, 4.2, 12.4), (-3.9, 3.9), 1.15
-
-
-class Lote:
-    """Quadriláteros soltos (faces planas, sem vértice compartilhado)."""
-    def __init__(s):
-        s.v, s.c = [], []
-
-    def quad(s, a, b, c, d, cor_, nu=1, nv=1):
-        a, b, c, d = [np.array(p, float) for p in (a, b, c, d)]
-        for i in range(nu):
-            for j in range(nv):
-                p = lambda u, w: (a * (1 - u) + b * u) * (1 - w) + (d * (1 - u) + c * u) * w
-                s.v.append([p(i / nu, j / nv), p((i + 1) / nu, j / nv), p((i + 1) / nu, (j + 1) / nv), p(i / nu, (j + 1) / nv)]); s.c.append(cor_)
-
-    def caixa(s, mn, mx, cor_, passo=None, faces='xXyYzZ', m=None):
-        """Caixa alinhada; `passo` divide as faces longas para a sombra gravada ter resolução; `m` transforma os cantos."""
-        x0, y0, z0 = mn; x1, y1, z1 = mx
-        n = lambda t: max(1, int(round(abs(t) / passo))) if passo else 1
-        F = {'x': ((x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0), n(z1 - z0), n(y1 - y0)), 'X': ((x1, y0, z1), (x1, y0, z0), (x1, y1, z0), (x1, y1, z1), n(z1 - z0), n(y1 - y0)),
-             'y': ((x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1), n(x1 - x0), n(z1 - z0)), 'Y': ((x0, y1, z1), (x1, y1, z1), (x1, y1, z0), (x0, y1, z0), n(x1 - x0), n(z1 - z0)),
-             'z': ((x1, y0, z0), (x0, y0, z0), (x0, y1, z0), (x1, y1, z0), n(x1 - x0), n(y1 - y0)), 'Z': ((x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1), n(x1 - x0), n(y1 - y0))}
-        for k in faces:
-            a, b, c, d, u, v = F[k]
-            if m is not None:
-                a, b, c, d = [m(np.array(p, float)) for p in (a, b, c, d)]
-            s.quad(a, b, c, d, cor_, u, v)
-
-    def barra(s, a, b, larg, alt, cor_):
-        """Barra de seção retangular entre dois pontos."""
-        a, b = np.array(a, float), np.array(b, float); L = np.linalg.norm(b - a); w = (b - a) / L
-        u = np.cross([0, 1, 0], w); u = np.array([1.0, 0, 0]) if np.linalg.norm(u) < 1e-3 else u / np.linalg.norm(u); t = np.cross(w, u)
-        s.caixa((-larg / 2, -alt / 2, 0), (larg / 2, alt / 2, L), cor_, m=lambda p: a + u * p[0] + t * p[1] + w * p[2])
-
-    def cilindro(s, c, r0, r1, y0, y1, cor_, lados=10, nv=1, topo=True):
-        P = lambda i, r, y: (c[0] + math.sin(i / lados * 2 * math.pi) * r, y, c[1] + math.cos(i / lados * 2 * math.pi) * r)
-        for i in range(lados):
-            s.quad(P(i, r0, y0), P(i + 1, r0, y0), P(i + 1, r1, y1), P(i, r1, y1), cor_, 1, nv)
-            if topo:
-                s.quad(P(i, r1, y1), P(i + 1, r1, y1), (c[0], y1, c[1]), (c[0], y1, c[1]), cor_)
-
-    def espelho(s, eixo):
-        """Acrescenta a cópia espelhada em x (0) ou z (2)."""
-        for q, c in list(zip(s.v, s.c)):
-            r = [p.copy() for p in q][::-1]
-            for p in r:
-                p[eixo] *= -1
-            s.v.append(r); s.c.append(c)
-
-    def junta(s, o):
-        s.v += o.v; s.c += o.c; return s
-
-    def peca(s, mat):
-        v = np.array(s.v).reshape(-1, 3); n = np.cross(v[1::4] - v[0::4], v[3::4] - v[0::4]); n2 = np.cross(v[2::4] - v[1::4], v[3::4] - v[1::4])
-        n = np.where(np.linalg.norm(n, axis=1, keepdims=True) > 1e-9, n, n2); n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
-        f = [(k, k + 1, k + 2) if np.allclose(v[k + 2], v[k + 3]) else (k, k + 1, k + 2, k + 3) for k in range(0, len(v), 4)]
-        return Peca(v, f, np.repeat(n, 4, 0), np.repeat(np.array(s.c), 4, 0), mat)
 
 
 def vaos(a, b, corredores):
