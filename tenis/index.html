@@ -293,7 +293,7 @@ const BALL_R = 0.0335;         // raio real da bola
 const BALL_VIS = 0.06;         // raio visual (levemente exagerado para leitura)
 const GRAV = 9.81, DRAG = 0.017, MAGNUS = 0.2;
 const MOVE = 6.2;              // velocidade base de corrida (m/s)
-const NP = 22;                 // número de parâmetros de pose por personagem
+const NP = 23;                 // número de parâmetros de pose por personagem
 
 const SURFACES = {
   hard: { name: 'Piso rígido azul', e: 0.76, fric: 0.80, inner: '#2f68b5', outer: '#1f4f8c', rough: 0.75, dust: 0xd8e8ff, mark: 'rgba(255,255,255,0.35)' },
@@ -307,18 +307,18 @@ const DIFF = [
   { name: 'Difícil', speed: 1.04, react: 0.13, posErr: 0.07, timeErr: 0.016, power: 0.76, margin: 0.55, smart: 0.85, err: 0.72, lob: 0.45, drop: 0.08, judge: 0.97, serveP: 0.86, serveQ: 0.9, miss: 0.22 },
 ];
 
-// Personagens selecionáveis
+// Personagens selecionáveis (umaMao = backhand de uma mão só; os outros batem com as duas)
 const CHARS = [
   { id: 'leo', modelo: 'leonardo', name: 'Leonardo', age: 13, desc: '13 anos. Muito bom! (mas não tão bom quanto acha)', height: 1.66,
     skin: 0xf2c48d, hair: 0xa0682f, brow: '#6b4421', style: 'swoop', shorts: 0xffffff, shirt: 0x2f7bff, trim: 0xffffff, racket: 0x1f6dff,
     stats: { speed: 1.12, power: 1.08, accuracy: 1.0, reach: 1.05 } },
-  { id: 'ric', name: 'Ricardo', desc: 'Jogador clássico. Experiente. Aprendeu com os melhores.', height: 1.80,
+  { id: 'ric', modelo: 'ricardo', umaMao: true, name: 'Ricardo', desc: 'Jogador clássico. Experiente. Aprendeu com os melhores.', height: 1.80,
     skin: 0xe5b07a, hair: 0x3d2a1c, brow: '#3d2a1c', style: 'swoopGray', shorts: 0x24324a, shirt: 0x22b573, trim: 0xffffff, racket: 0x1b3d2c,
     stats: { speed: 0.93, power: 1.06, accuracy: 0.9, reach: 1.06 } },
-  { id: 'bia', name: 'Beatriz', age: 16, desc: '16 anos. Técnica impecável. Joga com diversão e com afinco.', height: 1.66,
+  { id: 'bia', modelo: 'beatriz', name: 'Beatriz', age: 16, desc: '16 anos. Técnica impecável. Joga com diversão e com afinco.', height: 1.66,
     skin: 0xf5d2ad, hair: 0x6b3b1e, brow: '#4a2814', style: 'princess', shorts: 0xffffff, shirt: 0xff5fa8, trim: 0xffffff, racket: 0xff4fa0,
     skirt: true, lashes: true, blush: true, fem: true, stats: { speed: 1.03, power: 0.93, accuracy: 0.95, reach: 1.0 } },
-  { id: 'lic', name: 'Lícia', desc: 'Ainda pegando o jeito. Sempre disposta.', height: 1.56,
+  { id: 'lic', modelo: 'licia', name: 'Lícia', desc: 'Ainda pegando o jeito. Sempre disposta.', height: 1.56,
     skin: 0xeab98a, hair: 0xc9a46e, brow: '#8a6640', style: 'bob', shorts: 0xffffff, shirt: 0xffb31a, trim: 0xffffff, racket: 0xff7a1a,
     skirt: true, lashes: true, blush: true, fem: true, visor: 0x14b8c4, stats: { speed: 0.8, power: 0.78, accuracy: 0.7, reach: 0.92 } },
 ];
@@ -326,22 +326,22 @@ const CHARS = [
 // Djokovic é o mais forte; Monteiro fica um degrau abaixo dos demais, que são iguais entre si.
 const PRO = { speed: 1.1, power: 1.1, accuracy: 1.06, reach: 1.06 };
 const PROS = [
-  { id: 'djo', name: 'Djokovic', desc: 'O melhor de todos. Devolve tudo.', height: 1.88,
+  { id: 'djo', modelo: 'djokovic', name: 'Djokovic', desc: 'O melhor de todos. Devolve tudo.', height: 1.88,
     skin: 0xeec39a, hair: 0x2a1f18, brow: '#2a1f18', style: 'short', shorts: 0xffffff, shirt: 0x1f3c88, trim: 0xffffff, racket: 0xd61f26,
     stats: { speed: 1.17, power: 1.14, accuracy: 1.15, reach: 1.1 } },
-  { id: 'nad', name: 'Nadal', desc: 'Rei do saibro. Não desiste de nenhuma bola.', height: 1.85,
+  { id: 'nad', modelo: 'nadal', name: 'Nadal', desc: 'Rei do saibro. Não desiste de nenhuma bola.', height: 1.85,
     skin: 0xd9a77a, hair: 0x3a2618, brow: '#3a2618', style: 'band', band: 0xff7a1a, shorts: 0xffffff, shirt: 0xa3e635, trim: 0x1a1a1a, racket: 0xffd23a,
     stats: { ...PRO } },
-  { id: 'fed', name: 'Federer', desc: 'Elegância suíça. Faz parecer fácil.', height: 1.85,
+  { id: 'fed', modelo: 'federer', umaMao: true, name: 'Federer', desc: 'Elegância suíça. Faz parecer fácil.', height: 1.85,
     skin: 0xeec39a, hair: 0x4a3020, brow: '#4a3020', style: 'bandShort', band: 0xffffff, shorts: 0xffffff, shirt: 0xf4f4f4, trim: 0xd61f26, racket: 0x1a1a1a,
     stats: { ...PRO } },
-  { id: 'gug', name: 'Guga', desc: 'Tricampeão de Roland Garros. Cachos e backhand de uma mão.', height: 1.90,
+  { id: 'gug', modelo: 'guga', umaMao: true, name: 'Guga', desc: 'Tricampeão de Roland Garros. Cachos e backhand de uma mão.', height: 1.90,
     skin: 0xeec39a, hair: 0x4a2c18, brow: '#4a2c18', style: 'curly', shorts: 0x1f5fd1, shirt: 0xffd400, trim: 0x1f5fd1, racket: 0x1f5fd1,
     stats: { ...PRO } },
-  { id: 'alc', name: 'Alcaraz', desc: 'O fenômeno espanhol. Explosivo.', height: 1.83,
+  { id: 'alc', modelo: 'alcaraz', name: 'Alcaraz', desc: 'O fenômeno espanhol. Explosivo.', height: 1.83,
     skin: 0xe5b07a, hair: 0x3a2618, brow: '#3a2618', style: 'short', tuft: true, shorts: 0x1d2a44, shirt: 0x14b8a6, trim: 0xffffff, racket: 0xff3b4e,
     stats: { ...PRO } },
-  { id: 'mon', name: 'Monteiro', desc: 'Cearense, joga em casa no Porto das Dunas.', height: 1.83,
+  { id: 'mon', modelo: 'monteiro', name: 'Monteiro', desc: 'Cearense, joga em casa no Porto das Dunas.', height: 1.83,
     skin: 0xc68c5c, hair: 0x1d1712, brow: '#1d1712', style: 'short', shorts: 0x1d4ed8, shirt: 0x16a34a, trim: 0xffd23a, racket: 0x16a34a,
     stats: { speed: 1.04, power: 1.04, accuracy: 1.0, reach: 1.02 } },
 ];
@@ -368,7 +368,7 @@ const RACKETS = [
   { id: 'pra', name: 'Prata', frame: 0xd8dde3, metal: true, trail: 0xe8f0ff, how: 'Grand Slam no Médio: vença os 3 campeonatos no Médio ou no Difícil.', ok: (A) => slam(A, 1) },
   { id: 'our', name: 'Dourada', frame: 0xffc93a, metal: true, trail: 0xffd23a, how: 'Grand Slam no Difícil: vença os 3 campeonatos no Difícil.', ok: (A) => slam(A, 2) },
 ];
-const UMPIRE = { id: 'ump', name: 'Juiz', height: 1.76, skin: 0xd9a066, hair: 0x2b1d14, brow: '#2b1d14', style: 'cap',
+const UMPIRE = { id: 'ump', modelo: 'juiz', name: 'Juiz', height: 1.76, skin: 0xd9a066, hair: 0x2b1d14, brow: '#2b1d14', style: 'cap',
   shorts: 0x2a3550, shirt: 0x1d2a44, trim: 0xffd23a, stats: {} };
 
 
@@ -440,14 +440,18 @@ function radialTex(inner = 'rgba(0,0,0,0.6)') {
 
 // Modelos feitos no Blender (tenis/blender/*.py -> tenis/modelos/*.glb). O que não carregar (ou com ?classico na URL)
 // aparece com as peças montadas por código. A cor e a sombra vêm gravadas nos vértices.
-const MODELOS = {};
-async function carregarModelos() {
-  if (/classico/i.test(location.search)) return;
-  const l = new GLTFLoader();
-  await Promise.all(['leonardo', 'torcida', 'estadio'].map(async (n) => {
-    try { MODELOS[n] = (await l.loadAsync(`modelos/${n}.glb`)).scene; } catch (e) { console.warn('Modelo não carregado:', n, e); }
-  }));
+const MODELOS = {}, baixando = {};
+const CLASSICO = /classico/i.test(location.search);
+// Baixa um modelo uma vez só; a promessa diz se ele está disponível
+function carregarModelo(n) {
+  if (CLASSICO) return Promise.resolve(false);
+  return (baixando[n] ??= new GLTFLoader().loadAsync(`modelos/${n}.glb`).then(
+    (g) => { MODELOS[n] = g.scene; return true; },
+    (e) => { console.warn('Modelo não carregado:', n, e); delete baixando[n]; return false; }));
 }
+// O que aparece no menu vem antes; o resto da turma, depois dele; os profissionais, só no campeonato em que jogam
+const carregarModelos = () => Promise.all(['estadio', 'torcida', 'juiz', CHARS[S.sel.char].modelo].map(carregarModelo));
+async function carregarTurma() { for (const d of CHARS) await carregarModelo(d.modelo); }
 const pecaModelo = (arq, nome) => MODELOS[arq].getObjectByName(nome);
 
 // ============================================================
@@ -541,6 +545,7 @@ async function init() {
     store('bt-backend', 'webgpu');
   }
   $('loading').classList.add('hidden');
+  carregarTurma();
 }
 
 // Pós-processamento: bloom leve (só o que é muito brilhante, ex.: a bola) + vinheta sutil
@@ -2290,7 +2295,7 @@ function buildRacket(color, rk) {
 // Monta o boneco articulado: hips > torso > head / ombros > cotovelos > mãos ; hips > quadris > joelhos
 // Personagem modelado no Blender: malha única com esqueleto, com as mesmas juntas (e poses) do boneco montado por código.
 // O rosto, que muda de expressão, a munhequeira e a raquete continuam sendo montados aqui.
-const BALDE = { pele: 'skin', tecido: 'cloth', cabelo: 'hair' };
+const BALDE = { pele: 'skin', tecido: 'cloth', cabelo: 'hair', brilho: 'gloss', metal: 'gloss' };
 function buildModelCharacter(def, withRacket, rk) {
   const root = new THREE.Group(), body = grp(root), j = {};
   body.scale.setScalar(def.height / 2.04);
@@ -2300,10 +2305,14 @@ function buildModelCharacter(def, withRacket, rk) {
     if (o.isSkinnedMesh) { o.material = CHAR_MATS[BALDE[o.material.name]]; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; }
   });
   const faceRig = buildFace3D(j.head, def);
+  if (def.style === 'swoopGray') {                            // lentes dos óculos (a armação vem no modelo)
+    const lente = new THREE.MeshBasicMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.1, depthWrite: false });
+    for (const sx of [-1, 1]) { const l = new THREE.Mesh(new THREE.CircleGeometry(0.06, 20), lente); l.position.set(sx * 0.094, 0.298, 0.256); l.rotation.y = sx * 0.12; j.head.add(l); }
+  }
   let racket = null;
   if (withRacket) {
     const band = rk && rk.frame !== undefined ? rk.frame : def.racket || 0xffd23a;
-    addPart(j.rEl, new THREE.CylinderGeometry(0.047, 0.046, 0.046, 16), charMat('cloth', band), 0, -CHAR_ARM_L + 0.055, 0);
+    addPart(j.rEl, new THREE.CylinderGeometry(def.fem ? 0.041 : 0.047, def.fem ? 0.040 : 0.046, 0.046, 16), charMat('cloth', band), 0, -CHAR_ARM_L + 0.055, 0);
     racket = buildRacket(def.racket || 0x2f7bff, rk); racket.position.set(0, -0.035, 0.01); j.rHand.add(racket);
   }
   bakeCharByBucket(root);
@@ -2460,10 +2469,10 @@ function bakeGroups(root) {
 // 7. ANIMAÇÕES PROCEDURAIS (poses por parâmetros + quadros-chave)
 // Índices: 0 alturaQuadril 1 - 2 giroTronco 3 inclinaTronco 4 cabeçaX 5 cabeçaY
 // 6-8 ombroD xyz 9 cotoveloD 10-12 ombroE xyz 13 cotoveloE 14 quadrilD x 15 quadrilD z 16 joelhoD
-// 17 quadrilE x 18 quadrilE z 19 joelhoE 20 rolagem 21 giroCorpo
+// 17 quadrilE x 18 quadrilE z 19 joelhoE 20 rolagem 21 giroCorpo 22 mãoEsquerdaNaRaquete (0 a 1)
 // ============================================================
 const READY = { 0: -0.05, 2: 0, 3: 0.18, 4: -0.08, 6: -0.55, 7: 0.35, 8: -0.2, 9: -0.9, 10: -0.5, 11: -0.4, 12: 0.25, 13: -0.9,
-  14: -0.35, 15: -0.12, 16: 0.7, 17: -0.35, 18: 0.12, 19: 0.7 };
+  14: -0.35, 15: -0.12, 16: 0.7, 17: -0.35, 18: 0.12, 19: 0.7, 22: 0 };
 const key = (p, o) => [p, Object.assign({}, READY, o)];
 const FH_KEYS = [
   key(0, { 2: -1.1, 3: 0.22, 6: 0.0, 7: -1.3, 8: -1.25, 9: -0.4, 10: -0.9, 11: 0, 12: 0.35, 13: -0.6 }),
@@ -2477,6 +2486,15 @@ const BH_KEYS = [
   key(0.62, { 2: -0.75, 3: 0.25, 6: -0.2, 7: 0.6, 8: -1.8, 9: -0.4, 10: 0, 11: 0, 12: 1.2, 13: -0.3 }),
   key(1, {}),
 ];
+// Backhand de duas mãos: o braço direito segue os quadros e o esquerdo é calculado para segurar o cabo (segurarComDuas)
+const BH2_KEYS = [
+  key(0, { 2: 1.15, 3: 0.24, 6: -0.95, 7: 1.18, 8: 0.5, 9: -1.06, 22: 1 }),
+  key(0.3, { 2: 0.35, 3: 0.2, 6: -1.37, 7: 1.39, 8: 0.49, 9: -0.82, 22: 1 }),
+  key(0.62, { 2: -0.85, 3: 0.12, 6: -0.48, 7: 0.59, 8: 0.02, 9: -1.73, 22: 1 }),
+  key(1, {}),
+];
+// Quem bate com duas mãos solta a esquerda no slice, na deixadinha e no voleio
+const bhKeys = (c, o) => (c.def.umaMao || o.slice || o.drop || o.volley ? BH_KEYS : BH2_KEYS);
 const SERVE_KEYS = [
   key(0, { 0: -0.1, 2: -0.6, 3: -0.25, 6: -3.4, 7: 0, 8: -0.35, 9: -2.0, 10: -2.9, 11: 0, 12: 0.15, 13: -0.05, 14: -0.5, 16: 1.0, 17: -0.5, 19: 1.0 }),
   key(0.2, { 0: 0.06, 2: 0.15, 3: 0.2, 6: -2.75, 7: 0, 8: -0.15, 9: -0.08, 10: -0.9, 11: 0, 12: 0.3, 13: -0.5, 14: -0.05, 16: 0.1, 17: -0.05, 19: 0.1 }),
@@ -2520,6 +2538,36 @@ function poseDefeat(T, t) {
   T[6] = 0.1; T[7] = 0; T[8] = -0.08; T[9] = -0.2; T[10] = 0.1; T[11] = 0; T[12] = 0.08; T[13] = -0.2;
   T[14] = -0.2; T[17] = -0.2; T[16] = 0.4; T[19] = 0.4;
 }
+// Leva a mão esquerda ao cabo da raquete, logo acima da direita: resolve ombro e cotovelo (dois ossos) e vira a mão
+// para alinhar com o cabo. Tudo no espaço do tronco; w mistura com a pose normal do braço.
+const CABO = new V3(0, Math.cos(0.45), -Math.sin(0.45));               // eixo do cabo na mão, da cabeça da raquete para a base
+const PUNHO = new V3(0, -0.035, 0.01).addScaledVector(CABO, -0.052);   // centro da mão fechada
+const X1 = new V3(1, 0, 0), COTOVELO = new V3(0.55, -0.8, -0.15);      // para onde o cotovelo aponta
+const _m1 = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _qO = new THREE.Quaternion(), _qF = new THREE.Quaternion(), _qM = new THREE.Quaternion(), _qR = new THREE.Quaternion();
+const _ax = new V3(), _g = new V3(), _w = new V3(), _a1 = new V3(), _a2 = new V3(), _b1 = new V3(), _b2 = new V3(), _b3 = new V3();
+function segurarComDuas(j, w) {
+  j.lHand.quaternion.identity();
+  if (w < 0.01) return;
+  j.rSh.updateMatrix(); j.rEl.updateMatrix(); j.rHand.updateMatrix();
+  _m1.multiplyMatrices(j.rSh.matrix, j.rEl.matrix).multiply(j.rHand.matrix);
+  _ax.copy(CABO).transformDirection(_m1);
+  _g.copy(PUNHO).applyMatrix4(_m1).addScaledVector(_ax, -0.088);
+  const L1 = -j.lEl.position.y, L2 = -j.lHand.position.y;
+  let ang = 0; _w.copy(_g);
+  for (let i = 0; i < 4; i++) {
+    _b1.copy(_w).sub(j.lSh.position);
+    const D = clamp(_b1.length(), 0.12, L1 + L2 - 0.003); _b1.normalize();
+    ang = Math.acos(clamp((D * D - L1 * L1 - L2 * L2) / (2 * L1 * L2), -1, 1));
+    _a1.set(0, -L1 - L2 * Math.cos(ang), L2 * Math.sin(ang)).normalize(); _a2.crossVectors(X1, _a1);
+    _b2.copy(COTOVELO).addScaledVector(_b1, -COTOVELO.dot(_b1)).normalize(); _b3.crossVectors(_b1, _b2);
+    _qO.setFromRotationMatrix(_m2.makeBasis(_b1, _b2, _b3).multiply(_m1.makeBasis(_a1, _a2, X1).transpose()));
+    _qF.setFromAxisAngle(X1, -ang).premultiply(_qO);                   // antebraço
+    _qM.setFromUnitVectors(_a1.copy(CABO).applyQuaternion(_qF), _ax).multiply(_qF);   // mão alinhada ao cabo
+    _w.copy(PUNHO).applyQuaternion(_qM).negate().add(_g);
+  }
+  j.lSh.quaternion.slerp(_qO, w); j.lEl.rotation.x = lerp(j.lEl.rotation.x, -ang, w);
+  j.lHand.quaternion.slerp(_qR.copy(_qF).invert().multiply(_qM), w);
+}
 function applyPose(c) {
   const P = c.pose, j = c.j;
   j.hips.position.y = CHAR_HIPS_Y + P[0];
@@ -2528,6 +2576,7 @@ function applyPose(c) {
   j.head.rotation.set(P[4], P[5], 0);
   j.rSh.rotation.set(P[6], P[7], P[8]); j.rEl.rotation.x = P[9];
   j.lSh.rotation.set(P[10], P[11], P[12]); j.lEl.rotation.x = P[13];
+  segurarComDuas(j, P[22]);
   j.rHip.rotation.set(P[14], 0, P[15]); j.rKnee.rotation.x = P[16];
   j.lHip.rotation.set(P[17], 0, P[18]); j.lKnee.rotation.x = P[19];
   if (j.shortsR) { j.shortsR.rotation.copy(j.rHip.rotation); j.shortsL.rotation.copy(j.lHip.rotation); }
@@ -2549,12 +2598,12 @@ function animateChar(c, dt) {
   if (c.swing) {
     const restore = keepLegs();
     const p = clamp(c.swing.t / c.swing.dur, 0, 1);
-    poseKeys(T, c.swing.type === 'serve' ? SERVE_KEYS : c.swing.type === 'fh' ? FH_KEYS : BH_KEYS, p);
+    poseKeys(T, c.swing.type === 'serve' ? SERVE_KEYS : c.swing.type === 'fh' ? FH_KEYS : bhKeys(c, c.swing), p);
     if (c.swing.type !== 'serve') restore();
     k = 38;
   } else if (c.charging) {
     const restore = keepLegs();
-    if (c.charging === 'serve') poseKeys(T, SERVE_KEYS, 0); else poseKeys(T, c.prep === 'fh' ? FH_KEYS : BH_KEYS, 0);
+    if (c.charging === 'serve') poseKeys(T, SERVE_KEYS, 0); else poseKeys(T, c.prep === 'fh' ? FH_KEYS : bhKeys(c, { slice: !c.isAI && teclaSlice() }), 0);
     if (c.charging !== 'serve') restore();
     k = 11;
   } else if (S.state === 'play' && rally.server === c.idx && (rally.phase === 'toss')) {
@@ -2578,11 +2627,11 @@ function animateChar(c, dt) {
 }
 
 function createPlayer(def, color, isAI, idx, rk) {
-  const m = buildCharacter(def, color, true, rk);
+  const m = buildCharacter(def, color, true, rk), espera = def.modelo && !MODELOS[def.modelo];
   scene.add(m.root);
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: radialTex('rgba(0,0,0,0.55)'), transparent: true, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; scene.add(shadow);    // oclusão de contato sob o personagem
-  return {
+  const c = {
     idx, def, color, isAI, rk, root: m.root, j: m.j, faceRig: m.faceRig, shadow,
     blinkT: 1.5 + Math.random() * 3, blinkProg: 0,
     pos: new V3(), vel: new V3(), tv: new V3(), side: idx === 0 ? 1 : -1,
@@ -2591,6 +2640,17 @@ function createPlayer(def, color, isAI, idx, rk) {
     mood: null, stats: { ...def.stats }, sc: def.height / 1.75, moveTo: null,
     ai: { react: 0, plan: null, replan: 0, err: { x: 0, z: 0 }, terr: 0, serveT: 1, tossVy: 0, letGo: false, judged: false, assistT: 0, stretch: -1 },
   };
+  if (espera) carregarModelo(def.modelo).then((ok) => ok && vestirModelo(c));
+  return c;
+}
+// O modelo chegou com o personagem já em cena: troca o boneco montado por código, na mesma pose
+function vestirModelo(c) {
+  if (c.root.parent !== scene) return;
+  const m = buildCharacter(c.def, c.color, true, c.rk);
+  m.root.position.copy(c.root.position); m.root.rotation.copy(c.root.rotation);
+  scene.remove(c.root); scene.add(m.root);
+  c.root = m.root; c.j = m.j; c.faceRig = m.faceRig;
+  applyPose(c);
 }
 function removePlayer(c) { scene.remove(c.root); scene.remove(c.shadow); c.root.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.dispose(); }); }
 
@@ -3178,7 +3238,7 @@ function aiShot(c) {
     tx = Math.random() < d.smart ? away * (HW - d.margin) * rand(0.6, 1) : rand(-1, 1) * (HW - d.margin);
     if (Math.random() < 0.35) tx = -(Math.sign(c.pos.x) || 1) * Math.abs(tx);   // bola cruzada às vezes
     depth = HL - d.margin - rand(0, 2.5 * (1 - d.smart));
-    if (c.swing.type === 'bh' && Math.random() < 0.3) { spin = -0.5; speedMul = 0.82; }   // slice de backhand
+    if (c.swing.type === 'bh' && c.swing.slice) { spin = -0.5; speedMul = 0.82; }   // slice de backhand
     if (ball.p.y < 0.45 && Math.random() < 0.5) { spin = -0.45; speedMul = 0.85; }
     if (c.ai.stretch > 0.7) { power *= 0.75; depth -= rand(0, 2); }   // na corrida devolve mais fraco e curto
   }
@@ -3225,7 +3285,7 @@ function updateAI(c, dt) {
     if (pl) {
       c.moveTo = { x: pl.stand.x + A.err.x, z: pl.stand.z + A.err.z };
       // uma raquetada por bola recebida: se errou, não replaneja um segundo golpe no ar
-      if (!c.swing && !A.swung && pl.tAbs - S.pt <= 0.14 + A.terr) { A.swung = true; startSwing(c, pl.type, {}); }
+      if (!c.swing && !A.swung && pl.tAbs - S.pt <= 0.14 + A.terr) { A.swung = true; startSwing(c, pl.type, { slice: pl.type === 'bh' && Math.random() < 0.3 }); }
     }
   } else {
     // recuperação: volta para o centro do fundo, cobrindo o ângulo da bola enviada
@@ -3297,6 +3357,7 @@ function holdBall() {
 // ============================================================
 let mouseAim = false;
 function meterValue(c) { const fill = c.charging === 'serve' ? 0.62 : 0.72; const x = c.chargeT / fill; return 1 - Math.abs((x % 2) - 1); }
+const teclaSlice = () => !!(S.keys.ShiftLeft || S.keys.ShiftRight || S.sliceToggle);
 function guessSide(c) { return ((ball.p.x + ball.v.x * 0.2 - c.pos.x) * c.side) >= -0.1 ? 'fh' : 'bh'; }
 function actionPress() {
   AudioFX.init();
@@ -3306,7 +3367,7 @@ function actionPress() {
   if (rally.phase === 'serveReady' && rally.server === 0 && !h.swing) { doToss(h); h.charging = 'serve'; h.chargeT = 0; return; }
   if (rally.phase === 'live' && !h.swing && !h.charging) {
     // perto da rede: um toque já faz o voleio (sem carregar força, janela de contato maior)
-    if (atNet(h)) { if (S.isTouch && !mouseAim) S.aim.x = touchAimX(); startSwing(h, guessSide(h), { power: 0.45, volley: true, slice: !!(S.keys.ShiftLeft || S.keys.ShiftRight || S.sliceToggle) }); return; }
+    if (atNet(h)) { if (S.isTouch && !mouseAim) S.aim.x = touchAimX(); startSwing(h, guessSide(h), { power: 0.45, volley: true, slice: teclaSlice() }); return; }
     h.charging = 'shot'; h.chargeT = 0; h.prep = guessSide(h);
   }
 }
@@ -3343,7 +3404,7 @@ function actionRelease() {
   if (S.state !== 'play') return;
   const h = S.chars[0]; if (!h || !h.charging) return;
   const v = meterValue(h), perfect = v >= 0.82 && v <= 0.97, power = 0.22 + 0.78 * v;
-  const slice = !!(S.keys.ShiftLeft || S.keys.ShiftRight || S.sliceToggle);
+  const slice = teclaSlice();
   if (S.isTouch && !mouseAim) { S.aim.x = touchAimX(); S.aim.y = 0.8; }
   const kind = h.charging; h.charging = false;
   if (kind === 'serve') { if (rally.phase === 'toss') startSwing(h, 'serve', { power, perfect, kick: slice }); return; }
@@ -3810,10 +3871,11 @@ function startTour() {
   playTourMatch();
 }
 function playTourMatch(saved) {
+  S.tour.opps.forEach((d) => carregarModelo(d.modelo));
   const T = S.tour, opp = T.opps[T.round], rd = ROUNDS[T.round];
   S.setsToWin = 1; S.setGames = T.short ? 4 : 6;
   ['menu', 'endScreen'].forEach((id) => $(id).classList.add('hidden'));
-  fadeTransition(rd, () => {
+  const entrar = () => fadeTransition(rd, () => {
     beginMatch(opp);
     if (saved) {                                          // retomando no meio da partida: placar e lados como estavam
       Object.assign(score, JSON.parse(JSON.stringify(saved.score)));
@@ -3822,6 +3884,9 @@ function playTourMatch(saved) {
       showMsg(rd, `contra ${opp.name} • partida retomada`, T.round === 2 ? 'gold' : '');
     } else showMsg(rd, `contra ${opp.name} • ${S.chars[score.server].def.name} saca`, T.round === 2 ? 'gold' : '');
   });
+  // espera o modelo do adversário (no máximo 2,5 s) para ele já entrar pronto
+  if (MODELOS[opp.modelo] || CLASSICO) entrar();
+  else Promise.race([carregarModelo(opp.modelo), new Promise((ok) => setTimeout(ok, 2500))]).then(entrar);
 }
 
 // ------------------------------------------------------------

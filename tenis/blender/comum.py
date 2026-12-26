@@ -70,13 +70,24 @@ def curva(pts, n=14):
     return np.array(out)
 
 
-def mecha(x, y, z, pts, raio, n=9):
-    c = curva(pts, n)
-    d = None
-    for i in range(n - 1):
-        e = capsula(x, y, z, c[i], c[i + 1], raio(i / (n - 1)), raio((i + 1) / (n - 1)))
-        d = e if d is None else np.minimum(d, e)
+def perto(x, y, z, mn, mx, f, margem=.036):
+    """Avalia f só nos pontos perto da caixa mn-mx; longe dela devolve uma distância grande (as uniões não mudam)."""
+    x, y, z = np.broadcast_arrays(x, y, z)
+    m = (x > mn[0] - margem) & (x < mx[0] + margem) & (y > mn[1] - margem) & (y < mx[1] + margem) & (z > mn[2] - margem) & (z < mx[2] + margem)
+    d = np.full(x.shape, 1.0); d[m] = f(x[m], y[m], z[m])
     return d
+
+
+def mecha(x, y, z, pts, raio, n=9):
+    """Tubo de raio variável ao longo de uma curva."""
+    c = curva(pts, n); r = [raio(i / (n - 1)) for i in range(n)]; R = max(r)
+
+    def f(x, y, z):
+        d = capsula(x, y, z, c[0], c[1], r[0], r[1])
+        for i in range(1, n - 1):
+            d = np.minimum(d, capsula(x, y, z, c[i], c[i + 1], r[i], r[i + 1]))
+        return d
+    return perto(x, y, z, c.min(0) - R, c.max(0) + R, f)
 
 
 # ---------- malhas ----------
@@ -186,13 +197,14 @@ def arvore(pecas):
 def oclusao(v, n, bvh, alcance, raios=40, folga=0.004):
     """Fração do céu livre em cada ponto (1 = aberto)."""
     H = hemisferio(raios); out = np.empty(len(v))
+    t = np.cross(n, np.where(np.abs(n[:, 1:2]) < .9, [[0.0, 1.0, 0.0]], [[1.0, 0.0, 0.0]])); t /= np.linalg.norm(t, axis=1, keepdims=True); b = np.cross(n, t)
+    D = (t[:, None] * H[None, :, :1] + b[:, None] * H[None, :, 1:2] + n[:, None] * H[None, :, 2:]).tolist(); O = (v + n * folga).tolist()
     for i in range(len(v)):
-        m = n[i]; t = np.cross(m, [0.0, 1.0, 0.0] if abs(m[1]) < 0.9 else [1.0, 0.0, 0.0]); t /= np.linalg.norm(t); b = np.cross(m, t)
-        o = Vector(v[i] + m * folga); s = 0.0
-        for h in H:
-            r = bvh.ray_cast(o, Vector(t * h[0] + b * h[1] + m * h[2]), alcance)
-            if r[0] is not None:
-                s += 1 - (r[3] / alcance) ** 1.0
+        s = 0.0
+        for d in D[i]:
+            r = bvh.ray_cast(O[i], d, alcance)[3]
+            if r is not None:
+                s += 1 - r / alcance
         out[i] = 1 - s / raios
     return out
 

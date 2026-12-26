@@ -1,6 +1,6 @@
 # Campos Tennis
 
-Jogo de tênis 3D feito com three.js (WebGPURenderer, com troca automática para WebGL 2). O jogo está em [index.html](index.html), e parte do visual são modelos do Blender em `modelos/`. O resto é procedural: os outros personagens, a quadra, os cenários, as texturas e os sons.
+Jogo de tênis 3D feito com three.js (WebGPURenderer, com troca automática para WebGL 2). O jogo está em [index.html](index.html), e parte do visual são modelos do Blender em `modelos/`. O resto é procedural: a quadra, os cenários, as raquetes, os rostos, as animações, as texturas e os sons.
 
 Jogue online: https://jusgador.github.io/jogos/tenis/
 
@@ -28,18 +28,21 @@ Abra pelo servidor de teste da raiz do repositório (ver o README de lá), em `h
 - Raquetes especiais, só visuais, ganhas com títulos e feitos: Coqueiro (Porto das Dunas Open), Clube (Golf Ville Open), Neon (Chicago Open), Pneu (set sem perder games), Relâmpago (10 golpes perfeitos numa partida), Djoko (vencer o Djokovic), Prata (Grand Slam no Médio) e Dourada (Grand Slam no Difícil). No golpe perfeito, o rastro da bola sai na cor da raquete.
 - Tudo fica guardado no navegador: títulos, troféus, raquetes, histórico (partidas, vitórias, derrotas, sets, games, sequências e retrospecto contra cada adversário) e o campeonato em andamento, com o placar gravado a cada ponto. No menu, "Continuar campeonato" retoma de onde parou.
 - Regras oficiais: 15/30/40, vantagem, tie-break, 2º saque e troca de lado.
+- Backhand com uma mão só para Ricardo, Federer e Guga (campo `umaMao` na ficha); os outros batem com as duas e soltam a esquerda no slice, na deixadinha e no voleio. É só visual: alcance e força não mudam.
 - Física da bola com arrasto, efeito Magnus (topspin e slice), quique e rede.
 - Replay em câmera lenta nos pontos de set e partida e, de vez em quando, nos pontos bonitos (ace, rally longo, winner de drop shot, lob, voleio ou golpe perfeito, quebra de saque).
 - Quadra de piso rígido ou de saibro.
 
 ## Modelos do Blender
 
-Piloto da reformulação visual: **Leonardo**, a **torcida** e o **estádio principal** (com nuvens e colinas). As arquibancadas, a torcida e as nuvens novas aparecem também no Porto das Dunas e em Chicago. Os outros personagens e os cenários próprios de cada campeonato ainda são os antigos.
+Vêm do Blender os quatro personagens, os seis profissionais, o juiz, a torcida, o estádio principal, as nuvens e as colinas. As arquibancadas e a torcida aparecem também no Porto das Dunas e em Chicago. Os cenários próprios de cada campeonato ainda são feitos por código.
 
-- Os modelos são gerados por scripts em `blender/` e exportados para `modelos/*.glb`. Para refazer, rode `blender/gerar.bat` (ou `gerar.bat leonardo` para um só). O caminho do Blender está no começo do arquivo.
+- Os modelos são gerados por scripts em `blender/` e exportados para `modelos/*.glb`. Para refazer, rode `blender/gerar.bat` (ou `gerar.bat guga nadal` para alguns). O caminho do Blender está no começo do arquivo.
+- `personagem.py` monta qualquer personagem a partir da ficha dele em `fichas.py` (cores, roupa, nome nas costas, penteado). Os penteados e acessórios de cabeça estão em `cabelos.py`.
 - `comum.py` tem as ferramentas: escultura por campos de distância, sombra gravada na cor dos vértices, esqueleto e compactação do GLB. As medidas usam os eixos do jogo.
 - O esqueleto do personagem tem as mesmas juntas do boneco montado por código, e por isso usa as mesmas animações e o mesmo replay. Rosto, munhequeira e raquete continuam no `index.html`.
-- Para um personagem novo, crie o script, ponha o nome na lista de `carregarModelos` e o campo `modelo` na ficha dele em `CHARS` ou `PROS`.
+- Para um personagem novo, crie a ficha em `fichas.py`, gere o modelo e ponha o nome dele no campo `modelo` em `CHARS` ou `PROS`.
+- O jogo baixa primeiro o que o menu mostra, depois o resto da turma, e os profissionais só no campeonato em que jogam.
 - Um modelo que não carregar é trocado pela versão antiga. Com `?classico` na URL, o jogo inteiro usa o visual antigo, para comparar.
 
 ## Desempenho
