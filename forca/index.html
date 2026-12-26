@@ -204,6 +204,7 @@
   }
   .tape-badge .lang-pill.en { background: #1e5b78; }
   .tape-badge .lang-pill.pt { background: #266a47; }
+  .tape-badge .lang-pill.dual { background: linear-gradient(135deg, #266a47 0%, #1e5b78 100%); }
 
   .diff-tag {
     font-size: clamp(11px, 1.05vw, 14px);
@@ -386,15 +387,40 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: 4px;
     padding: 2px 6px 6px;
     min-height: clamp(44px, 6.2vh, 66px);
   }
-  #word-slots {
+  .word-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 8px;
+    max-width: 99%;
+  }
+  .word-row[hidden] { display: none; }
+  .dual-tag {
+    flex-shrink: 0;
+    font-family: var(--font-hand);
+    font-size: clamp(10.5px, 1.05vw, 13px);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    padding: 1px 6px;
+    border-radius: 4px;
+    color: #fffdf6;
+    margin-bottom: 4px;
+    transition: transform .2s, background .2s;
+  }
+  .dual-tag[hidden] { display: none; }
+  .dual-tag.pt { background: #266a47; }
+  .dual-tag.en { background: #1e5b78; }
+  .dual-tag.done { background: #1f8a4c; transform: scale(1.06); }
+
+  .word-slots {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
     gap: clamp(5px, 0.8vw, 11px);
-    max-width: 98%;
   }
   .slot {
     position: relative;
@@ -429,12 +455,19 @@
     0% { opacity: 0; transform: scale(1.35) translateY(-6px) rotate(-6deg); }
     100% { opacity: 1; transform: scale(1) translateY(0) rotate(0deg); }
   }
-  /* Compact scaling for long words (11+ letters) */
-  #word-slots.long .slot {
+  /* Compact scaling for long words (11+ letters) or Dual mode (2 lines) */
+  .word-slots.long .slot,
+  #word-area.dual .slot {
     min-width: clamp(16px, 2.0vw, 28px);
-    font-size: clamp(18px, 2.3vw, 31px);
-    height: clamp(27px, 3.5vw, 40px);
+    font-size: clamp(18px, 2.2vw, 30px);
+    height: clamp(25px, 3.2vw, 37px);
   }
+  #word-area.dual .word-slots.long .slot {
+    min-width: clamp(13px, 1.65vw, 23px);
+    font-size: clamp(15px, 1.85vw, 25px);
+    height: clamp(22px, 2.8vw, 32px);
+  }
+  #word-area.dual .word-slots { gap: clamp(4px, 0.55vw, 8px); }
 
   /* ===== ON-SCREEN HAND-DRAWN KEYBOARD ===== */
   #keyboard {
@@ -642,6 +675,15 @@
     border-radius: 6px;
     text-transform: uppercase;
   }
+  .result-word.dual {
+    display: flex; flex-direction: column; gap: 4px;
+    font-size: clamp(20px, 2.7vw, 27px);
+    letter-spacing: 0.09em;
+  }
+  .result-pair-line {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .result-pair-line .dual-tag { margin-bottom: 0; font-size: 12px; }
   .result-meta {
     display: flex; flex-direction: column; gap: 5px;
     font-size: 15px; line-height: 1.3; margin: 8px 0;
@@ -732,7 +774,9 @@
     #margin-doodle { width: 46px; height: 46px; left: 4px; opacity: 0.42; }
     #hint-box { max-width: 44%; top: 2px; right: 2px; }
     .slot { min-width: 24px; height: 38px; font-size: 28px; }
-    #word-slots.long .slot { min-width: 18px; height: 32px; font-size: 22px; }
+    .word-slots.long .slot,
+    #word-area.dual .slot { min-width: 18px; height: 30px; font-size: 22px; }
+    #word-area.dual .word-slots.long .slot { min-width: 15px; height: 26px; font-size: 18px; }
     .key-btn {
       width: calc((100% - 36px) / 9);
       max-width: 44px;
@@ -751,9 +795,12 @@
     .hud-top { row-gap: 2px; padding-bottom: 0; }
     .hud-status { flex-direction: row; align-items: center; gap: 6px; }
     .hint-btn { padding: 2px 8px; font-size: 11px; }
-    #word-area { min-height: 28px; padding: 0 4px 3px; }
+    #word-area { min-height: 28px; padding: 0 4px 3px; gap: 2px; }
     .slot { height: 24px; min-width: 18px; font-size: 20px; }
-    #word-slots.long .slot { height: 22px; min-width: 14px; font-size: 16px; }
+    .word-slots.long .slot,
+    #word-area.dual .slot { height: 20px; min-width: 14px; font-size: 16px; }
+    #word-area.dual .word-slots.long .slot { height: 18px; min-width: 12px; font-size: 14px; }
+    #word-area.dual .dual-tag { font-size: 9.5px; padding: 0 4px; margin-bottom: 2px; }
     #keyboard { gap: 3px; padding: 1px 0 2px; }
     .kb-row { gap: 3px; }
     .key-btn { height: clamp(22px, 6.2dvh, 28px); width: clamp(22px, 3.4vw, 34px); font-size: 14px; border-width: 1.5px; }
@@ -928,7 +975,14 @@
 
         <!-- WORD SLOTS -->
         <section id="word-area" aria-live="polite">
-          <div id="word-slots"></div>
+          <div class="word-row" id="word-row-1">
+            <span class="dual-tag pt" id="tag-row-1" hidden>PT</span>
+            <div class="word-slots" id="word-slots"></div>
+          </div>
+          <div class="word-row" id="word-row-2" hidden>
+            <span class="dual-tag en" id="tag-row-2">EN</span>
+            <div class="word-slots" id="word-slots-2"></div>
+          </div>
         </section>
 
         <!-- ON-SCREEN KEYBOARD -->
@@ -950,6 +1004,7 @@
               <button class="seg-btn" data-val="pt">Português</button>
               <button class="seg-btn" data-val="en">Inglês</button>
               <button class="seg-btn" data-val="mix">Bilíngue (Misto)</button>
+              <button class="seg-btn" data-val="dual">Bilíngue (Dupla)</button>
             </div>
           </div>
 
@@ -1153,7 +1208,7 @@ function hashStr(s) {
 
 /* ===== STATE ===== */
 const DEFAULT_OPTS = {
-  lang: 'pt',        // 'pt' | 'en' | 'mix'
+  lang: 'pt',        // 'pt' | 'en' | 'mix' | 'dual'
   diff: 'normal',    // 'normal' | 'hard'
   mode: 'cat',       // 'cat' | 'free' | 'daily'
   catId: 'all',      // 'all' or category id
@@ -1196,11 +1251,49 @@ async function loadDatabase() {
 }
 
 /* ===== WORD PICKING ENGINE ===== */
+function normWord(s) {
+  return [...s].map(normChar).join('').replace(/[^A-Z]/g, '');
+}
+
+function buildDualPool(cats, isHard) {
+  const pool = [];
+  for (const c of cats) {
+    const arrPt = isHard ? c.pd : c.pn;
+    const arrEn = isHard ? c.enD : c.enN;
+    const enDefMap = new Map(arrEn.map(x => [x[0], x[2] || '']));
+    for (const item of arrPt) {
+      const pt = item[0];
+      const en = item[1];
+      if (!pt || !en) continue;
+      // Skip identical cognates (e.g. pizza/pizza, zebra/zebra) so dual play is always genuinely bilingual
+      if (normWord(pt) === normWord(en)) continue;
+      const def = item[2] || enDefMap.get(en) || '';
+      pool.push({ pt, en, def, cat: c });
+    }
+  }
+  return pool;
+}
+
 function pickNextWord() {
   const db = state.db;
   const { lang, diff, mode, catId } = state.opts;
   const isHard = diff === 'hard';
   const maxWrong = isHard ? 5 : 6;
+
+  // Dual Bilingual mode: PT + EN pair simultaneously!
+  if (lang === 'dual') {
+    const useCats = (mode === 'cat' && catId !== 'all')
+      ? db.cats.filter(c => c.id === catId)
+      : db.cats;
+    const pool = buildDualPool(useCats.length ? useCats : db.cats, isHard);
+    if (mode === 'daily') {
+      const idx = hashStr(`${todayKey()}:dual:${diff}`) % pool.length;
+      const pick = pool[idx];
+      return makeDualRound(pick, pick.cat, maxWrong, true, false);
+    }
+    const pick = pickAvoidingRecent(pool, x => x.pt);
+    return makeDualRound(pick, mode === 'free' ? null : pick.cat, maxWrong, false, mode === 'free');
+  }
 
   // Determine word language
   let wordLang = lang;
@@ -1210,16 +1303,15 @@ function pickNextWord() {
     } else {
       // Alternate gently with slight randomness so mixed mode feels balanced
       const lastLang = state.round?.lang;
-      wordLang = lastLang ? (Math.random() < 0.72 ? (lastLang === 'pt' ? 'en' : 'pt') : lastLang)
-                          : (Math.random() < 0.5 ? 'pt' : 'en');
+      wordLang = (lastLang === 'pt' || lastLang === 'en')
+        ? (Math.random() < 0.72 ? (lastLang === 'pt' ? 'en' : 'pt') : lastLang)
+        : (Math.random() < 0.5 ? 'pt' : 'en');
     }
   }
 
   let pool = [];
-  let chosenCat = null;
 
   if (mode === 'daily') {
-    // Build unified daily pool (curated categories for that language + difficulty)
     for (const c of db.cats) {
       const arr = wordLang === 'pt' ? (isHard ? c.pd : c.pn) : (isHard ? c.enD : c.enN);
       for (const item of arr) pool.push({ item, cat: c });
@@ -1248,6 +1340,40 @@ function pickNextWord() {
   return makeRound(pick.item, wordLang, pick.cat, maxWrong, false);
 }
 
+function toCharList(str) {
+  return [...str].map(c => ({ raw: c, norm: normChar(c), isLetter: /[A-Z]/.test(normChar(c)) }));
+}
+
+function makeDualRound(pick, cat, maxWrong, isDaily, isFree) {
+  const display = pick.pt.toUpperCase();
+  const display2 = pick.en.toUpperCase();
+  const catLabel = isDaily ? 'Dupla do Dia'
+    : isFree ? 'Dupla Livre'
+    : (cat ? cat.pt : 'Forca Dupla');
+  const catIcon = isDaily ? 'daily' : (cat ? cat.icon : 'free');
+  const doodleKey = cat ? cat.id : 'free';
+  return {
+    dual: true,
+    display,
+    chars: toCharList(display),
+    display2,
+    chars2: toCharList(display2),
+    lang: 'dual',
+    catId: doodleKey,
+    catLabel,
+    catIcon,
+    trans: '',
+    def: pick.def || '',
+    guessed: new Set(),
+    wrong: 0,
+    maxWrong,
+    hintStage: 0,
+    over: false,
+    won: false,
+    isDaily
+  };
+}
+
 function pickAvoidingRecent(arr, keyFn) {
   if (!arr.length) return null;
   for (let tries = 0; tries < 24; tries++) {
@@ -1273,8 +1399,11 @@ function makeRound(item, wordLang, cat, maxWrong, isDaily) {
   const catIcon = isDaily ? 'daily' : (cat ? cat.icon : 'free');
   const doodleKey = cat ? cat.id : 'free';
   return {
+    dual: false,
     display,
-    chars: [...display].map(c => ({ raw: c, norm: normChar(c), isLetter: /[A-Z]/.test(normChar(c)) })),
+    chars: toCharList(display),
+    display2: '',
+    chars2: [],
     lang: wordLang,
     catId: doodleKey,
     catLabel,
@@ -1306,7 +1435,12 @@ const elScore      = $('hud-score');
 const elMarginDoodle = $('margin-doodle');
 const elStickman   = $('stickman-group');
 const elWinSparkles = $('win-sparkles');
+const elWordArea   = $('word-area');
 const elWordSlots  = $('word-slots');
+const elWordRow2   = $('word-row-2');
+const elWordSlots2 = $('word-slots-2');
+const elTagRow1    = $('tag-row-1');
+const elTagRow2    = $('tag-row-2');
 const elKeyboard   = $('keyboard');
 const elHintBtn    = $('btn-hint');
 const elHintNote   = $('hint-note');
@@ -1345,9 +1479,10 @@ function renderHud() {
   elCatIconSvg.innerHTML = CAT_ICONS[r.catIcon] || CAT_ICONS.free;
 
   elLangMode.textContent = state.opts.lang === 'pt' ? 'PT-BR'
-    : state.opts.lang === 'en' ? 'ENGLISH' : 'PT / EN';
-  elWordLang.textContent = r.lang.toUpperCase();
-  elWordLang.className = 'lang-pill ' + r.lang;
+    : state.opts.lang === 'en' ? 'ENGLISH'
+    : state.opts.lang === 'dual' ? 'DUPLA' : 'PT / EN';
+  elWordLang.textContent = r.dual ? 'PT + EN' : r.lang.toUpperCase();
+  elWordLang.className = 'lang-pill ' + (r.dual ? 'dual' : r.lang);
 
   elDiff.textContent = state.opts.diff === 'hard' ? 'DIFÍCIL' : 'NORMAL';
   elStreak.textContent = `🔥 ${state.stats.streak}`;
@@ -1445,12 +1580,10 @@ function renderGallows() {
   elWinSparkles.classList.toggle('drawn', r.over && r.won);
 }
 
-function renderWord(newlyRevealedNorm = null) {
-  const r = state.round;
-  if (!r) return;
-  elWordSlots.classList.toggle('long', r.chars.length >= 11);
-  elWordSlots.innerHTML = '';
-  for (const c of r.chars) {
+function fillSlots(container, chars, r, newlyRevealedNorm) {
+  container.classList.toggle('long', chars.length >= 11);
+  container.innerHTML = '';
+  for (const c of chars) {
     const div = document.createElement('div');
     if (c.raw === '-') {
       div.className = 'slot hyphen';
@@ -1468,7 +1601,27 @@ function renderWord(newlyRevealedNorm = null) {
         div.appendChild(sp);
       }
     }
-    elWordSlots.appendChild(div);
+    container.appendChild(div);
+  }
+}
+
+function renderWord(newlyRevealedNorm = null) {
+  const r = state.round;
+  if (!r) return;
+  elWordArea.classList.toggle('dual', !!r.dual);
+  elTagRow1.hidden = !r.dual;
+  elWordRow2.hidden = !r.dual;
+
+  fillSlots(elWordSlots, r.chars, r, newlyRevealedNorm);
+
+  if (r.dual) {
+    fillSlots(elWordSlots2, r.chars2, r, newlyRevealedNorm);
+    const done1 = r.chars.every(c => !c.isLetter || r.guessed.has(c.norm));
+    const done2 = r.chars2.every(c => !c.isLetter || r.guessed.has(c.norm));
+    elTagRow1.textContent = done1 ? 'PT ✓' : 'PT';
+    elTagRow1.classList.toggle('done', done1);
+    elTagRow2.textContent = done2 ? 'EN ✓' : 'EN';
+    elTagRow2.classList.toggle('done', done2);
   }
 }
 
@@ -1477,7 +1630,8 @@ function renderKeyboard() {
   const rows = state.opts.kb === 'qwerty' ? KB_QWERTY : KB_AZ;
   elKeyboard.className = state.opts.kb;
   elKeyboard.innerHTML = '';
-  const wordNorms = r ? new Set(r.chars.filter(c => c.isLetter).map(c => c.norm)) : new Set();
+  const allChars = r ? (r.dual ? [...r.chars, ...r.chars2] : r.chars) : [];
+  const wordNorms = new Set(allChars.filter(c => c.isLetter).map(c => c.norm));
 
   for (const row of rows) {
     const rowEl = document.createElement('div');
@@ -1538,14 +1692,15 @@ function guessLetter(rawLetter) {
   if (!/^[A-Z]$/.test(L) || r.guessed.has(L)) return;
 
   r.guessed.add(L);
-  const isHit = r.chars.some(c => c.isLetter && c.norm === L);
+  const allChars = r.dual ? [...r.chars, ...r.chars2] : r.chars;
+  const isHit = allChars.some(c => c.isLetter && c.norm === L);
 
   if (isHit) {
     AudioFX.hit();
     renderWord(L);
     renderKeyboard();
-    // Check victory
-    const allFound = r.chars.every(c => !c.isLetter || r.guessed.has(c.norm));
+    // Check victory (both words in Dual mode!)
+    const allFound = allChars.every(c => !c.isLetter || r.guessed.has(c.norm));
     if (allFound) {
       finishRound(true);
     }
@@ -1584,7 +1739,8 @@ function useHint() {
 
   // Stage 2 (or fallback when no def): reveal 1 letter costing 1 heart (Normal only)
   if (!isHard && r.maxWrong - r.wrong > 1) {
-    const remaining = [...new Set(r.chars.filter(c => c.isLetter && !r.guessed.has(c.norm)).map(c => c.norm))];
+    const allChars = r.dual ? [...r.chars, ...r.chars2] : r.chars;
+    const remaining = [...new Set(allChars.filter(c => c.isLetter && !r.guessed.has(c.norm)).map(c => c.norm))];
     if (!remaining.length) return;
     const pick = remaining[Math.floor(Math.random() * remaining.length)];
     r.hintStage = 2;
@@ -1608,7 +1764,8 @@ function finishRound(won) {
     state.stats.streak++;
     if (state.stats.streak > state.stats.best) state.stats.best = state.stats.streak;
     const base = 100 + (r.maxWrong - r.wrong) * 20 - r.hintStage * 20;
-    ptsEarned = Math.max(40, base) * (state.opts.diff === 'hard' ? 2 : 1);
+    const dualMult = r.dual ? 1.3 : 1;
+    ptsEarned = Math.round(Math.max(40, base) * dualMult) * (state.opts.diff === 'hard' ? 2 : 1);
     state.stats.score += ptsEarned;
     AudioFX.win();
   } else {
@@ -1646,10 +1803,18 @@ function openResultModal(won, ptsEarned) {
   $('res-title').textContent = won
     ? (r.wrong === 0 ? `Perfeito! +${ptsEarned} pts ⭐` : `Você acertou! +${ptsEarned} pts`)
     : 'Não foi dessa vez…';
-  $('res-word').textContent = r.display;
+  const elResWord = $('res-word');
+  elResWord.classList.toggle('dual', !!r.dual);
+  if (r.dual) {
+    elResWord.innerHTML =
+      `<div class="result-pair-line"><span class="dual-tag pt">PT</span><span>${r.display}</span></div>` +
+      `<div class="result-pair-line"><span class="dual-tag en">EN</span><span>${r.display2}</span></div>`;
+  } else {
+    elResWord.textContent = r.display;
+  }
 
   const elTrans = $('res-trans');
-  if (r.trans) {
+  if (!r.dual && r.trans) {
     elTrans.hidden = false;
     elTrans.textContent = r.lang === 'pt'
       ? `🇬🇧 Em inglês: ${r.trans.toUpperCase()}`

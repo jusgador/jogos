@@ -3,7 +3,7 @@
 Jogo da forca bilíngue com estética de caderno escolar ilustrado sobre mesa 3D renderizada no **Blender 5.3 (Cycles)** — luz solar quente no modo **Normal** e luminária noturna no modo **Difícil** — com boneco estilo traço-e-bola em grafite animado traço a traço e som procedural de lápis no papel.
 
 ## Modos e idiomas
-- **Português (PT-BR)**, **Inglês (EN)** e **Bilíngue (Misto PT + EN)** com selo de idioma em cada rodada.
+- **Português (PT-BR)**, **Inglês (EN)**, **Bilíngue (Misto PT + EN)** e **Bilíngue (Forca Dupla)**: na *Forca Dupla*, a mesma palavra aparece simultaneamente em português e em inglês, cada letra vale para as duas e você vence ao completar ambas (+30% de bônus).
 - **Por Categorias:** 12 categorias curadas (~2.400 palavras PT/EN com tradução e definição): *Animais, Países & Lugares, Comida & Bebida, Natureza, Ciência & Espaço, Profissões, Objetos & Casa, Corpo Humano, Artes & Música, Esportes & Jogos, Tecnologia* e *Ações & Ideias*.
 - **Modo Livre:** ~6.600 lemas calibrados por frequência (cruzando `fserb/pt-br`, `wordfreq-en-25000` e definições curtas extraídas dos dicionários `.mobi`).
 - **Palavra do Dia:** desafio diário determinístico.
