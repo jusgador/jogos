@@ -1,6 +1,6 @@
 # Golf Ville
 
-Golfe 3D nos nove buracos do campo do Golf Ville. Um `index.html` só: three.js por CDN; relevo, texturas, cenário e sons feitos por código.
+Golfe 3D nos nove buracos do campo do Golf Ville. O jogo está no `index.html`: three.js por CDN; relevo, texturas, cenário e sons feitos por código. Os personagens são modelos do Blender, em `modelos/`.
 
 ## O campo
 
@@ -62,8 +62,15 @@ O nível também muda a mão da CPU (`MAO`), que faz em média uns 35, 31 e 26 n
 - As velocidades dos tacos são calibradas ao abrir, para a barra ser linear na distância (`TACOS`).
 - `resolver` acha a direção e a força para um alvo: serve à marca do Iniciante e à CPU.
 - `pintarSuperficies` pinta a mesma planta para a máscara do shader, para a física e para o mapinha.
-- Os bonecos vêm de `tenis/index.html`, pela Bocha; o swing, com os braços presos ao taco, é próprio (`animarFigura`).
+- O rosto e o boneco por código, que fica de reserva, vêm de `tenis/index.html`, pela Bocha; o swing, com os braços presos ao taco, é próprio (`animarFigura`).
 - Aberto com `#teste` no endereço, o jogo expõe `window.golfe`, para testar pelo console.
+
+## Modelos do Blender
+
+- `blender/turma.py` gera os quatro personagens em `modelos/*.glb`, com os scripts de `tenis/blender/` (corpo, cabelos e esqueleto), que ele só lê. O que é do golfe: mãos fechadas em volta do cabo do taco, luva branca na esquerda, bermuda mais comprida e de cós mais fino, nada escrito nas costas e, na Lícia, nem viseira, nem mecha grisalha.
+- Para refazer, rode `blender/gerar.bat` (ou `gerar.bat licia` para um só). Mudou o corpo ou o cabelo no tênis, rode aqui também.
+- Na tacada, as mãos dos modelos giram com o taco e o punho dobra (`virarMao` e `braco`). A direção e o centro do cabo na mão estão em dois lugares, que precisam ser iguais: `GIRO` e `PEGA` no `turma.py`, `PUNHO` no `index.html`.
+- O jogo baixa primeiro quem está na turma, depois os outros. Quem não carregar (ou demorar mais de 6 s) aparece com o boneco por código, e a troca acontece quando o modelo chega. Aberto direto do disco, ou com `?classico` na URL, o jogo usa só os bonecos por código.
 
 ## Dados salvos
 

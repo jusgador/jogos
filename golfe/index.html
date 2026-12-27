@@ -13,7 +13,7 @@
 <!--
   Golf Ville
   Golfe 3D nos 9 buracos (par 3) do campo do Golf Ville, em escala, a partir do mapa do condomínio.
-  Um arquivo só: three.js por CDN; relevo, texturas, cenário e sons feitos por código.
+  three.js por CDN; relevo, texturas, cenário e sons feitos por código; personagens feitos no Blender (modelos/).
   Dados salvos no localStorage com o prefixo "golfe-".
 -->
 <style>
@@ -348,6 +348,7 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // ============================================================
 // Utilidades e configuração
@@ -372,6 +373,17 @@ function gravar(chave, valor) { try { localStorage.setItem(PREFIXO + chave, JSON
 
 const TOQUE = matchMedia('(pointer: coarse)').matches;
 const config = ler('config', { modo: 'volta', turma: { ric: 'eu', bia: 'cpu' }, trecho: 'todos', buraco: 1, nivel: 'iniciante', hora: 'manha', som: true, un: 'jd', graf: TOQUE ? 'medio' : 'alto' });
+// Personagens feitos no Blender (golfe/blender -> golfe/modelos). O que não carregar, ou com ?classico na URL,
+// aparece com o boneco montado por código. Quem está na turma baixa primeiro; os outros, depois.
+const ARQUIVOS = { leo: 'leonardo', ric: 'ricardo', bia: 'beatriz', lic: 'licia' }, MODELOS = {}, baixando = {};
+const CLASSICO = /classico/i.test(location.search);
+function carregarModelo(id) {
+  if (CLASSICO || !ARQUIVOS[id]) return Promise.resolve(false);
+  return (baixando[id] ??= new GLTFLoader().loadAsync(`modelos/${ARQUIVOS[id]}.glb`).then(
+    g => { MODELOS[id] = g.scene; return true; },
+    e => { console.warn('Modelo não carregado:', id, e); delete baixando[id]; return false; }));
+}
+const daTurma = Promise.all(Object.keys(ARQUIVOS).filter(id => config.turma[id]).map(carregarModelo));
 const recordes = ler('recordes', { voltas: 0, melhor: {}, perto: null, aces: [], putt: 0, bandeira: null });
 const Q = { // o que muda com os gráficos
   alto: { malha: 512, mascara: 4096, pr: 2, sombra: 2048, tufos: 11000, reflexo: 0.6, aniso: 4 },
@@ -2362,10 +2374,25 @@ const PERSONAGENS = [
 ];
 const CORES_BOLA = { leo: 0x5fa8ff, ric: 0xffffff, bia: 0xff8fc4, lic: 0xffc24a };
 const personagem = id => PERSONAGENS.find(p => p.id === id) || PERSONAGENS[1];
-// Como o buildCharacter do tênis (Miniatura Vinyl Premium), com luva branca na mão esquerda e bermuda de golfe
-function montarPersonagem(def) {
-  const root = new THREE.Group(), s = def.height / 2.04, body = grp(root);
-  body.scale.setScalar(s);
+// Personagem do Blender: malha única com as mesmas juntas do boneco por código. O rosto, que muda de expressão, é montado aqui.
+const BALDE = { pele: 'skin', tecido: 'cloth', cabelo: 'hair', brilho: 'gloss', metal: 'gloss' };
+function corpoModelo(def) {
+  const corpo = new THREE.Group(), j = {};
+  corpo.add(MODELOS[def.id]);
+  corpo.traverse(o => {
+    if (o.isBone) j[o.name] = o;
+    if (o.isSkinnedMesh) { o.material = CHAR_MATS[BALDE[o.material.name]]; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; }
+  });
+  const faceRig = buildFace3D(j.head, def);
+  if (def.style === 'swoopGray') { // lentes dos óculos (a armação vem no modelo)
+    const lente = new THREE.MeshBasicMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.1, depthWrite: false });
+    for (const sx of [-1, 1]) { const l = new THREE.Mesh(new THREE.CircleGeometry(0.06, 20), lente); l.position.set(sx * 0.094, 0.298, 0.256); l.rotation.y = sx * 0.12; j.head.add(l); }
+  }
+  return { corpo, j, faceRig };
+}
+// Boneco por código, como o buildCharacter do tênis (Miniatura Vinyl Premium), com luva branca na mão esquerda e bermuda de golfe
+function corpoClassico(def) {
+  const body = new THREE.Group();
   const M = {
     skin: charMat('skin', def.skin), skinDark: charMat('skin', tintHex(def.skin, -0.09)),
     shirt: charMat('cloth', def.shirt), shorts: charMat('cloth', def.shorts),
@@ -2439,7 +2466,18 @@ function montarPersonagem(def) {
     buildSneaker(kn, def, M);
     j[lado + 'Hip'] = hp; j[lado + 'Knee'] = kn;
   }
-  bakeCharByBucket(root);
+  bakeCharByBucket(body);
+  return { corpo: body, j, faceRig };
+}
+function vestir(f) { // põe o corpo no personagem; de novo, quando o modelo chega com ele já em cena (a pose vem no quadro seguinte)
+  if (f.corpo) f.body.remove(f.corpo);
+  f.modelo = !!MODELOS[f.def.id];
+  Object.assign(f, f.modelo ? corpoModelo(f.def) : corpoClassico(f.def));
+  f.body.add(f.corpo);
+}
+function montarPersonagem(def) {
+  const root = new THREE.Group(), s = def.height / 2.04, body = grp(root);
+  body.scale.setScalar(s);
   // o taco: a haste sai das mãos, e a cabeça muda com o tipo
   const taco = grp(body), aco = new THREE.MeshStandardMaterial({ color: 0xc9ced3, roughness: 0.25, metalness: 0.9 }), preto = plastic(0x17181b, 0.5);
   const haste = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.009, 1, 6).translate(0, -0.5, 0), aco), cabo = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.016, 0.3, 8), preto);
@@ -2447,15 +2485,32 @@ function montarPersonagem(def) {
   const cab = { ferro: grp(taco), madeira: grp(taco), putter: grp(taco) };
   box(cab.ferro, 0.03, 0.075, 0.12, aco, 0.004, 0.012, 0.045, 0.01); box(cab.madeira, 0.13, 0.08, 0.15, preto, -0.04, 0.015, 0.05, 0.035); box(cab.putter, 0.045, 0.04, 0.17, aco, 0, 0.008, 0.05, 0.01);
   root.visible = false; cena.add(root);
-  return { def, g: root, body, s, j, faceRig, blinkT: 1.5 + Math.random() * 3, blinkProg: 0, taco, haste, cab, humor: null, estado: 'parado', k: 0, t: 0, forca: 1, putt: false, zb: 0.9, p: [0, 0, 0, 0], fase: Math.random() * 9 };
+  const f = { def, g: root, body, s, blinkT: 1.5 + Math.random() * 3, blinkProg: 0, taco, haste, cab, humor: null, estado: 'parado', k: 0, t: 0, forca: 1, putt: false, zb: 0.9, p: [0, 0, 0, 0], fase: Math.random() * 9 };
+  vestir(f);
+  return f;
 }
+await Promise.race([daTurma, new Promise(r => setTimeout(r, 6000))]); // internet lenta: começa com o boneco por código e troca depois
 const figs = Object.fromEntries(PERSONAGENS.map(d => [d.id, montarPersonagem(d)]));
-const iv = new THREE.Matrix4(), va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), vd = new THREE.Vector3(), ve = new THREE.Vector3(), pega = new THREE.Vector3(), dirT = new THREE.Vector3(), mb = new THREE.Matrix4();
-function braco(f, lado, alvo) { // dois ossos: leva a mão até o cabo do taco
-  const sh = f.j[lado + 'Sh'], sx = lado === 'r' ? -1 : 1, L = CHAR_ARM_L;
-  va.copy(alvo).applyMatrix4(iv).sub(sh.position);
+daTurma.then(async () => {
+  for (const f of Object.values(figs)) if (await carregarModelo(f.def.id) && f.corpo !== MODELOS[f.def.id].parent) { vestir(f); sombraSuja = 3; }
+});
+const iv = new THREE.Matrix4(), va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), vd = new THREE.Vector3(), ve = new THREE.Vector3(), pega = new THREE.Vector3(), dirT = new THREE.Vector3(), faceT = new THREE.Vector3(), mb = new THREE.Matrix4();
+// A mão dos modelos é fechada em volta do cabo: direção e centro dele na mão esquerda, iguais a GIRO e PEGA de blender/turma.py
+const PUNHO = { cos: Math.cos(0.70), sen: Math.sin(0.70), x: -0.016, y: -0.054, z: 0.008 };
+const mMao = new THREE.Matrix4(), qMao = new THREE.Quaternion(), qPai = new THREE.Quaternion(), pMao = new THREE.Vector3(), eMao = [0, 1, 2].map(() => new THREE.Vector3());
+function virarMao(lado, alvo, dir, face) { // gira com o taco (face: para onde se bate) e devolve onde fica o punho
+  const [x, y, z] = eMao;
+  z.crossVectors(x.copy(face), dir);                                             // o outro lado do plano da mão
+  y.copy(dir).multiplyScalar(-PUNHO.cos).addScaledVector(z, -PUNHO.sen);
+  z.multiplyScalar(-PUNHO.cos).addScaledVector(dir, PUNHO.sen);
+  mMao.makeBasis(x, y, z);
+  return pMao.copy(alvo).addScaledVector(x, lado === 'r' ? PUNHO.x : -PUNHO.x).addScaledVector(y, -PUNHO.y).addScaledVector(z, -PUNHO.z);
+}
+function braco(f, lado, alvo, face) { // dois ossos: leva a mão até o cabo do taco
+  const sh = f.j[lado + 'Sh'], sx = lado === 'r' ? -1 : 1, L = CHAR_ARM_L, L2 = f.modelo ? L - 0.01 : L;
+  va.copy(f.modelo ? virarMao(lado, alvo, dirT, face) : alvo).applyMatrix4(iv).sub(sh.position);
   const d = clamp(va.length(), 0.08, 2 * L * 0.995); va.normalize();
-  const al = Math.acos(d / (2 * L));
+  const al = Math.acos(clamp((L * L + d * d - L2 * L2) / (2 * L * d), -1, 1));
   vb.set(sx * 0.75, -0.55, -0.35); vb.addScaledVector(va, -vb.dot(va)).normalize();
   vc.copy(va).multiplyScalar(Math.cos(al)).addScaledVector(vb, Math.sin(al));          // braço
   vd.copy(va).multiplyScalar(d).addScaledVector(vc, -L).normalize();                    // antebraço
@@ -2465,6 +2520,10 @@ function braco(f, lado, alvo) { // dois ossos: leva a mão até o cabo do taco
   mb.makeBasis(va.crossVectors(vb, ve), vb, ve);
   sh.quaternion.setFromRotationMatrix(mb);
   f.j[lado + 'El'].rotation.x = -Math.acos(cs);
+  if (f.modelo) { // a mão acompanha o taco, e o punho dobra
+    qPai.copy(sh.quaternion).multiply(f.j[lado + 'El'].quaternion).invert();
+    f.j[lado + 'Hand'].quaternion.copy(qPai).multiply(qMao.setFromRotationMatrix(mMao.premultiply(iv)));
+  }
 }
 const POSE = { ende: [0, 0, 0, 0], topo: [-2.3, -1.85, -0.55, -0.95], imp: [0.08, -0.04, 0.5, 0.12], fim: [2.45, 2.0, 0.95, 0.85] };
 function animarFigura(f, dt) {
@@ -2488,7 +2547,12 @@ function animarFigura(f, dt) {
     for (const [l, s] of [['r', -1], ['l', 1]]) { j[l + 'Sh'].rotation.set(w ? -2.9 : 0.1, 0, w ? s * 0.35 : s * 0.08); j[l + 'El'].rotation.x = w ? -0.3 : -0.2; j[l + 'Hip'].rotation.set(-0.2, 0, 0); j[l + 'Knee'].rotation.x = 0.38; }
     if (j.shortsR) { j.shortsR.rotation.copy(j.rHip.rotation); j.shortsL.rotation.copy(j.lHip.rotation); }
     f.body.updateMatrixWorld(true);
-    j.rHand.getWorldPosition(pega); f.body.worldToLocal(pega); f.taco.position.copy(pega); f.taco.rotation.set(w ? 2.4 : 0.15, 0, 0.3);
+    if (f.modelo) { // o taco fica na mão direita
+      j.lHand.quaternion.identity(); j.rHand.quaternion.identity(); j.rHand.updateWorldMatrix(true, false);
+      mMao.copy(f.body.matrixWorld).invert().multiply(j.rHand.matrixWorld);
+      f.taco.position.set(-PUNHO.x, PUNHO.y, PUNHO.z).applyMatrix4(mMao);
+      f.taco.quaternion.setFromRotationMatrix(mMao).multiply(qMao.setFromAxisAngle(va.set(1, 0, 0), -0.70));
+    } else { j.rHand.getWorldPosition(pega); f.body.worldToLocal(pega); f.taco.position.copy(pega); f.taco.rotation.set(w ? 2.4 : 0.15, 0, 0.3); }
   } else {
     const [th, ps, qd, tr] = P, incl = f.putt ? 0.62 : 0.42;
     j.hips.position.y = CHAR_HIPS_Y - 0.05 - 0.02 * Math.abs(qd); j.hips.rotation.set(incl * 0.38 * (1 - 0.55 * sstep(0.3, 1, qd)), qd, 0);
@@ -2503,10 +2567,10 @@ function animarFigura(f, dt) {
     dirT.set(Math.sin(ph), Math.cos(ph) * py, Math.cos(ph) * pz);
     f.taco.position.copy(pega);
     vb.copy(dirT).negate(); vc.set(Math.cos(ph), -Math.sin(ph) * py, -Math.sin(ph) * pz); vd.crossVectors(vc, vb); // x da cabeça aponta para onde se bate
-    mb.makeBasis(vc, vb, vd); f.taco.quaternion.setFromRotationMatrix(mb);
+    const face = faceT.copy(vc); mb.makeBasis(vc, vb, vd); f.taco.quaternion.setFromRotationMatrix(mb);
     f.haste.scale.y = L; for (const c of Object.values(f.cab)) c.position.y = -L;
     ve.copy(pega).addScaledVector(dirT, -0.055); const alvoE = ve.clone(); const alvoD = pega.clone().addScaledVector(dirT, 0.06);
-    braco(f, 'l', alvoE); braco(f, 'r', alvoD);
+    braco(f, 'l', alvoE, face); braco(f, 'r', alvoD, face);
   }
   updateCharFace(f, f.humor || 'normal', dt);
 }
@@ -3405,7 +3469,7 @@ function quadro(agora) {
 }
 aplicarHora(config.hora); redimensionar(); irMenu();
 atualizarCamera(0); cortar();
-if (location.hash === '#teste') window.golfe = { passo, get e() { return { estado, partida, jog, mira, med, jogada, vento, pino, B }; }, simular, resolver, BURACOS, TACOS, altura, superficie, sdf, renderer, cena, camera, cam, config, U, UT, acao, novaPartida, iniciarVez, iniciarBuraco, basePara, sol, ARVORES, set vista(v) { vista = v; }, set hora(h) { aplicarHora(h); }, gradiente, bater, PUTTER };
+if (location.hash === '#teste') window.golfe = { passo, get e() { return { estado, partida, jog, mira, med, jogada, vento, pino, B }; }, simular, resolver, BURACOS, TACOS, altura, superficie, sdf, renderer, cena, camera, cam, config, U, UT, acao, novaPartida, iniciarVez, iniciarBuraco, basePara, sol, ARVORES, figs, animarFigura, posicionarFigura, set vista(v) { vista = v; }, set hora(h) { aplicarHora(h); }, gradiente, bater, PUTTER };
 requestAnimationFrame(t => { ultimo = t; $('carregando').hidden = true; quadro(t); });
 </script>
 </body>
