@@ -39,6 +39,7 @@
   .bt:disabled { opacity: .4; cursor: default; }
   .bt.forte { background: var(--ouro); color: #1b1408; border-color: var(--ouro); font-weight: 700; }
   .bt.verde { background: var(--verde); color: #10190a; border-color: var(--verde); font-weight: 700; }
+  .bt.ativo { border-color: var(--azul); color: var(--azul); box-shadow: inset 0 0 0 1px var(--azul); }
   .bt.pequeno { padding: 5px 10px; font-size: 13px; }
   .bt-icone { background: none; border: 1px solid transparent; border-radius: 8px; padding: 6px 9px; font-size: 18px; line-height: 1; }
   .bt-icone:hover { border-color: var(--borda); }
@@ -148,6 +149,16 @@
   .nav .bt { flex: 1; padding: 6px 0; }
   .treinador { border-left: 3px solid var(--verde); }
   .treinador .tit { display: flex; align-items: center; gap: 6px; font-weight: 700; margin-bottom: 4px; }
+  .alerta-mate { margin-bottom: 8px; padding: 7px 10px; border-radius: 8px; background: rgba(227, 181, 91, .16); border: 1px solid var(--ouro); color: var(--texto); font-size: 13px; }
+  .guia-mate { margin-top: 6px; padding: 7px 9px; border-radius: 8px; background: var(--painel2); border-left: 3px solid var(--azul); font-size: 13px; }
+  .guia-mate .fase { font-weight: 700; color: var(--azul); margin-bottom: 2px; }
+  .filtros { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+  .filtros button { background: var(--painel); border: 1px solid var(--borda); border-radius: 99px; padding: 5px 11px; font-size: 13px; color: var(--fraco); }
+  .filtros button:hover { border-color: var(--ouro); color: var(--texto); }
+  .filtros button.sel { background: var(--ouro); border-color: var(--ouro); color: #1b1408; font-weight: 700; }
+  .legenda-rx { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; font-size: 12px; color: var(--fraco); }
+  .legenda-rx span { display: inline-flex; align-items: center; gap: 4px; }
+  .legenda-rx i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
   .linha-motor { font: 13px/1.4 ui-monospace, Consolas, monospace; color: var(--fraco); word-break: break-word; }
   .nota-grande { font: 700 22px ui-monospace, Consolas, monospace; }
   .comentario { font-size: 14px; min-height: 40px; }
@@ -1291,7 +1302,30 @@ const PROBLEMAS = [
     dica: 'O peão de f6 protege uma casa vital.', expl: 'A dama encosta no rei, protegida pelo peão de f6.' },
   { id: 'm1j', nivel: 1, tema: 'Mate em 1', titulo: 'Corredor, de pretas', fen: '3r2k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 1', sol: ['Rd1#'], tipo: 'mate',
     dica: 'O rei branco também está preso.', expl: 'Mate no corredor, agora com as pretas.' },
-  // Nível 2 — mate em 2
+  { id: 'm1k', nivel: 1, tema: 'Mate em 1', titulo: 'Mate Árabe', fen: '7k/R7/5N2/8/8/8/8/6K1 w - - 0 1', sol: ['Rh7#'], tipo: 'mate',
+    dica: 'O cavalo de f6 protege h7 e corta g8. Encoste a torre no rei.', expl: 'Torre e cavalo no canto: o cavalo protege a torre e fecha a única fuga (g8). É o Mate Árabe.' },
+  { id: 'm1l', nivel: 1, tema: 'Mate em 1', titulo: 'Mate da Ópera (padrão)', fen: '4kr2/5p2/8/6B1/8/8/8/3R2K1 w - - 0 1', sol: ['Rd8#'], tipo: 'mate',
+    dica: 'O bispo de g5 já vigia a diagonal até d8. Falta a torre.', expl: 'A torre dá mate protegida pelo bispo, que também impede o rei de fugir por e7.' },
+  // Nível 2A — mate em 2 direto (sem sacrifício)
+  { id: 'm2f', nivel: 2, direto: true, tema: 'Mate em 2 · Direto', titulo: 'Escada em dois lances', fen: '8/5k2/R7/8/8/8/1R6/6K1 w - - 0 1', sol: ['Rb7+', 'Kg8', 'Ra8#'], tipo: 'mate',
+    dica: 'Uma torre já corta a 6ª fileira. Empurre o rei para a última fileira com a outra.', expl: 'Primeiro empurre o rei para a borda com xeque na 7ª fileira; depois finalize na 8ª.' },
+  { id: 'm2g', nivel: 2, direto: true, tema: 'Mate em 2 · Direto', titulo: 'Traga o rei para fechar', fen: '7k/3Q4/8/6K1/8/8/8/8 w - - 0 1', sol: ['Kg6|Kf6', 'Kg8', 'Qg7#|Qd8#|Qe8#'], tipo: 'mate',
+    dica: 'Nem sempre o primeiro lance é xeque! Aproxime o seu rei sem afogar o rei preto.', expl: 'Um lance silencioso com o rei fecha as saídas; o rei preto só tem g8 e leva mate no lance seguinte.' },
+  { id: 'm2h', nivel: 2, direto: true, tema: 'Mate em 2 · Direto', titulo: 'Ameaça na diagonal', fen: '5rk1/5p1p/6p1/6Q1/8/8/1B3PPP/6K1 w - - 0 1', sol: ['Qf6', 'Re8', 'Qg7#|Qh8#'], tipo: 'mate',
+    dica: 'O bispo de b2 aponta para g7 e h8. Coloque a dama nessa mesma diagonal sem dar xeque.', expl: 'Qf6 cria uma ameaça dupla de mate em g7 e h8 que as pretas não conseguem defender.' },
+  { id: 'm2i', nivel: 2, direto: true, tema: 'Mate em 2 · Direto', titulo: 'Eliminar o defensor', fen: '4r1k1/5ppp/8/8/q7/8/4RPPP/4R1K1 w - - 0 1', sol: ['Rxe8+', 'Qxe8', 'Rxe8#'], tipo: 'mate',
+    dica: 'Duas torres apontam para e8. Troque a primeira para quebrar a defesa do corredor.', expl: 'Com duas torres na coluna aberta, a primeira elimina a torre defensora e a segunda dá mate no corredor.' },
+  { id: 'm2j', nivel: 2, direto: true, tema: 'Mate em 2 · Direto', titulo: 'Mate Árabe em 2', fen: '5bk1/R7/8/7N/8/8/6PP/6K1 w - - 0 1', sol: ['Nf6+', 'Kh8', 'Rh7#'], tipo: 'mate',
+    dica: 'Use o cavalo para empurrar o rei preto para o canto h8, onde o Mate Árabe fica pronto.', expl: 'Nf6+ força o rei para o canto h8; em seguida a torre entra em h7 apoiada pelo cavalo.' },
+  { id: 'm2k', nivel: 2, direto: true, tema: 'Mate em 2 · Direto', titulo: 'Dama e cavalo no canto', fen: '6rk/5p1p/6p1/5N2/8/2Q5/5PPP/6K1 w - - 0 1', sol: ['Qf6+', 'Rg7', 'Qxg7#'], tipo: 'mate',
+    dica: 'A diagonal grande está aberta e o cavalo já protege g7. Dê xeque com a dama.', expl: 'Qf6+ força a torre a bloquear em g7, onde a dama captura protegida pelo cavalo.' },
+  { id: 'm2l', nivel: 2, direto: true, tema: 'Mate em 2 · Direto', titulo: 'Bispo e torre no corredor', fen: '7k/5p1p/8/6B1/8/8/1R3PPP/6K1 w - - 0 1', sol: ['Bf6+', 'Kg8', 'Rb8#'], tipo: 'mate',
+    dica: 'Empurre o rei para g8 com o bispo — da nova casa ele também cortará g7.', expl: 'Bf6+ tira o rei do canto e fecha g7; depois Rb8# completa o mate no corredor.' },
+  { id: 'm2m', nivel: 2, direto: true, tema: 'Mate em 2 · Direto', titulo: 'Fechando a rede com o peão', fen: '6k1/5p1p/6pQ/5P2/8/7P/5PP1/6K1 w - - 0 1', sol: ['f6', 'Kh8', 'Qg7#'], tipo: 'mate',
+    dica: 'A dama já está perto do rei. Qual lance silencioso protege a casa g7?', expl: 'O avanço f6 prepara o beijo da morte em g7 sem dar tempo de defesa às pretas.' },
+  { id: 'm2n', nivel: 2, direto: true, tema: 'Mate em 2 · Direto', titulo: 'Xeque e captura no corredor', fen: '6k1/5p1p/2b3p1/8/5Q2/8/1B3PPP/6K1 w - - 0 1', sol: ['Qb8+', 'Be8', 'Qxe8#'], tipo: 'mate',
+    dica: 'O bispo de b2 já fecha as casas escuras em volta do rei. Dê xeque na oitava fileira.', expl: 'Qb8+ força o bispo preto a voltar para e8, onde a dama captura com mate.' },
+  // Nível 2B — mate em 2 (sacrifícios e padrões clássicos)
   { id: 'm2a', nivel: 2, tema: 'Mate em 2', titulo: 'O Mate de Philidor', fen: '4r2k/6pp/7N/3Q4/8/8/8/6K1 w - - 0 1', sol: ['Qg8+', 'Rxg8', 'Nf7#'], tipo: 'mate',
     dica: 'Ofereça a dama numa casa que só a torre pode capturar.', expl: 'A dama se entrega em g8; a torre captura e tranca o próprio rei, e o cavalo dá o mate sufocado.' },
   { id: 'm2b', nivel: 2, tema: 'Mate em 2', titulo: 'Morphy na Ópera', jogo: 'opera', ate: 30, sol: ['Qb8+', 'Nxb8', 'Rd8#'], tipo: 'mate',
@@ -1373,19 +1407,21 @@ const LICOES = [
       texto: 'Antes de capturar, veja se a peça está <b>defendida</b>. Se estiver, o outro lado captura de volta. Capturar um peão defendido com a dama perde a dama.' },
   ] },
   { id: 'xeque', nivel: 'Iniciante', titulo: 'Xeque e xeque-mate', etapas: [
-    { tipo: 'texto', fen: '4k3/8/8/8/8/8/8/4R1K1 w - - 0 1', titulo: 'Xeque', setas: ['e1e8'],
-      texto: 'Quando o rei está atacado, ele está em <b>xeque</b>. Quem está em xeque tem de se livrar dele no lance seguinte.' },
+    { tipo: 'texto', fen: '4k3/8/8/8/8/8/8/4R1K1 w - - 0 1', titulo: 'Xeque', setas: ['e1e8'], raioX: 1,
+      texto: 'Quando o rei está atacado, ele está em <b>xeque</b>. Quem está em xeque tem de se livrar dele no lance seguinte. Veja no tabuleiro o <b>Raio-X</b>: casas em verde são fugas livres; em vermelho, casas controladas pelas suas peças.' },
     { tipo: 'lance', titulo: 'Dê xeque', fen: '4k3/8/8/8/8/8/8/R5K1 w - - 0 1', aceitar: 'xeque', texto: 'Dê xeque no rei preto com a torre.' },
     { tipo: 'texto', fen: '4k3/8/8/8/8/8/3n4/r3K2R w - - 0 1', titulo: 'Três jeitos de sair do xeque',
       texto: 'Para sair do xeque: <b>fugir</b> com o rei, <b>bloquear</b> com outra peça ou <b>capturar</b> a peça que dá xeque. Se nenhum dos três der certo, é <b>xeque-mate</b> e a partida acaba.' },
     { tipo: 'lance', titulo: 'Fuja do xeque', fen: '4k3/8/8/8/8/8/8/r5K1 w - - 0 1', aceitar: 'qualquer', texto: 'Seu rei está em xeque pela torre. Fuja.' },
     { tipo: 'lance', titulo: 'Capture quem dá xeque', fen: '4k3/8/8/8/8/8/6q1/5RK1 w - - 0 1', aceitar: ['Kxg2'], texto: 'A dama preta deu xeque encostada no seu rei, e está sem defesa. Capture-a.' },
-    { tipo: 'problema', id: 'm1a' },
-    { tipo: 'problema', id: 'm1b' },
-    { tipo: 'problema', id: 'm1f' },
-    { tipo: 'texto', fen: '7k/5Q2/6K1/8/8/8/8/8 b - - 0 1', titulo: 'Afogamento',
-      texto: 'Se quem joga <b>não está em xeque</b> mas <b>não tem nenhum lance legal</b>, é <b>afogamento</b>: a partida empata. Cuidado quando estiver ganhando!' },
-    { tipo: 'lance', titulo: 'Mate, sem afogar', fen: '7k/8/6K1/8/8/8/5Q2/8 w - - 0 1', aceitar: 'mate', texto: 'Dê mate em um lance. Vários lances da dama afogam o rei preto: escolha bem.' },
+    { tipo: 'texto', fen: '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', titulo: 'Enxergando o mate pelo Raio-X', raioX: 1, setas: ['a1a8'],
+      texto: 'Antes de procurar o mate, olhe as 8 casas em volta do rei inimigo: aqui, os próprios peões dele bloqueiam a 7ª fileira (cinza) e só <b>f8</b> e <b>h8</b> estão livres (verde). Um único lance na 8ª fileira fecha tudo!' },
+    { tipo: 'problema', id: 'm1a', raioX: true },
+    { tipo: 'problema', id: 'm1b', raioX: true },
+    { tipo: 'problema', id: 'm1f', raioX: true },
+    { tipo: 'texto', fen: '7k/5Q2/6K1/8/8/8/8/8 b - - 0 1', titulo: 'Afogamento', raioX: 1,
+      texto: 'Se quem joga <b>não está em xeque</b> mas <b>não tem nenhum lance legal</b> (todas as casas em vermelho!), é <b>afogamento</b>: a partida empata. Cuidado quando estiver ganhando!' },
+    { tipo: 'lance', titulo: 'Mate, sem afogar', fen: '7k/8/6K1/8/8/8/5Q2/8 w - - 0 1', aceitar: 'mate', raioX: 1, texto: 'Dê mate em um lance. Repare nas casas de fuga em verde: vários lances da dama afogam o rei preto — escolha um que dê xeque e feche todas as saídas.' },
   ] },
   { id: 'especiais', nivel: 'Iniciante', titulo: 'Lances especiais', etapas: [
     { tipo: 'texto', fen: 'r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1', titulo: 'O roque', setas: ['e1g1', 'h1f1'],
@@ -1421,23 +1457,79 @@ const LICOES = [
       texto: 'No <b>ataque descoberto</b>, uma peça sai da frente de outra e as duas atacam ao mesmo tempo.' },
     { tipo: 'problema', id: 't5' },
     { tipo: 'problema', id: 'm1c' },
+  ] },
+  { id: 'mates', nivel: 'Intermediário', titulo: 'Mates básicos guiados', etapas: [
+    { tipo: 'texto', fen: '8/8/4k3/1R6/R7/8/8/6K1 w - - 0 1', titulo: '1. Escada com duas torres', caixa: 1, setas: ['a4a6'],
+      texto: 'O mate mais fácil do xadrez: <b>duas torres</b> trabalham em degraus. Uma segura a fileira de baixo (formando a caixa azul) e a outra dá xeque na fileira do rei, empurrando-o até a borda. Nem precisa do seu rei!' },
+    { tipo: 'lance', titulo: 'Suba um degrau da escada', fen: '8/8/4k3/1R6/R7/8/8/6K1 w - - 0 1', aceitar: ['Ra6+'], caixa: 1, raioX: 1,
+      texto: 'A torre de <b>b5</b> já corta a 5ª fileira. Empurre o rei preto para a 7ª fileira dando xeque com a torre de <b>a4</b>.' },
+    { tipo: 'vencer', titulo: 'Prática: Mate da escada', fen: '8/8/8/4k3/8/8/8/RR4K1 w - - 0 1', objetivo: 'mate', limite: 20, guia: 'escada', caixa: 1,
+      texto: 'Empurre o rei preto até a borda alternando as duas torres. Se o rei encostar numa torre, leve-a para a outra ponta da fileira.' },
+    { tipo: 'texto', fen: '8/8/8/4k3/8/8/8/3QK3 w - - 0 1', titulo: '2. Dama e rei (Método da Caixa)', caixa: 1, setas: ['d1d3'],
+      texto: 'Com uma <b>dama</b>, pense em 3 passos: <b>1)</b> leve a dama a um <b>salto de cavalo</b> do rei inimigo para encolher a caixa azul sem dar xeques; <b>2)</b> quando ele encostar na borda, pare a dama (deixando 2 casas para não afogar) e <b>traga seu rei</b>; <b>3)</b> dê o beijo da morte.' },
+    { tipo: 'lance', titulo: 'Passo 1: Encolha a caixa', fen: '8/8/8/4k3/8/8/8/3QK3 w - - 0 1', aceitar: ['Qd3', 'Qf3', 'Qd7'], caixa: 1,
+      texto: 'Coloque a dama a um salto de cavalo do rei preto (por exemplo, em <b>d3</b>) para prendê-lo numa caixa menor.' },
+    { tipo: 'lance', titulo: 'Passo 2: Traga o rei sem afogar', fen: '7k/4Q3/8/6K1/8/8/8/8 w - - 0 1', aceitar: ['Kg6', 'Kf6'], caixa: 1, raioX: 1,
+      texto: 'A dama em e7 já prendeu o rei preto na última fileira (com 2 casas livres, sem afogar). Agora <b>aproxime o seu rei</b> para preparar o mate no lance seguinte.' },
+    { tipo: 'vencer', titulo: 'Prática: Mate com a dama', fen: '8/8/8/4k3/8/8/8/3QK3 w - - 0 1', objetivo: 'mate', limite: 25, guia: 'dama', caixa: 1,
+      texto: 'Aplique os 3 passos (encolher a caixa → trazer o rei → mate). Use a Dica ou o Raio-X se travar.' },
+    { tipo: 'texto', fen: '8/8/8/4k3/8/8/8/R3K3 w - - 0 1', titulo: '3. Torre e rei (Oposição)', caixa: 1, setas: ['a1a4'],
+      texto: 'Com uma <b>torre</b> só, o seu rei precisa ajudar. <b>1)</b> Corte o rei inimigo numa fileira com a torre; <b>2)</b> aproxime o seu rei até ficarem <b>frente a frente (oposição)</b>; <b>3)</b> dê xeque com a torre para empurrá-lo para trás.' },
+    { tipo: 'lance', titulo: 'Reis em oposição: empurre!', fen: '8/8/4k3/8/4K3/8/8/R7 w - - 0 1', aceitar: ['Ra6+'], caixa: 1, raioX: 1,
+      texto: 'Seu rei em e4 já bloqueia as casas d5, e5 e f5 (em vermelho). Os reis estão em <b>oposição</b>! Dê xeque na 6ª fileira com a torre para forçar o rei preto a recuar.' },
+    { tipo: 'vencer', titulo: 'Prática: Mate com a torre', fen: '8/8/8/4k3/8/8/8/R3K3 w - - 0 1', objetivo: 'mate', limite: 40, guia: 'torre', caixa: 1,
+      texto: 'Corte o rei, busque a oposição e empurre até a borda. O guia abaixo acompanha cada fase.' },
+  ] },
+  { id: 'padroes_mate', nivel: 'Intermediário', titulo: 'Padrões de mate', etapas: [
+    { tipo: 'texto', fen: '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', titulo: '1. Mate no corredor', raioX: 1, setas: ['a1a8'],
+      texto: 'Aprender a dar mate fica muito mais fácil quando você memoriza <b>desenhos prontos</b>. O primeiro é o <b>corredor</b>: o rei fica preso atrás dos próprios peões na última fileira e leva mate de torre ou dama.' },
+    { tipo: 'problema', id: 'm1a', raioX: true },
+    { tipo: 'problema', id: 'm2i' },
+    { tipo: 'texto', fen: '6k1/5p2/5PpQ/8/8/8/8/6K1 w - - 0 1', titulo: '2. O beijo da morte', raioX: 1, setas: ['h6g7', 'f6g7'],
+      texto: 'A dama encosta diretamente no rei adversário, <b>protegida por outra peça</b> (rei, peão, bispo ou cavalo). Sozinha, ela seria capturada; apoiada, fecha todas as casas ao redor.' },
+    { tipo: 'problema', id: 'm1i', raioX: true },
+    { tipo: 'problema', id: 'm2m' },
+    { tipo: 'texto', fen: '7k/R7/5N2/8/8/8/8/6K1 w - - 0 1', titulo: '3. Mate Árabe (Torre + Cavalo)', raioX: 1, setas: ['a7h7', 'f6g8'],
+      texto: 'Um dos padrões mais antigos do xadrez: com o rei inimigo no canto, o <b>cavalo</b> a duas diagonais de distância protege a <b>torre</b> que encosta no rei e ainda fecha a única casa de fuga.' },
+    { tipo: 'problema', id: 'm1k', raioX: true },
+    { tipo: 'problema', id: 'm2j' },
+    { tipo: 'texto', fen: '4kr2/5p2/8/6B1/8/8/8/3R2K1 w - - 0 1', titulo: '4. Torre + Bispo (Mate da Ópera)', raioX: 1, setas: ['d1d8', 'g5d8'],
+      texto: 'A torre invade a última fileira enquanto um <b>bispo</b> a protege de longe e corta a diagonal de fuga do rei.' },
+    { tipo: 'problema', id: 'm1l', raioX: true },
+    { tipo: 'problema', id: 'm2l' },
+    { tipo: 'texto', fen: '6rk/6pp/8/4N3/8/8/8/6K1 w - - 0 1', titulo: '5. Mate Sufocado', raioX: 1, setas: ['e5f7'],
+      texto: 'Quando o rei está completamente cercado pelas próprias peças (todas as fugas bloqueadas), só o <b>cavalo</b> consegue pular por cima e dar mate sozinho!' },
+    { tipo: 'problema', id: 'm1c', raioX: true },
     { tipo: 'problema', id: 'm2a' },
   ] },
-  { id: 'mates', nivel: 'Intermediário', titulo: 'Mates básicos', etapas: [
-    { tipo: 'texto', fen: '8/8/8/4k3/8/8/8/3QK3 w - - 0 1', titulo: 'Dama e rei contra rei',
-      texto: 'Com a dama, encurrale o rei: ela anda a um lance de cavalo de distância dele, diminuindo a caixa. Quando ele estiver na borda, traga o seu rei e dê mate. Cuidado com o afogamento!' },
-    { tipo: 'vencer', titulo: 'Mate com a dama', fen: '8/8/8/4k3/8/8/8/3QK3 w - - 0 1', objetivo: 'mate', limite: 25, texto: 'Dê mate em até 25 lances.' },
-    { tipo: 'texto', fen: '8/8/8/4k3/8/8/8/R3K3 w - - 0 1', titulo: 'Torre e rei contra rei',
-      texto: 'Com a torre é mais lento: ela corta o rei numa fileira ou coluna, e o seu rei ajuda a empurrar. Quando os reis ficam frente a frente, a torre dá xeque e o rei inimigo recua.' },
-    { tipo: 'vencer', titulo: 'Mate com a torre', fen: '8/8/8/4k3/8/8/8/R3K3 w - - 0 1', objetivo: 'mate', limite: 40, texto: 'Dê mate em até 40 lances.' },
+  { id: 'mate_em_2', nivel: 'Intermediário', titulo: 'Como achar mates em 2', etapas: [
+    { tipo: 'texto', fen: '5bk1/R7/8/7N/8/8/6PP/6K1 w - - 0 1', titulo: 'O método em 3 perguntas', raioX: 1,
+      texto: 'Para achar mates em 2 sem chutar: <b>1)</b> Olhe as fugas do rei (Raio-X); <b>2)</b> Teste os <b>xeques forçados</b> (que dão pouca ou nenhuma escolha); <b>3)</b> Se nenhum xeque funcionar, procure um <b>lance silencioso</b> que feche a fuga ou ameace mate inevitável.' },
+    { tipo: 'texto', fen: '6rk/5p1p/6p1/5N2/8/2Q5/5PPP/6K1 w - - 0 1', titulo: 'Mecanismo 1: Xeque forçado + Mate', raioX: 1, setas: ['c3f6', 'f6g7'],
+      texto: 'O jeito mais direto: seu primeiro lance dá xeque e obriga o rei (ou uma peça dele) a ir exatamente para a casa onde o mate fica pronto.' },
+    { tipo: 'problema', id: 'm2f' },
+    { tipo: 'problema', id: 'm2k' },
+    { tipo: 'problema', id: 'm2n' },
+    { tipo: 'texto', fen: '5rk1/5p1p/6p1/6Q1/8/8/1B3PPP/6K1 w - - 0 1', titulo: 'Mecanismo 2: Lance silencioso', raioX: 1, setas: ['g5f6', 'b2g7'],
+      texto: 'Muitos iniciantes só olham xeques e perdem os mates mais fáceis! Às vezes o melhor primeiro lance <b>não dá xeque</b>: ele apenas fecha a saída ou cria uma ameaça de mate que o adversário não consegue parar.' },
+    { tipo: 'problema', id: 'm2g' },
+    { tipo: 'problema', id: 'm2h' },
+    { tipo: 'texto', fen: '4r1k1/5ppp/8/8/q7/8/4RPPP/4R1K1 w - - 0 1', titulo: 'Mecanismo 3: Eliminar ou desviar o defensor', setas: ['e2e8', 'e1e8'],
+      texto: 'Se uma única peça inimiga está segurando a casa do mate, <b>capture-a ou desvie-a</b>! Essa é a porta de entrada para entender sacrifícios de mate.' },
+    { tipo: 'problema', id: 'm2i' },
+    { tipo: 'problema', id: 'm2b' },
+    { tipo: 'texto', fen: '5rk1/4Nppp/8/7Q/8/3R4/5PPP/6K1 w - - 0 1', titulo: 'Mecanismo 4: Abrir linhas com sacrifício', raioX: 1, setas: ['h5h7', 'd3h3'],
+      texto: 'Quando o rei adversário se esconde atrás de um peão ou peça e você tem outra peça pronta para entrar, sacrificar até a <b>dama</b> vale a pena — porque depois do mate o material não importa mais!' },
+    { tipo: 'problema', id: 'm2e' },
+    { tipo: 'problema', id: 'm2d' },
   ] },
   { id: 'finais', nivel: 'Avançado', titulo: 'Finais essenciais', etapas: [
     { tipo: 'texto', fen: '4k3/8/4K3/4P3/8/8/8/8 w - - 0 1', titulo: 'Oposição',
       texto: 'Com rei e peão contra rei, o rei vai <b>na frente</b> do peão. Se o seu rei chega à sexta fileira na frente do peão, a vitória é certa (menos com peão de torre).' },
-    { tipo: 'vencer', titulo: 'Promova o peão', fen: '4k3/8/4K3/4P3/8/8/8/8 w - - 0 1', objetivo: 'promover', limite: 15, texto: 'Promova o peão sem deixar o rei preto capturá-lo e sem afogar.' },
+    { tipo: 'vencer', titulo: 'Promova o peão', fen: '4k3/8/4K3/4P3/8/8/8/8 w - - 0 1', objetivo: 'promover', limite: 15, guia: 'oposicao', texto: 'Promova o peão sem deixar o rei preto capturá-lo e sem afogar.' },
     { tipo: 'texto', fen: '1K6/1P1k4/8/8/8/8/r7/2R5 w - - 0 1', titulo: 'A posição de Lucena',
       texto: 'O final de torre mais importante. O rei branco precisa sair da frente do peão, mas a torre preta dá xeques pelo lado. A solução é <b>construir a ponte</b>: afaste o rei preto com um xeque (Rd1+), leve a torre para a quarta fileira (Rd4) e, quando os xeques vierem, a torre bloqueia.' },
-    { tipo: 'vencer', titulo: 'Construa a ponte', fen: '1K6/1P1k4/8/8/8/8/r7/2R5 w - - 0 1', objetivo: 'promover', limite: 20, texto: 'Promova o peão sem perdê-lo.' },
+    { tipo: 'vencer', titulo: 'Construa a ponte', fen: '1K6/1P1k4/8/8/8/8/r7/2R5 w - - 0 1', objetivo: 'promover', limite: 20, guia: 'lucena', texto: 'Promova o peão sem perdê-lo.' },
   ] },
   { id: 'estrategia', nivel: 'Avançado', titulo: 'Estratégia', etapas: [
     { tipo: 'texto', fen: '6k1/5ppp/8/3P4/8/8/5PPP/6K1 w - - 0 1', titulo: 'Peão passado',
@@ -1815,12 +1907,164 @@ function pvSan(fen, pv, max = 8) {
   return r.join(' ');
 }
 
+// ---------------------------------------------------------------- Auxílio visual de mate (Raio-X, Caixa, Refutação e Guia)
+function analisarFugas(pos, corRei) {
+  const k = pos.rei[corRei];
+  const res = { k, livres: [], atacadas: [], bloqueadas: [] };
+  if (k < 0) return res;
+  const orig = pos.b[k];
+  pos.b[k] = 0; // Remove temporariamente o rei para raios através dele contarem
+  for (const d of X.D_REI) {
+    const s = k + d;
+    if (s & 0x88) continue;
+    const p = pos.b[s];
+    if (p && (p >> 3) === corRei) res.bloqueadas.push(s);
+    else if (pos.atacada(s, corRei ^ 1)) res.atacadas.push(s);
+    else res.livres.push(s);
+  }
+  pos.b[k] = orig;
+  return res;
+}
+
+function calcularCaixa(pos, corRei) {
+  const k = pos.rei[corRei];
+  if (k < 0) return null;
+  const kf = k & 7, kr = k >> 4, atacante = corRei ^ 1;
+  let minF = 0, maxF = 7, minR = 0, maxR = 7, cortou = false;
+  for (let s = 0; s < 128; s++) {
+    if (s & 0x88) { s += 7; continue; }
+    const p = pos.b[s];
+    if (!p || (p >> 3) !== atacante) continue;
+    const t = p & 7;
+    if (t !== TORRE && t !== DAMA) continue;
+    const pf = s & 7, pr = s >> 4;
+    // Se a peça está encostada no rei inimigo e sem defesa, ela não forma barreira segura
+    const adj = Math.abs(pf - kf) <= 1 && Math.abs(pr - kr) <= 1;
+    if (adj && !pos.atacada(s, atacante)) continue;
+    if (pr < kr && pr + 1 > minR) { minR = pr + 1; cortou = true; }
+    if (pr > kr && pr - 1 < maxR) { maxR = pr - 1; cortou = true; }
+    if (pf < kf && pf + 1 > minF) { minF = pf + 1; cortou = true; }
+    if (pf > kf && pf - 1 < maxF) { maxF = pf - 1; cortou = true; }
+  }
+  if (!cortou) return { minF: 0, maxF: 7, minR: 0, maxR: 7, area: 64 };
+  return { minF, maxF, minR, maxR, area: (maxF - minF + 1) * (maxR - minR + 1) };
+}
+
+function nomePecaCap(t) {
+  return (ART[t] === 'a' ? 'A ' : 'O ') + NOME_PECA[t];
+}
+
+// Explica por que uma tentativa falhou (fuga do rei, captura, bloqueio ou afogamento)
+function explicarErroMate(posAntes, m, pr, restantes) {
+  const san = notar(posAntes.san(m));
+  const p2 = posAntes.clonar(); p2.fazer(m);
+  const sit = p2.situacao();
+  if (sit && sit.fim === 'afogado') {
+    return { texto: `❌ <b>${esc(san)}</b> afoga o rei adversário! Ele não está em xeque, mas ficou sem lances legais — empate.`, setas: [], ativarRaioX: true };
+  }
+  const z = para(m), tMov = p2.b[z] & 7, corDef = p2.lado;
+  const leg = p2.legais();
+  const cap = leg.find(r => para(r) === z);
+  const fuga = leg.find(r => (p2.b[de(r)] & 7) === REI);
+
+  if (pr && pr.tipo === 'mate' && restantes === 1) {
+    if (!p2.emXeque()) {
+      return { texto: `❌ <b>${esc(san)}</b> não dá xeque. Para dar mate em 1, é preciso atacar o rei e cortar todas as fugas.`, setas: [], ativarRaioX: true };
+    }
+    if (cap) {
+      const ct = p2.b[de(cap)] & 7;
+      return { texto: `❌ <b>${esc(san)}</b> não é mate: ${nomePecaCap(ct).toLowerCase()} de ${nomeCasa(de(cap))} captura ${peca(tMov)} em ${nomeCasa(z)}!`, setas: [{ de: de(cap), para: z, cor: '#d9534f' }], ativarRaioX: false };
+    }
+    if (fuga) {
+      return { texto: `❌ <b>${esc(san)}</b> não é mate: o rei escapa para <b>${nomeCasa(para(fuga))}</b>!`, setas: [{ de: de(fuga), para: para(fuga), cor: '#d9534f' }], ativarRaioX: true };
+    }
+    if (leg.length) {
+      const bl = leg[0], bt = p2.b[de(bl)] & 7;
+      return { texto: `❌ <b>${esc(san)}</b> não é mate: ${nomePecaCap(bt).toLowerCase()} bloqueia o xeque em <b>${nomeCasa(para(bl))}</b>!`, setas: [{ de: de(bl), para: para(bl), cor: '#d9534f' }], ativarRaioX: false };
+    }
+  }
+
+  // Mate em 2+ ou tática
+  if (cap) {
+    const ct = p2.b[de(cap)] & 7;
+    const def = p2.atacantes(z, corDef ^ 1).length > 0;
+    if (X.VALOR[tMov] >= 300 && (!def || X.VALOR[ct] < X.VALOR[tMov])) {
+      return { texto: `❌ <b>${esc(san)}</b> perde material: ${nomePecaCap(ct).toLowerCase()} de ${nomeCasa(de(cap))} captura ${peca(tMov)} em ${nomeCasa(z)}.`, setas: [{ de: de(cap), para: z, cor: '#d9534f' }], ativarRaioX: false };
+    }
+  }
+  if (p2.emXeque()) {
+    if (cap) {
+      const ct = p2.b[de(cap)] & 7;
+      return { texto: `❌ Com <b>${esc(san)}</b>, ${nomePecaCap(ct).toLowerCase()} captura em ${nomeCasa(z)} e o ataque perde força.`, setas: [{ de: de(cap), para: z, cor: '#d9534f' }], ativarRaioX: false };
+    }
+    if (fuga) {
+      return { texto: `❌ Com <b>${esc(san)}</b>, o rei escapa para <b>${nomeCasa(para(fuga))}</b> e evita o mate.`, setas: [{ de: de(fuga), para: para(fuga), cor: '#d9534f' }], ativarRaioX: pr && pr.tipo === 'mate' };
+    }
+    if (leg.length) {
+      const bl = leg[0], bt = p2.b[de(bl)] & 7;
+      return { texto: `❌ Com <b>${esc(san)}</b>, ${nomePecaCap(bt).toLowerCase()} bloqueia em <b>${nomeCasa(para(bl))}</b> e o adversário se defende.`, setas: [{ de: de(bl), para: para(bl), cor: '#d9534f' }], ativarRaioX: false };
+    }
+  }
+  if (pr && pr.tipo === 'mate') {
+    const contraXq = leg.find(r => { p2.fazer(r); const x = p2.emXeque(); p2.desfazer(); return x; });
+    if (contraXq) {
+      return { texto: `❌ <b>${esc(san)}</b> é lento: o adversário reage com xeque (<b>${esc(notar(p2.san(contraXq)))}</b>)!`, setas: [{ de: de(contraXq), para: para(contraXq), cor: '#d9534f' }], ativarRaioX: false };
+    }
+    const fg = analisarFugas(p2, corDef);
+    if (fg.livres.length) {
+      return { texto: `❌ <b>${esc(san)}</b> não força o mate: o rei ainda tem saída (${fg.livres.map(nomeCasa).join(', ')}).`, setas: [], ativarRaioX: true };
+    }
+    return { texto: `❌ <b>${esc(san)}</b> não força o mate na quantidade de lances. Procure um lance mais direto.`, setas: [], ativarRaioX: true };
+  }
+  return { texto: `❌ <b>${esc(san)}</b> não é o melhor lance. Observe as peças sem defesa e os xeques.`, setas: [], ativarRaioX: false };
+}
+
+// Guia de fase em tempo real para os exercícios de mate básico e finais
+function guiaMateBasico(pos, ladoH, tipo) {
+  const corAdv = ladoH ^ 1;
+  const kAdv = pos.rei[corAdv], kMeu = pos.rei[ladoH];
+  if (kAdv < 0 || kMeu < 0) return null;
+  const kf = kAdv & 7, kr = kAdv >> 4, mf = kMeu & 7, mr = kMeu >> 4;
+  const naBorda = kf === 0 || kf === 7 || kr === 0 || kr === 7;
+  const dist = Math.max(Math.abs(kf - mf), Math.abs(kr - mr));
+  const caixa = calcularCaixa(pos, corAdv);
+  const area = caixa ? caixa.area : 64;
+  const pend = pendurados(pos, ladoH);
+
+  if (tipo === 'escada') {
+    if (pend.length) return { fase: 'Proteja sua torre', texto: `O rei está ameaçando sua torre em ${nomeCasa(pend[0])}! Leve-a para a outra ponta da fileira.`, area, alerta: true };
+    if (naBorda) return { fase: 'Passo final: mate na borda', texto: 'O rei já está encostado na borda! Mantenha uma torre cortando a fileira vizinha e dê xeque com a outra na borda.', area };
+    return { fase: 'Subindo a escada', texto: `Área do rei: ${area} casas. Use uma torre como barreira e dê xeque com a outra uma fileira adiante, alternando.`, area };
+  }
+  if (tipo === 'dama') {
+    if (pend.length) return { fase: 'Atenção à dama!', texto: `Sua dama em ${nomeCasa(pend[0])} está atacada pelo rei. Afaste-a mantendo o rei preso.`, area, alerta: true };
+    if (!naBorda) return { fase: 'Passo 1: Encolher a caixa', texto: `Caixa atual: ${area} casas. Leve a dama a um salto de cavalo do rei inimigo — sem xeques desnecessários — até ele encostar numa borda.`, area };
+    if (dist > 2) return { fase: 'Passo 2: Trazer seu rei', texto: `O rei está na borda! Mantenha a dama cortando a saída (deixe pelo menos 2 casas livres para não afogar) e aproxime o seu rei.`, area };
+    return { fase: 'Passo 3: Beijo da morte', texto: 'Seu rei já apoia o ataque! Encoste a dama no rei adversário (protegida pelo seu rei) ou dê mate na borda.', area };
+  }
+  if (tipo === 'torre') {
+    if (pend.length) return { fase: 'Salve a torre!', texto: `O rei adversário ataca sua torre em ${nomeCasa(pend[0])}! Leve-a para longe na mesma fileira ou coluna.`, area, alerta: true };
+    const opos = (kf === mf && Math.abs(kr - mr) === 2) || (kr === mr && Math.abs(kf - mf) === 2);
+    if (opos) return { fase: '⭐ Reis em oposição!', texto: 'Os reis estão frente a frente! Agora dê xeque com a torre na fileira/coluna do rei inimigo para forçá-lo a recuar.', area };
+    if (naBorda && dist <= 3) return { fase: 'Quase lá: alinhe os reis', texto: 'O rei está na borda! Coloque o seu rei frente a frente com ele (ou faça um lance de espera com a torre) e dê o xeque de mate.', area };
+    return { fase: 'Cortar e aproximar', texto: `Caixa atual: ${area} casas. Corte o rei com a torre, aproxime o seu rei e use um lance de espera se precisar forçar os reis frente a frente.`, area };
+  }
+  if (tipo === 'oposicao') {
+    return { fase: 'Rei na frente do peão', texto: 'Mantenha seu rei à frente do peão, tomando a oposição (frente a frente com o rei preto) para abrir caminho até a promoção.', area: null };
+  }
+  if (tipo === 'lucena') {
+    return { fase: 'Construir a ponte', texto: 'Afaste o rei preto da coluna do peão, leve sua torre para a 4ª fileira e use-a como escudo quando os xeques começarem.', area: null };
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------- Tabuleiro
 const Tab = {
   el: null, camada: null, casas: [], pecas: new Map(), pos: null, virado: false,
   selecionada: -1, alvos: [], arr: null, interativo: false,
   podeMover: () => false, aoLance: () => {}, aoClicarCasa: null,
   ultimo: null, extra: {}, setas: [], estrelas: [], perigo: [], marcas: {},
+  raioXCor: -1, caixaCor: -1,
 
   iniciar() {
     this.el = $('#tabuleiro'); this.camada = $('#camada');
@@ -1896,6 +2140,7 @@ const Tab = {
     this.ultimo = op.ultimo || (m ? [de(m), para(m)] : null);
     this.selecionada = -1; this.alvos = [];
     this.marcar();
+    if (this.raioXCor >= 0 || this.caixaCor >= 0) this.desenharCamada();
   },
   marcar() {
     const xq = this.pos && this.pos.emXeque() ? this.pos.rei[this.pos.lado] : -1;
@@ -1924,9 +2169,36 @@ const Tab = {
     if (ms) setTimeout(() => { if (this.marcas[s] === tipo) { delete this.marcas[s]; this.marcar(); } }, ms);
   },
   limparMarcas() { this.marcas = {}; this.perigo = []; this.marcar(); },
-  // Setas: [{ de, para, cor }]; estrelas: casas
+  // Setas: [{ de, para, cor }]; estrelas: casas; caixa e Raio-X das fugas do rei
   desenharCamada() {
     let h = '';
+    if (this.caixaCor >= 0 && this.pos) {
+      const cx = calcularCaixa(this.pos, this.caixaCor);
+      if (cx && cx.area < 64) {
+        const [c1, l1] = this.xy((cx.minR << 4) | cx.minF);
+        const [c2, l2] = this.xy((cx.maxR << 4) | cx.maxF);
+        const x = Math.min(c1, c2) * 100, y = Math.min(l1, l2) * 100;
+        const w = (Math.abs(c2 - c1) + 1) * 100, ht = (Math.abs(l2 - l1) + 1) * 100;
+        h += `<rect x="${x + 4}" y="${y + 4}" width="${w - 8}" height="${ht - 8}" rx="10" fill="rgba(90,167,224,0.16)" stroke="#5aa7e0" stroke-width="5" stroke-dasharray="14 9"/>`;
+      }
+    }
+    if (this.raioXCor >= 0 && this.pos) {
+      const rx = analisarFugas(this.pos, this.raioXCor);
+      for (const s of rx.atacadas) {
+        const [c, l] = this.xy(s), x = c * 100, y = l * 100;
+        h += `<rect x="${x + 5}" y="${y + 5}" width="90" height="90" rx="8" fill="rgba(217,83,79,0.26)" stroke="rgba(217,83,79,0.75)" stroke-width="3"/>`;
+        h += `<path d="M${x + 70} ${y + 16} L${x + 84} ${y + 30} M${x + 84} ${y + 16} L${x + 70} ${y + 30}" stroke="#ff6b66" stroke-width="4.5" stroke-linecap="round"/>`;
+      }
+      for (const s of rx.bloqueadas) {
+        const [c, l] = this.xy(s), x = c * 100, y = l * 100;
+        h += `<rect x="${x + 6}" y="${y + 6}" width="88" height="88" rx="8" fill="rgba(160,145,120,0.22)" stroke="rgba(190,175,150,0.65)" stroke-width="3" stroke-dasharray="7 6"/>`;
+      }
+      for (const s of rx.livres) {
+        const [c, l] = this.xy(s), x = c * 100, y = l * 100;
+        h += `<rect x="${x + 5}" y="${y + 5}" width="90" height="90" rx="10" fill="rgba(127,179,76,0.24)" stroke="#8ee04b" stroke-width="5" stroke-dasharray="12 8"/>`;
+        h += `<circle cx="${x + 77}" cy="${y + 23}" r="8" fill="#8ee04b" stroke="#18260c" stroke-width="2.5"/>`;
+      }
+    }
     for (const s of this.estrelas) {
       const [x, y] = this.centro(s);
       const pts = [];
@@ -1955,6 +2227,8 @@ const Tab = {
   },
   definirSetas(setas) { this.setas = setas || []; this.desenharCamada(); },
   definirEstrelas(est) { this.estrelas = est || []; this.desenharCamada(); },
+  definirRaioX(cor) { this.raioXCor = cor == null ? -1 : cor; this.desenharCamada(); },
+  definirCaixa(cor) { this.caixaCor = cor == null ? -1 : cor; this.desenharCamada(); },
 
   // Entrada: clicar ou arrastar
   selecionar(s) {
@@ -2034,6 +2308,7 @@ const Tab = {
   fecharPromocao() { const b = $('#promocao'); if (b) b.style.display = 'none'; },
   limparTudo() {
     this.setas = []; this.estrelas = []; this.perigo = []; this.marcas = {}; this.ultimo = null;
+    this.raioXCor = -1; this.caixaCor = -1;
     this.aoClicarCasa = null; this.interativo = false; this.podeMover = () => false; this.aoLance = () => {};
     this.desenharCamada();
   },
@@ -2255,7 +2530,7 @@ function modoPartida(conf, salvo) {
   let corHumano = conf.cor === 'aleatoria' ? (Math.random() < 0.5 ? 0 : 1) : conf.cor;
   if (salvo) corHumano = salvo.corHumano;
   const linha = new Linha(conf.fen);
-  const st = { gen: 0, fim: null, pensando: false, analises: [], dicaNivel: 0, ultNota: null, cpuNota: 0, dicasUsadas: 0, desfeitos: 0, relogio: null, intervalo: 0, pausado: false };
+  const st = { gen: 0, fim: null, pensando: false, analises: [], dicaNivel: 0, ultNota: null, cpuNota: 0, dicasUsadas: 0, desfeitos: 0, relogio: null, intervalo: 0, pausado: false, raioX: false };
   const P = {};
   const nomeCPU = cpu ? `${nivel.nome} (≈${nivel.elo})` : '';
   const ehHumano = cor => !cpu || cor === corHumano;
@@ -2308,8 +2583,8 @@ function modoPartida(conf, salvo) {
     const p = $('#painel');
     p.innerHTML = `
       <div class="caixa"><div class="abertura" id="pAbert"></div><div id="pStatus" class="fraco"></div></div>
-      ${treino ? `<div class="caixa treinador"><div class="tit">🎓 Treinador</div><div id="pTreino" class="comentario">Jogue. Depois de cada lance seu eu digo o que achei.</div>
-        <div class="linha-bts" style="margin-top:8px"><button class="bt pequeno" id="btDica" title="Dica (H)">💡 Dica</button><button class="bt pequeno" id="btDesf" title="Desfazer (Backspace)">↶ Desfazer</button><button class="bt pequeno" id="btBarra">📊 Mostrar avaliação</button></div></div>` : ''}
+      ${treino ? `<div class="caixa treinador"><div class="tit">🎓 Treinador</div><div id="pAlertaMate"></div><div id="pTreino" class="comentario">Jogue. Depois de cada lance seu eu digo o que achei.</div>
+        <div class="linha-bts" style="margin-top:8px"><button class="bt pequeno" id="btDica" title="Dica (H)">💡 Dica</button><button class="bt pequeno" id="btDesf" title="Desfazer (Backspace)">↶ Desfazer</button><button class="bt pequeno" id="btRaioX" title="Mostrar fugas do rei adversário">👁 Fugas</button><button class="bt pequeno" id="btBarra">📊 Avaliação</button></div></div>` : ''}
       <div id="lances"></div>
       <div class="nav" id="pNav"></div>
       <div class="linha-bts" id="pAcoes"></div>`;
@@ -2317,6 +2592,12 @@ function modoPartida(conf, salvo) {
     if (treino) {
       $('#btDica').onclick = dar_dica;
       $('#btDesf').onclick = desfazer;
+      $('#btRaioX').onclick = () => {
+        st.raioX = !st.raioX;
+        const corAdv = cpu ? (corHumano ^ 1) : (linha.pos.lado ^ 1);
+        Tab.definirRaioX(st.raioX ? corAdv : -1);
+        $('#btRaioX').classList.toggle('ativo', st.raioX);
+      };
       $('#btBarra').onclick = () => {
         conf.barra = $('#barraAval').classList.contains('oculta');
         mostrarBarra(conf.barra);
@@ -2384,6 +2665,8 @@ function modoPartida(conf, salvo) {
     somDoLance(linha.pos, m);
     Tab.definirSetas([]);
     st.dicaNivel = 0;
+    const am = $('#pAlertaMate'); if (am) am.innerHTML = '';
+    if (st.raioX && !cpu) Tab.definirRaioX(linha.pos.lado ^ 1);
   }
 
   function humanoJoga(m, animar) {
@@ -2454,6 +2737,15 @@ function modoPartida(conf, salvo) {
         if (!r || g !== st.gen) { if (st.analises[i] && g === st.gen) st.analises[i] = null; return null; }
         const nb = r.lado === 0 ? r.nota : -r.nota;
         if (i === linha.lances.length || i === linha.lances.length - 1) { st.ultNota = nb; atualizarBarra(nb); }
+        if (i === linha.lances.length && !st.fim && ehHumano(linha.pos.lado)) {
+          const am = $('#pAlertaMate');
+          if (am) {
+            if (ehMate(r.nota) && r.nota > 0) {
+              const k = Math.ceil((MATE - r.nota) / 2);
+              if (k >= 1 && k <= 3) am.innerHTML = `<div class="alerta-mate">✨ <b>Há um mate forçado em ${k} ${k === 1 ? 'lance' : 'lances'} aqui!</b> Tente achar (use <b>👁 Fugas</b> se quiser ver as saídas do rei).</div>`;
+            } else am.innerHTML = '';
+          }
+        }
         return r;
       });
     }
@@ -2479,6 +2771,8 @@ function modoPartida(conf, salvo) {
       const c = CATS[cat];
       let h = `<div style="font-weight:700;color:${c.cor}">${c.s} ${c.nome}</div>`;
       const jogado = notar(posAntes.san(m));
+      const perdeuMate = ehMate(antes) && antes > 0 && !(ehMate(depois) && depois > 0);
+      if (perdeuMate) h += `<p class="alerta-mate" style="margin-top:6px">🎯 <b>Você tinha mate em ${Math.ceil((MATE - antes) / 2)}!</b></p>`;
       if (['melhor', 'otimo', 'brilhante', 'livro', 'bom'].includes(cat)) {
         h += `<p>${esc(jogado)}: ${esc(explicar(posAntes, m, antes))}</p>`;
         if (cat === 'bom' && a.lance) { const mm = posAntes.deUci(a.lance); h += `<p class="fraco">Um pouco melhor: <b>${esc(notar(posAntes.san(mm)))}</b>.</p>`; }
@@ -2790,9 +3084,11 @@ function modoRevisao(linhaOrig, cab, corHumano, cpu) {
       const mm = pa.deUci(inf.melhor);
       if (mm) {
         const nb = pa.lado === 0 ? inf.antes : -inf.antes;
+        const perdeuMate = ehMate(inf.antes) && inf.antes > 0 && !(ehMate(inf.depois) && inf.depois > 0);
+        if (perdeuMate) h += `<p class="alerta-mate" style="margin-top:6px">🎯 <b>Mate perdido!</b> Havia mate em ${Math.ceil((MATE - inf.antes) / 2)}.</p>`;
         h += `<p>Melhor era <b>${esc(notar(pa.san(mm)))}</b> (${notaTexto(nb)}). ${esc(explicar(pa, mm, inf.antes))}</p><p class="linha-motor">${esc(pvSan(pa.fen(), res[i - 1].pv, 6))}</p>`;
         Tab.definirSetas([{ de: de(mm), para: para(mm), cor: '#3f9e2c' }]);
-        if (['imprecisao', 'erro', 'capivarada'].includes(inf.cat)) h += '<div class="linha-bts"><button class="bt pequeno" id="btRetry">🎯 Tentar achar um lance melhor</button></div>';
+        if (['imprecisao', 'erro', 'capivarada'].includes(inf.cat) || perdeuMate) h += `<div class="linha-bts"><button class="bt pequeno" id="btRetry">${perdeuMate ? '🎯 Tentar achar o mate' : '🎯 Tentar achar um lance melhor'}</button></div>`;
       }
     } else if (inf.cat) h += `<p class="fraco">${esc(explicar(pa, m, inf.antes))}</p>`;
     cm.innerHTML = h;
@@ -2840,18 +3136,32 @@ function posicaoProblema(pr) {
 }
 const limpaSan = s => s.replace(/[+#!?]/g, '');
 
-// Resolve um problema no tabuleiro. ao: { resolvido(erros, ajudou), errou(), info(html) }
+const LEGENDA_RX = '<div class="legenda-rx"><span><i style="background:#8ee04b"></i>Fuga livre</span><span><i style="background:#d9534f"></i>Controlada</span><span><i style="background:#a09178"></i>Bloqueada</span></div>';
+
+// Resolve um problema no tabuleiro. ao: { resolvido(erros, ajudou), errou(san, exp), info(html), raioXIni, aoRaioX, semSalvar }
 function Resolvedor(pr, ao) {
   const linha = posicaoProblema(pr);
   const base = linha.lances.length, lado = linha.pos.lado;
-  let passo = 0, erros = 0, ajudou = false, naLinha = true, ocupado = false, acabou = false, dica = 0;
-  const R = { linha, lado };
+  let passo = 0, erros = 0, ajudou = false, naLinha = true, ocupado = false, acabou = false, dica = 0, tErro = 0;
+  const R = { linha, lado, raioX: !!ao.raioXIni };
   const restantes = () => Math.ceil((pr.sol.length - passo) / 2);
+  const marcarRevisar = () => {
+    if (ao.semSalvar) return;
+    const reg = prog.problemas[pr.id] || {};
+    if (!reg.perfeito) { reg.revisar = true; prog.problemas[pr.id] = reg; salvarProg(); }
+  };
+  R.alternarRaioX = v => {
+    R.raioX = v === undefined ? !R.raioX : !!v;
+    Tab.definirRaioX(R.raioX ? lado ^ 1 : -1);
+    ao.aoRaioX && ao.aoRaioX(R.raioX);
+  };
+  R.cancelar = () => { acabou = true; clearTimeout(tErro); };
   R.iniciar = () => {
     Tab.virar(lado === 1);
     Tab.interativo = true;
     Tab.podeMover = cor => cor === lado && !ocupado && !acabou;
     Tab.aoLance = (m, animar) => jogar(m, animar);
+    Tab.definirRaioX(R.raioX ? lado ^ 1 : -1);
     Tab.mostrar(linha.pos, { ultimo: base ? [de(linha.lances[base - 1]), para(linha.lances[base - 1])] : null });
     Tab.definirSetas([]);
   };
@@ -2866,13 +3176,14 @@ function Resolvedor(pr, ao) {
     const daMate = linha.pos.emXeque() && !linha.pos.legais().length;
     linha.pos.desfazer();
     if ((naLinha && esperado.includes(san)) || (pr.tipo === 'mate' && daMate && (ultimo || !naLinha || restantes() >= 1))) {
-      aplicar(m, animar); passo++;
+      aplicar(m, animar); passo++; dica = 0;
       Tab.marcarCasa(para(m), 'certo', 700);
       if (daMate || passo >= pr.sol.length) return fim();
       if (!naLinha || !esperado.includes(san)) return respostaMotor();
       ocupado = true;
       ao.info && ao.info('<span style="color:var(--verde)">✓ Certo!</span> Continue.');
-      setTimeout(() => {
+      tErro = setTimeout(() => {
+        if (acabou) return;
         ocupado = false;
         const r = linha.pos.deSan(pr.sol[passo].split('|')[0]);
         if (!r) return fim();
@@ -2885,14 +3196,13 @@ function Resolvedor(pr, ao) {
     if (pr.tipo === 'mate' && !ultimo) {
       ocupado = true;
       ao.info && ao.info('<span class="fraco">Conferindo o seu lance…</span>');
-      const p2 = linha.pos.clonar(); p2.fazer(m);
       const k = restantes();
       treinador.pedir({ tipo: 'pensar', fen: linha.fen0, lances: linha.ucis().concat(uci(m)), op: { prof: 2 * k + 1, tempo: 2500 } }).then(r => {
         ocupado = false;
         if (!r || acabou) return;
         if (r.nota <= -MATE + 2 * k + 2) {
           naLinha = false;
-          aplicar(m, animar); passo++;
+          aplicar(m, animar); passo++; dica = 0;
           ao.info && ao.info('<span style="color:var(--verde)">✓ Também funciona!</span> Continue.');
           respostaMotor(r.lance);
         } else errar(m, animar);
@@ -2904,24 +3214,40 @@ function Resolvedor(pr, ao) {
   function respostaMotor(lanceSugerido) {
     ocupado = true;
     const seguir = u => {
+      if (acabou) return;
       ocupado = false;
       const r = linha.pos.deUci(u);
       if (!r) return fim();
-      setTimeout(() => { aplicar(r, true); passo++; if (linha.pos.situacao()) fim(); }, 450);
+      tErro = setTimeout(() => { if (acabou) return; aplicar(r, true); passo++; if (linha.pos.situacao()) fim(); }, 450);
     };
     if (lanceSugerido) return seguir(lanceSugerido);
     treinador.pedir({ tipo: 'pensar', fen: linha.fen0, lances: linha.ucis(), op: { tempo: 600 } }).then(r => { if (r) seguir(r.lance); });
   }
   function errar(m, animar) {
     erros++;
+    marcarRevisar();
     Som.tocar('errado');
     const pAntes = linha.pos.clonar();
+    const exp = explicarErroMate(pAntes, m, pr, restantes());
     const p2 = linha.pos.clonar(); p2.fazer(m);
+    if (exp.ativarRaioX && pr.tipo === 'mate') {
+      if (erros >= 2 && !R.raioX) R.alternarRaioX(true);
+      else Tab.definirRaioX(lado ^ 1);
+    }
     Tab.mostrar(p2, { lance: m, animar });
     Tab.marcarCasa(para(m), 'errado');
+    if (exp.setas && exp.setas.length) Tab.definirSetas(exp.setas);
     ocupado = true;
-    ao.errou && ao.errou(notar(pAntes.san(m)));
-    setTimeout(() => { ocupado = false; delete Tab.marcas[para(m)]; Tab.mostrar(linha.pos, { ultimo: linha.lances.length ? [de(linha.lances.at(-1)), para(linha.lances.at(-1))] : null }); }, 800);
+    ao.errou && ao.errou(notar(pAntes.san(m)), exp);
+    const espera = (exp.setas && exp.setas.length) ? 1350 : 950;
+    tErro = setTimeout(() => {
+      if (acabou) return;
+      ocupado = false;
+      delete Tab.marcas[para(m)];
+      Tab.definirSetas([]);
+      Tab.definirRaioX(R.raioX ? lado ^ 1 : -1);
+      Tab.mostrar(linha.pos, { ultimo: linha.lances.length ? [de(linha.lances.at(-1)), para(linha.lances.at(-1))] : null });
+    }, espera);
   }
   function fim() {
     if (acabou) return;
@@ -2932,14 +3258,33 @@ function Resolvedor(pr, ao) {
   R.dica = () => {
     if (acabou || !naLinha) return;
     ajudou = true; dica++;
+    marcarRevisar();
     const m = linha.pos.deSan(pr.sol[passo].split('|')[0]);
     if (!m) return;
-    if (dica === 1) { Tab.marcarCasa(de(m), 'sel'); ao.info && ao.info('💡 ' + esc(pr.dica || 'Olhe para a peça marcada.')); }
-    else { delete Tab.marcas[de(m)]; Tab.definirSetas([{ de: de(m), para: para(m), cor: '#3f9e2c' }]); ao.info && ao.info('💡 O lance é <b>' + esc(notar(linha.pos.san(m))) + '</b>.'); }
+    const t = linha.pos.b[de(m)] & 7;
+    if (dica === 1) {
+      let extra = '';
+      if (pr.tipo === 'mate') {
+        R.alternarRaioX(true);
+        const fg = analisarFugas(linha.pos, lado ^ 1);
+        extra = fg.livres.length
+          ? ` <span class="fraco">(Fugas livres: ${fg.livres.map(nomeCasa).join(', ')}.)</span>`
+          : ' <span class="fraco">(O rei já está sem fugas — falta um xeque sem defesa!)</span>';
+      }
+      ao.info && ao.info(`💡 <b>Dica 1/3:</b> ${esc(pr.dica || 'Observe o rei e as peças sem defesa.')}${extra}`);
+    } else if (dica === 2) {
+      Tab.marcarCasa(de(m), 'sel');
+      ao.info && ao.info(`💡 <b>Dica 2/3:</b> pense ${ART[t] === 'a' ? 'na' : 'no'} <b>${NOME_PECA[t]}</b> de <b>${nomeCasa(de(m))}</b>.`);
+    } else {
+      delete Tab.marcas[de(m)]; Tab.marcar();
+      Tab.definirSetas([{ de: de(m), para: para(m), cor: '#3f9e2c' }]);
+      ao.info && ao.info(`💡 <b>Dica 3/3:</b> o lance é <b>${esc(notar(linha.pos.san(m)))}</b>.`);
+    }
   };
   R.solucao = () => {
     if (acabou) return;
     ajudou = true; acabou = true; ocupado = true;
+    marcarRevisar();
     const passos = pr.sol.slice(passo);
     let k = 0;
     const um = () => {
@@ -2947,7 +3292,7 @@ function Resolvedor(pr, ao) {
       const m = linha.pos.deSan(passos[k++].split('|')[0]);
       if (!m) return;
       aplicar(m, true);
-      setTimeout(um, 750);
+      tErro = setTimeout(um, 750);
     };
     um();
   };
@@ -2964,7 +3309,7 @@ function modoProblema(lista, idx, opcoes = {}) {
     $('#jogoTitulo').textContent = rel ? 'Relâmpago de problemas' : 'Problemas';
     $('#jogCima').style.visibility = 'hidden'; $('#jogBaixo').style.visibility = 'hidden';
     $('#painel').innerHTML = `${rel ? '<div class="caixa" style="display:flex;justify-content:space-between;align-items:center"><span class="nota-grande" id="relTempo">3:00</span><span>✅ <b id="relPontos">0</b> &nbsp; ❌ <b id="relFalhas">0</b>/3</span></div>' : ''}
-      <div class="caixa"><div class="fraco" id="prTema"></div><h3 id="prTitulo"></h3><p id="prVez"></p></div>
+      <div class="caixa"><div class="fraco" id="prTema"></div><h3 id="prTitulo"></h3><p id="prVez"></p><div id="prLegenda"></div></div>
       <div class="caixa treinador"><div id="prInfo" class="comentario"></div></div>
       <div class="linha-bts" id="prBts"></div>`;
     if (rel) {
@@ -2979,23 +3324,35 @@ function modoProblema(lista, idx, opcoes = {}) {
       carregar(st.fila.shift());
     } else carregar(lista[idx]);
   };
-  P.sair = () => clearInterval(st.intervalo);
+  P.sair = () => { clearInterval(st.intervalo); if (R) R.cancelar(); };
   P.dica = () => !rel && R && R.dica();
+  function atualizarLegenda(ativo) {
+    const l = $('#prLegenda'); if (l) l.innerHTML = ativo ? LEGENDA_RX : '';
+    const b = $('#btRxP'); if (b) b.classList.toggle('ativo', !!ativo);
+  }
   function carregar(p) {
+    if (R) R.cancelar();
     pr = p;
     if (!pr) return encerrar();
+    Tab.limparTudo();
     $('#prTema').textContent = `${pr.tema} · ${'★'.repeat(pr.nivel)}`;
     $('#prTitulo').textContent = pr.titulo;
     R = Resolvedor(pr, {
+      semSalvar: !!rel,
+      aoRaioX: atualizarLegenda,
       info: h => { $('#prInfo').innerHTML = h; },
-      errou: san => {
-        $('#prInfo').innerHTML = `❌ <b>${esc(san)}</b> não é o lance. Tente de novo.`;
+      errou: (san, exp) => {
+        $('#prInfo').innerHTML = exp ? exp.texto : `❌ <b>${esc(san)}</b> não é o lance. Tente de novo.`;
         if (rel) { st.falhas++; $('#relFalhas').textContent = st.falhas; if (st.falhas >= 3) encerrar(); else setTimeout(() => { if (!st.encerrado) carregar(st.fila.shift()); }, 900); }
       },
       resolvido: (erros, ajudou, mostrou) => {
         if (rel) { if (!mostrou) { st.pontos++; $('#relPontos').textContent = st.pontos; } setTimeout(() => { if (!st.encerrado) carregar(st.fila.shift()); }, 700); return; }
         const reg = prog.problemas[pr.id] || {};
-        if (!mostrou) { reg.ok = true; if (!erros && !ajudou) reg.perfeito = true; }
+        if (!mostrou) {
+          reg.ok = true;
+          if (!erros && !ajudou) { reg.perfeito = true; reg.revisar = false; }
+          else if (!reg.perfeito) reg.revisar = true;
+        } else if (!reg.perfeito) reg.revisar = true;
         prog.problemas[pr.id] = reg; salvarProg();
         $('#prInfo').innerHTML = `${mostrou ? '👁 Solução.' : erros || ajudou ? '✅ Resolvido.' : '🏅 Perfeito! De primeira.'} ${esc(pr.expl || '')}`;
         botoes(true);
@@ -3003,6 +3360,7 @@ function modoProblema(lista, idx, opcoes = {}) {
       },
     });
     R.iniciar();
+    atualizarLegenda(R.raioX);
     $('#prVez').innerHTML = `<b>${R.lado === 0 ? 'Brancas' : 'Pretas'} jogam</b> ${pr.tipo === 'mate' ? `e dão mate${pr.sol.length > 1 ? ' em ' + Math.ceil(pr.sol.length / 2) : ''}.` : 'e ganham.'}`;
     $('#prInfo').innerHTML = pr.jogo ? `<span class="fraco">Da partida: ${esc(HISTORICAS.find(h => h.id === pr.jogo).nome)}.</span>` : '<span class="fraco">Ache o melhor lance.</span>';
     botoes(false);
@@ -3010,16 +3368,18 @@ function modoProblema(lista, idx, opcoes = {}) {
   function botoes(resolvido) {
     const b = $('#prBts');
     if (rel) { b.innerHTML = '<button class="bt" id="btPular">Pular ⏭</button>'; $('#btPular').onclick = () => { st.falhas++; $('#relFalhas').textContent = st.falhas; if (st.falhas >= 3) encerrar(); else carregar(st.fila.shift()); }; return; }
-    if (opcoes.embutido) { b.innerHTML = resolvido ? '' : '<button class="bt" id="btDicaP">💡 Dica</button><button class="bt" id="btSol">👁 Solução</button>'; }
+    const btRx = pr && pr.tipo === 'mate' ? `<button class="bt${R && R.raioX ? ' ativo' : ''}" id="btRxP" title="Mostrar casas de fuga do rei">👁 Fugas</button>` : '';
+    if (opcoes.embutido) { b.innerHTML = resolvido ? '' : `<button class="bt" id="btDicaP">💡 Dica</button>${btRx}<button class="bt" id="btSol">👁 Solução</button>`; }
     else b.innerHTML = resolvido
       ? `<button class="bt" id="btRec">↺ De novo</button>${idx < lista.length - 1 ? '<button class="bt forte" id="btProx">Próximo ▶</button>' : '<button class="bt forte" id="btLista">Lista</button>'}`
-      : `<button class="bt" id="btDicaP">💡 Dica</button><button class="bt" id="btSol">👁 Solução</button>${idx < lista.length - 1 ? '<button class="bt" id="btProx">Pular ⏭</button>' : ''}`;
+      : `<button class="bt" id="btDicaP">💡 Dica</button>${btRx}<button class="bt" id="btSol">👁 Solução</button>${idx < lista.length - 1 ? '<button class="bt" id="btProx">Pular ⏭</button>' : ''}`;
     const on = (id, f) => { const e = $('#' + id); if (e) e.onclick = f; };
     on('btDicaP', () => R.dica());
+    on('btRxP', () => R.alternarRaioX());
     on('btSol', () => R.solucao());
     on('btRec', () => carregar(pr));
     on('btProx', () => { idx++; carregar(lista[idx]); });
-    on('btLista', telaProblemas);
+    on('btLista', () => telaProblemas());
   }
   function encerrar() {
     if (st.encerrado) return;
@@ -3030,7 +3390,7 @@ function modoProblema(lista, idx, opcoes = {}) {
     Som.tocar('fim');
     abrirJanela(`<h2>Relâmpago: ${st.pontos} ${st.pontos === 1 ? 'problema' : 'problemas'}</h2><p>${rec ? '🏆 Novo recorde!' : 'Recorde: ' + prog.relampagoRecorde}</p><div class="linha-bts" style="margin-top:14px"><button class="bt forte" data-a="de">De novo</button><button class="bt" data-a="li">Problemas</button></div>`, c => {
       c.querySelector('[data-a=de]').onclick = () => entrarModo(modoProblema(null, 0, { relampago: true }));
-      c.querySelector('[data-a=li]').onclick = telaProblemas;
+      c.querySelector('[data-a=li]').onclick = () => telaProblemas();
     });
   }
   return P;
@@ -3050,7 +3410,7 @@ function modoLicao(lic, etapaIni = 0) {
     $('#lcProx').onclick = () => avancar();
     etapa();
   };
-  P.sair = () => { if (st.cancelar) st.cancelar(); };
+  P.sair = () => { if (st.cancelar) st.cancelar(); if (sub && sub.cancelar) sub.cancelar(); };
   P.dica = () => sub && sub.dica && sub.dica();
   function info(h) { $('#lcInfo').innerHTML = h; }
   function concluiu(txt) {
@@ -3076,6 +3436,7 @@ function modoLicao(lic, etapaIni = 0) {
   }
   function etapa() {
     if (st.cancelar) st.cancelar();
+    if (sub && sub.cancelar) sub.cancelar();
     st = {}; sub = null;
     motorCPU.cancelar(); treinador.cancelar();
     Tab.limparTudo();
@@ -3088,16 +3449,25 @@ function modoLicao(lic, etapaIni = 0) {
     if (e.tipo === 'problema') {
       const pr = PROBLEMAS.find(p => p.id === e.id);
       $('#lcTit').textContent = pr.titulo;
-      $('#lcTexto').innerHTML = `<span class="fraco">${esc(pr.tema)}.</span> ${R_vez(pr)}`;
+      $('#lcTexto').innerHTML = `<span class="fraco">${esc(pr.tema)}.</span> ${R_vez(pr)}<div id="lcLeg"></div>`;
       info('Ache o lance.');
+      const syncRx = ativo => {
+        const l = $('#lcLeg'); if (l) l.innerHTML = ativo ? LEGENDA_RX : '';
+        const b = $('#lcRx'); if (b) b.classList.toggle('ativo', !!ativo);
+      };
       sub = Resolvedor(pr, {
+        raioXIni: !!e.raioX,
+        aoRaioX: syncRx,
         info: h => info(h),
-        errou: san => info(`❌ <b>${esc(san)}</b> não resolve. Tente de novo.`),
+        errou: (san, exp) => info(exp ? exp.texto : `❌ <b>${esc(san)}</b> não resolve. Tente de novo.`),
         resolvido: (er, aj, mostrou) => { if (mostrou) info('👁 ' + esc(pr.expl)); else concluiu(pr.expl); },
       });
       sub.iniciar();
-      $('#lcTexto').insertAdjacentHTML('beforeend', '<div class="linha-bts" style="margin-top:8px"><button class="bt pequeno" id="lcDica">💡 Dica</button><button class="bt pequeno" id="lcSol">👁 Solução</button></div>');
+      const btRx = pr.tipo === 'mate' ? `<button class="bt pequeno${sub.raioX ? ' ativo' : ''}" id="lcRx">👁 Fugas</button>` : '';
+      $('#lcTexto').insertAdjacentHTML('beforeend', `<div class="linha-bts" style="margin-top:8px"><button class="bt pequeno" id="lcDica">💡 Dica</button>${btRx}<button class="bt pequeno" id="lcSol">👁 Solução</button></div>`);
+      syncRx(sub.raioX);
       $('#lcDica').onclick = () => sub.dica();
+      if ($('#lcRx')) $('#lcRx').onclick = () => sub.alternarRaioX();
       $('#lcSol').onclick = () => sub.solucao();
       return;
     }
@@ -3107,9 +3477,16 @@ function modoLicao(lic, etapaIni = 0) {
     if (e.lances) for (const s of e.lances.split(' ')) { const m = linha.pos.deSan(s); if (m) linha.jogar(m); }
     const pos = linha.pos;
     Tab.virar(e.virado || false);
+    if (e.caixa != null) Tab.definirCaixa(e.caixa);
+    if (e.raioX != null) Tab.definirRaioX(e.raioX);
     Tab.mostrar(pos, { ultimo: linha.lances.length ? [de(linha.lances.at(-1)), para(linha.lances.at(-1))] : null });
     if (e.setas) Tab.definirSetas(e.setas.map(u => ({ de: casa(u.slice(0, 2)), para: casa(u.slice(2, 4)), cor: '#e3a12f' })));
-    if (e.tipo === 'texto') { $('#lcCaixaInfo').style.display = 'none'; concluiuTexto(); return; }
+    if (e.tipo === 'texto') {
+      if (e.raioX != null) $('#lcTexto').insertAdjacentHTML('beforeend', LEGENDA_RX);
+      $('#lcCaixaInfo').style.display = 'none';
+      concluiuTexto();
+      return;
+    }
     if (e.tipo === 'estrelas' || e.tipo === 'capturar') {
       let estrelas = (e.estrelas || []).map(casa), lances = 0;
       Tab.definirEstrelas(estrelas);
@@ -3133,10 +3510,43 @@ function modoLicao(lic, etapaIni = 0) {
       return;
     }
     if (e.tipo === 'lance') {
+      let tErro = 0, rxAtivo = e.raioX != null, dicaLv = 0, resolvido = false;
+      const corAdv = pos.lado ^ 1;
+      if (e.raioX != null || e.aceitar === 'mate') {
+        $('#lcTexto').insertAdjacentHTML('beforeend', `<div id="lcLeg">${rxAtivo ? LEGENDA_RX : ''}</div>`);
+      }
+      if (Array.isArray(e.aceitar) || e.aceitar === 'mate' || e.raioX != null || e.caixa != null) {
+        const btRx = (e.aceitar === 'mate' || e.raioX != null || e.caixa != null)
+          ? `<button class="bt pequeno${rxAtivo ? ' ativo' : ''}" id="lcRxL">👁 Fugas</button>` : '';
+        $('#lcTexto').insertAdjacentHTML('beforeend', `<div class="linha-bts" style="margin-top:8px"><button class="bt pequeno" id="lcDicaL">💡 Dica</button>${btRx}</div>`);
+        const darDicaLance = () => {
+          if (resolvido) return;
+          dicaLv++;
+          let alvo = 0;
+          if (Array.isArray(e.aceitar)) alvo = pos.deSan(e.aceitar[0]);
+          else if (e.aceitar === 'mate') alvo = pos.legais().find(m => { pos.fazer(m); const ok = pos.emXeque() && !pos.legais().length; pos.desfazer(); return ok; });
+          else if (e.aceitar === 'xeque') alvo = pos.legais().find(m => { pos.fazer(m); const ok = pos.emXeque(); pos.desfazer(); return ok; });
+          else if (e.aceitar === 'roque') alvo = pos.legais().find(m => !!(flags(m) & ROQUE));
+          else if (e.aceitar === 'promo') alvo = pos.legais().find(m => !!promo(m));
+          if (!alvo) return;
+          const t = pos.b[de(alvo)] & 7;
+          if (dicaLv === 1) { Tab.marcarCasa(de(alvo), 'sel'); info(`💡 Pense ${ART[t] === 'a' ? 'na' : 'no'} <b>${NOME_PECA[t]}</b> de <b>${nomeCasa(de(alvo))}</b>.`); }
+          else { delete Tab.marcas[de(alvo)]; Tab.marcar(); Tab.definirSetas([{ de: de(alvo), para: para(alvo), cor: '#3f9e2c' }]); info(`💡 Tente <b>${esc(notar(pos.san(alvo)))}</b>.`); }
+        };
+        sub = { dica: darDicaLance };
+        $('#lcDicaL').onclick = darDicaLance;
+        if ($('#lcRxL')) $('#lcRxL').onclick = () => {
+          rxAtivo = !rxAtivo; Tab.definirRaioX(rxAtivo ? corAdv : -1);
+          $('#lcRxL').classList.toggle('ativo', rxAtivo);
+          const l = $('#lcLeg'); if (l) l.innerHTML = rxAtivo ? LEGENDA_RX : '';
+        };
+      }
+      st.cancelar = () => clearTimeout(tErro);
       info('Faça o lance.');
       Tab.interativo = true;
-      Tab.podeMover = cor => cor === pos.lado;
+      Tab.podeMover = cor => cor === pos.lado && !resolvido;
       Tab.aoLance = (m, animar) => {
+        const posAntes = pos.clonar();
         const san = pos.san(m);
         pos.fazer(m);
         const sit = pos.situacao();
@@ -3147,42 +3557,122 @@ function modoLicao(lic, etapaIni = 0) {
         else if (e.aceitar === 'roque') ok = !!(flags(m) & ROQUE);
         else if (e.aceitar === 'promo') ok = !!promo(m);
         else ok = e.aceitar.map(limpaSan).includes(limpaSan(san));
+        Tab.definirSetas([]); Tab.limparMarcas();
         Tab.mostrar(pos, { lance: m, animar });
         somDoLance(pos, m);
-        if (ok) { Tab.interativo = false; concluiu(); }
+        if (ok) { resolvido = true; Tab.interativo = false; concluiu(); }
         else {
           Som.tocar('errado');
-          info(e.aceitar === 'mate' && sit && sit.fim === 'afogado' ? '❌ Afogado! O rei preto não tem lances e não está em xeque: empate. Tente de novo.' : `❌ ${esc(notar(san))} não é o que se pede. Tente de novo.`);
+          let msg = `❌ <b>${esc(notar(san))}</b> não é o que se pede. Tente de novo.`;
+          let setas = [];
+          if (sit && sit.fim === 'afogado') {
+            msg = '❌ Afogado! O rei preto não tem lances e não está em xeque: empate. Tente de novo.';
+          } else if (e.aceitar === 'mate') {
+            const exp = explicarErroMate(posAntes, m, { tipo: 'mate' }, 1);
+            msg = exp.texto; setas = exp.setas || [];
+          }
+          if (setas.length) Tab.definirSetas(setas);
+          info(msg);
           Tab.podeMover = () => false;
-          setTimeout(() => { pos.desfazer(); Tab.mostrar(pos); Tab.podeMover = cor => cor === pos.lado; }, 900);
+          tErro = setTimeout(() => {
+            pos.desfazer(); Tab.definirSetas([]); Tab.mostrar(pos);
+            Tab.podeMover = cor => cor === pos.lado && !resolvido;
+          }, setas.length ? 1350 : 950);
         }
       };
       return;
     }
     if (e.tipo === 'vencer') {
-      let lances = 0, ativo = true;
-      const ladoH = pos.lado;
+      let lances = 0, ativo = true, dicaLv = 0, rxAtivo = false, cxAtivo = e.caixa != null;
+      const ladoH = pos.lado, corAdv = ladoH ^ 1;
       const pecasIni = contaPromovidas(pos, ladoH);
-      info(`Lances: 0 de ${e.limite}.`);
+      const hist = [];
+      let areaAntes = calcularCaixa(pos, corAdv)?.area || 64;
+      $('#lcTexto').insertAdjacentHTML('beforeend', `<div id="lcLeg"></div><div class="linha-bts" style="margin-top:8px">
+        <button class="bt pequeno" id="lcDicaV">💡 Dica</button>
+        <button class="bt pequeno" id="lcDesfV">↶ Desfazer</button>
+        <button class="bt pequeno" id="lcRxV">👁 Fugas</button>
+        ${e.objetivo === 'mate' ? `<button class="bt pequeno${cxAtivo ? ' ativo' : ''}" id="lcCxV">📦 Caixa</button>` : ''}
+      </div>`);
+      const renderInfo = (feedback = '') => {
+        const g = e.guia ? guiaMateBasico(pos, ladoH, e.guia) : null;
+        let h = `<div>Lances: <b>${lances}</b> de ${e.limite}${feedback ? ' · ' + feedback : ''}</div>`;
+        if (g) h += `<div class="guia-mate"${g.alerta ? ' style="border-left-color:var(--vermelho)"' : ''}><div class="fase"${g.alerta ? ' style="color:var(--vermelho)"' : ''}>${esc(g.fase)}</div>${esc(g.texto)}</div>`;
+        info(h);
+      };
+      const pedirDica = () => {
+        if (!ativo || st.pensando || pos.lado !== ladoH) return;
+        dicaLv++;
+        const fenPed = pos.fen();
+        info('<span class="fraco">Treinador calculando uma dica…</span>');
+        treinador.pedir({ tipo: 'pensar', fen: fenPed, op: { tempo: 450 } }).then(r => {
+          if (!ativo || !r || pos.fen() !== fenPed) return;
+          const m = pos.deUci(r.lance); if (!m) return;
+          const t = pos.b[de(m)] & 7;
+          if (dicaLv === 1) {
+            Tab.marcarCasa(de(m), 'sel');
+            renderInfo(`💡 Pense ${ART[t] === 'a' ? 'na' : 'no'} <b>${NOME_PECA[t]}</b> de <b>${nomeCasa(de(m))}</b>.`);
+          } else {
+            delete Tab.marcas[de(m)]; Tab.marcar();
+            Tab.definirSetas([{ de: de(m), para: para(m), cor: '#3f9e2c' }]);
+            renderInfo(`💡 Experimente <b>${esc(notar(pos.san(m)))}</b>.`);
+          }
+        });
+      };
+      const desfazerLance = () => {
+        if (!hist.length || st.pensando) return;
+        treinador.cancelar(); motorCPU.cancelar();
+        ativo = true; dicaLv = 0; Tab.definirSetas([]); Tab.limparMarcas();
+        // Volta até a vez do jogador humano
+        while (hist.length) {
+          pos.desfazer(); hist.pop();
+          if (pos.lado === ladoH) { lances = Math.max(0, lances - 1); break; }
+        }
+        areaAntes = calcularCaixa(pos, corAdv)?.area || 64;
+        Tab.mostrar(pos);
+        faixaJogador('cima', 'Computador', corAdv, pos); faixaJogador('baixo', 'Você', ladoH, pos);
+        renderInfo('Lance desfeito.');
+      };
+      sub = { dica: pedirDica };
+      $('#lcDicaV').onclick = pedirDica;
+      $('#lcDesfV').onclick = desfazerLance;
+      $('#lcRxV').onclick = () => {
+        rxAtivo = !rxAtivo; Tab.definirRaioX(rxAtivo ? corAdv : -1);
+        $('#lcRxV').classList.toggle('ativo', rxAtivo);
+        $('#lcLeg').innerHTML = rxAtivo ? LEGENDA_RX : '';
+      };
+      if ($('#lcCxV')) $('#lcCxV').onclick = () => {
+        cxAtivo = !cxAtivo; Tab.definirCaixa(cxAtivo ? corAdv : -1);
+        $('#lcCxV').classList.toggle('ativo', cxAtivo);
+      };
+
+      renderInfo();
       Tab.interativo = true;
       Tab.podeMover = cor => ativo && cor === ladoH && !st.pensando;
       st.cancelar = () => { ativo = false; };
       $('#jogCima').style.visibility = ''; $('#jogBaixo').style.visibility = '';
-      faixaJogador('cima', 'Computador', ladoH ^ 1, pos); faixaJogador('baixo', 'Você', ladoH, pos);
+      faixaJogador('cima', 'Computador', corAdv, pos); faixaJogador('baixo', 'Você', ladoH, pos);
       const verificar = () => {
         const sit = pos.situacao();
         if (sit && sit.fim === 'mate') { ativo = false; if (sit.vencedor === ladoH) concluiu(`Mate em ${lances} lances!`); else falhou('Você levou mate.'); return true; }
-        if (sit) { ativo = false; falhou(sit.fim === 'afogado' ? 'Afogamento: empate.' : 'A partida empatou.'); return true; }
+        if (sit) { ativo = false; falhou(sit.fim === 'afogado' ? 'Afogamento: empate! Use ↶ Desfazer para tentar outro lance.' : 'A partida empatou.'); return true; }
         if (e.objetivo === 'promover' && contaPromovidas(pos, ladoH) > pecasIni && pos.lado === ladoH) { ativo = false; concluiu('Peão promovido e protegido!'); return true; }
         if (e.objetivo === 'promover' && !temPeao(pos, ladoH) && contaPromovidas(pos, ladoH) <= pecasIni) { ativo = false; falhou('O peão foi perdido.'); return true; }
         return false;
       };
-      const falhou = txt => { Som.tocar('errado'); info(`❌ ${txt} <button class="bt pequeno" id="lcDeNovo">Tentar de novo</button>`); $('#lcDeNovo').onclick = etapa; };
+      const falhou = txt => { Som.tocar('errado'); info(`❌ ${txt} <div class="linha-bts" style="margin-top:6px"><button class="bt pequeno" id="lcDesfF">↶ Desfazer último lance</button><button class="bt pequeno" id="lcDeNovo">↺ Recomeçar</button></div>`); $('#lcDesfF').onclick = desfazerLance; $('#lcDeNovo').onclick = etapa; };
       Tab.aoLance = (m, animar) => {
-        pos.fazer(m); lances++;
+        dicaLv = 0; Tab.definirSetas([]); Tab.limparMarcas();
+        pos.fazer(m); hist.push(m); lances++;
         Tab.mostrar(pos, { lance: m, animar }); somDoLance(pos, m);
-        faixaJogador('cima', 'Computador', ladoH ^ 1, pos); faixaJogador('baixo', 'Você', ladoH, pos);
-        info(`Lances: ${lances} de ${e.limite}.`);
+        faixaJogador('cima', 'Computador', corAdv, pos); faixaJogador('baixo', 'Você', ladoH, pos);
+        const areaDepois = calcularCaixa(pos, corAdv)?.area || 64;
+        let fb = '';
+        if (e.objetivo === 'mate' && cxAtivo) {
+          if (areaDepois < areaAntes) fb = `<span style="color:var(--verde)">✓ Caixa encolheu (${areaAntes}→${areaDepois})</span>`;
+          else if (areaDepois > areaAntes + 4) fb = `<span style="color:var(--ouro)">⚠ Caixa abriu (${areaAntes}→${areaDepois})</span>`;
+        }
+        renderInfo(fb);
         if (verificar()) return;
         if (lances >= e.limite) { ativo = false; falhou('Acabaram os lances.'); return; }
         st.pensando = true;
@@ -3192,9 +3682,10 @@ function modoLicao(lic, etapaIni = 0) {
           const mm = pos.deUci(r.lance);
           setTimeout(() => {
             if (!ativo) return;
-            pos.fazer(mm); Tab.mostrar(pos, { lance: mm }); somDoLance(pos, mm);
-            faixaJogador('cima', 'Computador', ladoH ^ 1, pos); faixaJogador('baixo', 'Você', ladoH, pos);
-            verificar();
+            pos.fazer(mm); hist.push(mm); Tab.mostrar(pos, { lance: mm }); somDoLance(pos, mm);
+            faixaJogador('cima', 'Computador', corAdv, pos); faixaJogador('baixo', 'Você', ladoH, pos);
+            areaAntes = calcularCaixa(pos, corAdv)?.area || 64;
+            if (!verificar()) renderInfo();
           }, 300);
         });
       };
@@ -3610,24 +4101,59 @@ function telaAprender() {
   c.querySelector('[data-x=coord]').onclick = () => entrarModo(modoCoordenadas());
   c.querySelector('[data-x=abert]').onclick = telaAberturas;
 }
-function telaProblemas() {
+let filtroProb = 'todos';
+function telaProblemas(filtro) {
+  if (filtro) filtroProb = filtro;
   const c = abrirLista('Problemas');
   const resolvidos = PROBLEMAS.filter(p => prog.problemas[p.id] && prog.problemas[p.id].ok).length;
-  let h = `<p class="fraco">${resolvidos} de ${PROBLEMAS.length} resolvidos. Mates, táticas e lances de mestres.</p>`;
+  const perfeitos = PROBLEMAS.filter(p => prog.problemas[p.id] && prog.problemas[p.id].perfeito).length;
+  const paraRevisar = p => { const r = prog.problemas[p.id]; return !!(r && (r.revisar || (r.ok && !r.perfeito))); };
+  const nRev = PROBLEMAS.filter(paraRevisar).length;
+  const filtros = [
+    ['todos', 'Todos', () => true],
+    ['m1', 'Mate em 1', p => p.tipo === 'mate' && p.nivel === 1],
+    ['m2d', 'Mate em 2 (diretos)', p => p.tipo === 'mate' && !!p.direto],
+    ['m2s', 'Mate em 2+ (sacrifícios)', p => p.tipo === 'mate' && p.nivel >= 2 && !p.direto],
+    ['tat', 'Táticas e Mestres', p => p.tipo !== 'mate'],
+    ['rev', `Para revisar (${nRev})`, paraRevisar],
+  ];
+  let h = `<p class="fraco">${resolvidos} de ${PROBLEMAS.length} resolvidos · ${perfeitos} de primeira (🏅). Mates progressivos, táticas e lances de mestres.</p>`;
   h += `<button class="item" data-x="rel" style="border-color:var(--ouro)"><div class="txt"><h3>⚡ Relâmpago</h3><p>Três minutos, três erros: quantos problemas você resolve? Recorde: ${prog.relampagoRecorde}</p></div></button>`;
-  const niveis = [[1, 'Nível 1 · Primeiros mates'], [2, 'Nível 2 · Mates em 2 e táticas'], [3, 'Nível 3 · Lances de mestre']];
-  for (const [n, t] of niveis) {
-    h += `<div class="secao-titulo">${t}</div>`;
-    PROBLEMAS.forEach((p, i) => {
-      if (p.nivel !== n) return;
-      const reg = prog.problemas[p.id];
-      const fen = posicaoProblema(p).pos.fen();
-      h += `<button class="item" data-p="${i}"><span class="mini">${miniTab(fen, 54, new Posicao(fen).lado === 1)}</span><div class="txt"><h3>${esc(p.titulo)}</h3><p>${esc(p.tema)}</p></div><span class="estado">${reg && reg.perfeito ? '🏅' : reg && reg.ok ? '✅' : ''}</span></button>`;
-    });
+  h += `<div class="filtros">${filtros.map(([id, rot]) => `<button data-f="${id}" class="${filtroProb === id ? 'sel' : ''}">${esc(rot)}</button>`).join('')}</div>`;
+  const renderItem = (p, listaIdx) => {
+    const reg = prog.problemas[p.id];
+    const fen = posicaoProblema(p).pos.fen();
+    const estado = reg && reg.perfeito ? '🏅' : reg && reg.ok ? '✅' : reg && reg.revisar ? '↺' : '';
+    return `<button class="item" data-p="${listaIdx}"><span class="mini">${miniTab(fen, 54, new Posicao(fen).lado === 1)}</span><div class="txt"><h3>${esc(p.titulo)}</h3><p>${esc(p.tema)}</p></div><span class="estado">${estado}</span></button>`;
+  };
+  let listaAtiva = [];
+  if (filtroProb === 'todos') {
+    const grupos = [
+      ['Nível 1 · Primeiros mates e capturas', p => p.nivel === 1],
+      ['Nível 2A · Mates em 2 diretos (sem sacrifício)', p => p.nivel === 2 && !!p.direto],
+      ['Nível 2B · Mates com sacrifício e táticas', p => p.nivel === 2 && !p.direto],
+      ['Nível 3 · Lances de mestre', p => p.nivel === 3],
+    ];
+    for (const [tit, fn] of grupos) {
+      const itens = PROBLEMAS.filter(fn);
+      if (!itens.length) continue;
+      h += `<div class="secao-titulo">${tit}</div>`;
+      for (const p of itens) { h += renderItem(p, listaAtiva.length); listaAtiva.push(p); }
+    }
+  } else {
+    const fObj = filtros.find(x => x[0] === filtroProb) || filtros[0];
+    listaAtiva = PROBLEMAS.filter(fObj[2]);
+    if (!listaAtiva.length) {
+      h += `<div class="caixa" style="margin-top:12px"><p class="fraco">${filtroProb === 'rev' ? 'Nenhum problema para revisar agora! Erros ou dicas usadas em problemas aparecem aqui até você resolvê-los de primeira (🏅).' : 'Nenhum problema nesta categoria.'}</p></div>`;
+    } else {
+      h += `<div class="secao-titulo">${esc(fObj[1])} · ${listaAtiva.length}</div>`;
+      listaAtiva.forEach((p, i) => { h += renderItem(p, i); });
+    }
   }
   c.innerHTML = h;
   c.querySelector('[data-x=rel]').onclick = () => entrarModo(modoProblema(null, 0, { relampago: true }));
-  c.querySelectorAll('[data-p]').forEach(b => b.onclick = () => entrarModo(modoProblema(PROBLEMAS, +b.dataset.p)));
+  c.querySelectorAll('[data-f]').forEach(b => b.onclick = () => telaProblemas(b.dataset.f));
+  c.querySelectorAll('[data-p]').forEach(b => b.onclick = () => entrarModo(modoProblema(listaAtiva, +b.dataset.p)));
 }
 function telaHistoricas() {
   const c = abrirLista('Partidas históricas');
