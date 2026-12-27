@@ -88,7 +88,7 @@ Roteiro para uma sessão aberta em `D:\dev\jogos` para criar um jogo novo, do co
 
 Crie `<pasta>/index.html`, como nos outros jogos:
 - um arquivo só, com HTML, CSS e JavaScript puros, sem etapa de build;
-- gráficos e sons feitos por código, sem imagens nem áudio externos (exceção: o Campos Tennis usa modelos do Blender, em `tenis/modelos/`);
+- gráficos e sons feitos por código, sem imagens nem áudio externos (exceção: o Campos Tennis, a Bocha do Clube e o Golf Ville usam modelos do Blender, na pasta `modelos/` de cada um; os da bocha e do golfe são gerados com os scripts de `tenis/blender/`);
 - se uma biblioteca for indispensável, carregue-a por CDN, como o three.js do tênis;
 - controles de teclado no computador e de toque no celular, se o jogo funcionar nele.
 
