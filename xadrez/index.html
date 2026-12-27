@@ -150,6 +150,17 @@
   .treinador { border-left: 3px solid var(--verde); }
   .treinador .tit { display: flex; align-items: center; gap: 6px; font-weight: 700; margin-bottom: 4px; }
   .alerta-mate { margin-bottom: 8px; padding: 7px 10px; border-radius: 8px; background: rgba(227, 181, 91, .16); border: 1px solid var(--ouro); color: var(--texto); font-size: 13px; }
+  .alerta-ameaca { margin-bottom: 8px; padding: 7px 10px; border-radius: 8px; background: rgba(217, 83, 79, .14); border: 1px solid var(--vermelho); color: var(--texto); font-size: 13px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .prox-passo { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 14px; padding: 12px 15px; background: linear-gradient(135deg, rgba(227,181,91,.16), var(--painel) 65%); border: 1px solid var(--ouro); border-radius: 13px; }
+  .prox-passo .txt { flex: 1; min-width: 200px; }
+  .prox-passo .rot { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--ouro); font-weight: 700; }
+  .prox-passo h3 { margin: 2px 0 2px; font-size: 16px; }
+  .prox-passo p { margin: 0; font-size: 13px; color: var(--fraco); }
+  .etapa-link { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+  .etapa-link:hover { color: var(--ouro); }
+  .diag-fases { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; text-align: center; }
+  .diag-fases div { background: var(--painel2); border-radius: 8px; padding: 6px 4px; font-size: 12px; }
+  .diag-fases strong { display: block; font-size: 16px; color: var(--ouro); }
   .guia-mate { margin-top: 6px; padding: 7px 9px; border-radius: 8px; background: var(--painel2); border-left: 3px solid var(--azul); font-size: 13px; }
   .guia-mate .fase { font-weight: 700; color: var(--azul); margin-bottom: 2px; }
   .filtros { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
@@ -212,6 +223,7 @@
       <span class="chip">Problemas <strong id="chipProb">0</strong></span>
       <span class="chip">Lições <strong id="chipLic">0</strong></span>
     </div>
+    <div id="proxPasso"></div>
     <div class="grade" id="menuGrade"></div>
     <div class="dica-dia" id="dicaDia"></div>
   </div>
@@ -1351,6 +1363,35 @@ const PROBLEMAS = [
     dica: 'Ataque o cavalo de e5 e o peão de g2 ao mesmo tempo.', expl: 'Qg5 ataca dois alvos. As brancas pegam f7 e levam um mate sufocado em f3.' },
   { id: 't7', nivel: 1, tema: 'Captura', titulo: 'Peça sem defesa', fen: '4k3/4p3/3r4/6n1/8/8/3Q4/4K3 w - - 0 1', sol: ['Qxg5'], tipo: 'lance',
     dica: 'Uma das peças pretas não tem defensor.', expl: 'A torre em d6 é defendida pelo peão de e7; o cavalo em g5 não tem defesa.' },
+  { id: 't8', nivel: 2, tema: 'Garfo', titulo: 'Garfo real de cavalo', fen: 'r3k2r/ppp2ppp/8/3N4/8/8/PPP2PPP/R3K2R w KQkq - 0 1', sol: ['Nxc7+', 'Kd7', 'Nxa8'], tipo: 'lance',
+    dica: 'O ponto c7 está só defendido pelo rei e fica ao alcance do cavalo.', expl: 'Nxc7+ dá garfo no rei e na torre de a8 — clássico golpe de abertura.' },
+  { id: 't9', nivel: 2, tema: 'Garfo', titulo: 'Garfo de dama', fen: 'r3k3/5ppp/4p3/8/8/8/2Q2PPP/6K1 w - - 0 1', sol: ['Qc6+', 'Ke7', 'Qxa8'], tipo: 'lance',
+    dica: 'A torre em a8 está sem defesa. Dê xeque com a dama atacando-a ao mesmo tempo.', expl: 'Qc6+ dá xeque e mira a torre solta em a8. O rei sai e a torre cai.' },
+  { id: 't10', nivel: 2, tema: 'Cravada', titulo: 'Pressionar a peça cravada', fen: '4k3/5ppp/4n3/8/3P4/8/5PPP/4R1K1 w - - 0 1', sol: ['d5', 'Kd7', 'dxe6+'], tipo: 'lance',
+    dica: 'O cavalo em e6 está cravado no rei. Ataque-o com a peça mais barata!', expl: 'Regra de ouro da cravada: ataque a peça imobilizada com um peão para ganhá-la.' },
+  { id: 't11', nivel: 2, tema: 'Trocas', titulo: 'Contagem 2 contra 1', fen: '6k1/5pp1/4r2p/8/8/1B6/5PPP/4R1K1 w - - 0 1', sol: ['Bxe6', 'fxe6', 'Rxe6'], tipo: 'lance',
+    dica: 'A torre preta em e6 é atacada por duas peças suas e defendida só pelo peão de f7.', expl: 'Dois atacantes contra um defensor: capture primeiro com a peça de menor valor (o bispo) e retome com a torre.' },
+  { id: 't12', nivel: 2, tema: 'Espeto', titulo: 'Espeto de bispo', fen: 'r7/1k6/8/8/8/8/4B1PP/6K1 w - - 0 1', sol: ['Bf3+', 'Kb8', 'Bxa8'], tipo: 'lance',
+    dica: 'O rei e a torre pretos estão na mesma diagonal.', expl: 'Bf3+ dá xeque no rei e espeta a torre em a8 que está atrás dele.' },
+  { id: 't13', nivel: 2, tema: 'Ataque descoberto', titulo: 'Descoberto na dama', fen: '6k1/5ppp/4q3/8/4B3/8/4RPPP/6K1 w - - 0 1', sol: ['Bxh7+', 'Kxh7', 'Rxe6'], tipo: 'lance',
+    dica: 'Se o bispo sair dando xeque, sua torre em e2 fica olhando direto para a dama preta.', expl: 'Bxh7+ dá xeque enquanto descobre o ataque da torre sobre a dama de e6.' },
+  { id: 't14', nivel: 2, tema: 'Eliminar defensor', titulo: 'Remover o defensor', fen: '6k1/pp3ppp/2n5/1B2b3/8/8/5PPP/4R1K1 w - - 0 1', sol: ['Bxc6', 'bxc6', 'Rxe5'], tipo: 'lance',
+    dica: 'O bispo em e5 está atacado pela torre e defendido apenas pelo cavalo de c6.', expl: 'Bxc6 elimina o único defensor de e5; depois da recaptura, a torre pega o bispo de graça.' },
+  { id: 't15', nivel: 2, tema: 'Promoção', titulo: 'Promoção com captura', fen: '3r4/2P2k2/8/8/8/8/6PP/3R2K1 w - - 0 1', sol: ['cxd8=Q'], tipo: 'lance',
+    dica: 'O peão de c7 pode capturar na diagonal e virar dama ao mesmo tempo.', expl: 'cxd8=Q captura a torre e já promove com grande vantagem.' },
+  // Defesa
+  { id: 'd2', nivel: 1, tema: 'Defesa', titulo: 'Abrir janela contra o corredor', fen: '3r2k1/R4ppp/8/8/8/8/5PPP/6K1 w - - 0 1', sol: ['h3|g3|Kf1|Ra1|f3|f4'], tipo: 'defesa',
+    dica: 'O que as pretas ameaçam no próximo lance? Veja a 1ª fileira!', expl: 'As pretas ameaçavam Td1#. Abrir uma casa de fuga para o rei (h3 ou g3) ou voltar a torre salva a partida.' },
+  { id: 'd5', nivel: 1, tema: 'Defesa', titulo: 'Salvar a peça atacada', fen: '2r3k1/5ppp/8/8/1b6/2N5/5PPP/3R2K1 w - - 0 1', sol: ['Nd5'], tipo: 'defesa',
+    dica: 'Seu cavalo em c3 está atacado duas vezes e sem defesa! Tire-o atacando o bispo.', expl: 'Cd5 tira o cavalo do perigo e ainda contra-ataca o bispo preto em b4.' },
+  { id: 'd6', nivel: 1, tema: 'Defesa', titulo: 'Defender a casa do mate', fen: '6k1/5ppp/8/6q1/8/7b/4BPPP/3Q2K1 w - - 0 1', sol: ['Bf3|Bf1|g3'], tipo: 'defesa',
+    dica: 'Dama e bispo pretos apontam para g2 (mate em 1!). Bloqueie ou defenda g2.', expl: 'Bf3 (ou Bf1 / g3) fecha a ameaça de mate em g2 e mantém sua posição segura.' },
+  { id: 'd3', nivel: 2, tema: 'Defesa', titulo: 'Escapar do garfo contra-atacando', fen: '6k1/5ppp/8/3q4/8/5N2/R4PPP/6K1 w - - 0 1', sol: ['Rd2'], tipo: 'defesa',
+    dica: 'A dama preta ataca sua torre e seu cavalo. Qual lance da torre cria uma ameaça de mate?', expl: 'Td2 salva a torre, ataca a dama e ameaça Td8# — as pretas precisam defender o corredor e seu cavalo se salva!' },
+  { id: 'd1', nivel: 2, tema: 'Defesa', titulo: 'Desarmar o mate com contra-xeque', fen: '6k1/5ppp/8/2b5/8/6q1/5PPP/4R1K1 w - - 0 1', sol: ['Re8+', 'Bf8', 'hxg3'], tipo: 'defesa',
+    dica: 'O peão de f2 está cravado pelo bispo de c5, mas a 8ª fileira das pretas está aberta!', expl: 'Te8+ obriga o bispo a voltar para f8 (quebrando a cravada); depois hxg3 captura a dama preta.' },
+  { id: 'd4', nivel: 2, tema: 'Defesa', titulo: 'Eliminar o atacante da cravada', fen: '5rk1/5ppp/8/8/2b5/6q1/4QPPP/2R2RK1 w - - 0 1', sol: ['Rxc4'], tipo: 'defesa',
+    dica: 'O bispo em c4 crava sua dama e ataca sua torre, mas está sem defesa!', expl: 'Txc4 captura o bispo solto, desfaz o ataque das pretas e ganha peça.' },
   // Nível 3 — mestres
   { id: 'h1', nivel: 3, tema: 'Lance de mestre', titulo: 'Fischer, 13 anos', jogo: 'seculo', ate: 33, sol: ['Be6'], tipo: 'lance',
     dica: 'Sua dama está atacada. Deixe-a.', expl: 'Be6!! Fischer entrega a dama: o rei branco, no centro, vai sofrer uma sequência de xeques descobertos.' },
@@ -1403,8 +1444,16 @@ const LICOES = [
     { tipo: 'capturar', titulo: 'A dama faminta', fen: '8/1p6/8/3n4/8/1r3b2/8/3Q4 w - - 0 1',
       texto: 'Capture todas as peças pretas com a dama. Elas não se mexem.' },
     { tipo: 'problema', id: 't7' },
-    { tipo: 'texto', fen: '4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1', titulo: 'Atacada e defendida', setas: ['e4d5'],
+    { tipo: 'texto', fen: '4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1', titulo: 'Atacada e defendida', setas: ['e4d5'], trocas: true,
       texto: 'Antes de capturar, veja se a peça está <b>defendida</b>. Se estiver, o outro lado captura de volta. Capturar um peão defendido com a dama perde a dama.' },
+  ] },
+  { id: 'trocas', nivel: 'Iniciante', titulo: 'Trocas e contagem', etapas: [
+    { tipo: 'texto', fen: '6k1/5pp1/4r2p/8/8/1B6/5PPP/4R1K1 w - - 0 1', titulo: 'Atacantes × Defensores', trocas: 'e6',
+      texto: 'O segredo para parar de perder peças é contar: <b>quantos atacam × quantos defendem</b>. Veja o selo no canto de cada peça (vermelho = em perigo, verde = protegida). Aqui a torre em e6 está <b>2×1</b>: dois atacantes brancos contra só um defensor! Clique em qualquer peça atacada para inspecionar.' },
+    { tipo: 'lance', titulo: 'Evite a armadilha', fen: '4k3/4p3/3r4/6n1/8/8/3Q4/4K3 w - - 0 1', aceitar: ['Qxg5'], trocas: true,
+      texto: 'Clique nas peças pretas para conferir as setas de ataque e defesa. A torre de d6 está defendida (1×1 — capturar perde a dama!), mas outra peça está solta (1×0). Capture a peça certa!' },
+    { tipo: 'problema', id: 't11', trocas: true },
+    { tipo: 'problema', id: 't14', trocas: true },
   ] },
   { id: 'xeque', nivel: 'Iniciante', titulo: 'Xeque e xeque-mate', etapas: [
     { tipo: 'texto', fen: '4k3/8/8/8/8/8/8/4R1K1 w - - 0 1', titulo: 'Xeque', setas: ['e1e8'], raioX: 1,
@@ -1447,16 +1496,33 @@ const LICOES = [
       texto: 'O <b>garfo</b> é um ataque a duas peças ao mesmo tempo. O adversário só consegue salvar uma.' },
     { tipo: 'problema', id: 't1' },
     { tipo: 'problema', id: 't2' },
+    { tipo: 'problema', id: 't8' },
+    { tipo: 'problema', id: 't9' },
     { tipo: 'texto', fen: '6k1/6pp/8/3q4/2B5/1P6/8/6K1 b - - 0 1', titulo: 'Cravada', setas: ['c4g8'],
       texto: 'Na <b>cravada</b>, a peça atacada não pode sair porque deixaria exposta uma peça mais valiosa atrás dela. Cravada no rei é absoluta: a peça não pode se mexer.' },
     { tipo: 'problema', id: 't3' },
+    { tipo: 'problema', id: 't10' },
     { tipo: 'texto', fen: '8/8/8/8/R2k3q/8/8/1K6 b - - 0 1', titulo: 'Espeto', setas: ['a4h4'],
       texto: 'O <b>espeto</b> é a cravada ao contrário: a peça da frente é a mais valiosa, sai, e a de trás cai.' },
     { tipo: 'problema', id: 't4' },
+    { tipo: 'problema', id: 't12' },
     { tipo: 'texto', fen: '7k/8/7q/8/3N4/8/1B6/6K1 w - - 0 1', titulo: 'Ataque descoberto', setas: ['b2h8'],
       texto: 'No <b>ataque descoberto</b>, uma peça sai da frente de outra e as duas atacam ao mesmo tempo.' },
     { tipo: 'problema', id: 't5' },
+    { tipo: 'problema', id: 't13' },
     { tipo: 'problema', id: 'm1c' },
+  ] },
+  { id: 'defesa', nivel: 'Intermediário', titulo: 'Defesa e segurança', etapas: [
+    { tipo: 'texto', fen: '3r2k1/R4ppp/8/8/8/8/5PPP/6K1 w - - 0 1', titulo: 'A pergunta de ouro antes de jogar', setas: ['d8d1'],
+      texto: 'Antes de escolher seu lance, pergunte sempre: <b>"o que o adversário acabou de ameaçar?"</b>. Aqui, se você jogar sem olhar, leva mate no corredor (Td1#). Defender a ameaça vem sempre antes de atacar!' },
+    { tipo: 'problema', id: 'd2' },
+    { tipo: 'problema', id: 'd6' },
+    { tipo: 'texto', fen: '2r3k1/5ppp/8/8/1b6/2N5/5PPP/3R2K1 w - - 0 1', titulo: 'Defender contra-atacando', trocas: true, setas: ['c3d5'],
+      texto: 'Quando uma peça sua está atacada, não pense só em recuar passivamente: veja se pode <b>sair atacando outra peça</b> ou criar uma ameaça mais forte!' },
+    { tipo: 'problema', id: 'd5', trocas: true },
+    { tipo: 'problema', id: 'd3' },
+    { tipo: 'problema', id: 'd1' },
+    { tipo: 'problema', id: 'd4', trocas: true },
   ] },
   { id: 'mates', nivel: 'Intermediário', titulo: 'Mates básicos guiados', etapas: [
     { tipo: 'texto', fen: '8/8/4k3/1R6/R7/8/8/6K1 w - - 0 1', titulo: '1. Escada com duas torres', caixa: 1, setas: ['a4a6'],
@@ -1532,17 +1598,41 @@ const LICOES = [
     { tipo: 'vencer', titulo: 'Construa a ponte', fen: '1K6/1P1k4/8/8/8/8/r7/2R5 w - - 0 1', objetivo: 'promover', limite: 20, guia: 'lucena', texto: 'Promova o peão sem perdê-lo.' },
   ] },
   { id: 'estrategia', nivel: 'Avançado', titulo: 'Estratégia', etapas: [
-    { tipo: 'texto', fen: '6k1/5ppp/8/3P4/8/8/5PPP/6K1 w - - 0 1', titulo: 'Peão passado',
+    { tipo: 'texto', fen: '6k1/5ppp/8/3P4/8/8/5PPP/6K1 w - - 0 1', titulo: 'Peão passado', setas: ['d5d6'],
       texto: 'Um <b>peão passado</b> não tem peões inimigos na frente nem nas colunas vizinhas. Quanto mais avançado, mais vale: no final, ele prende peças inteiras do adversário.' },
-    { tipo: 'texto', fen: '2r3k1/5ppp/8/8/8/8/5PPP/2R3K1 w - - 0 1', titulo: 'Colunas abertas',
-      texto: 'Torres querem <b>colunas abertas</b>, sem peões. Uma torre na sétima fileira ataca os peões e prende o rei.' },
-    { tipo: 'texto', fen: '6k1/pp3ppp/2p1b3/3p4/3P4/2N1P3/PP3PPP/6K1 w - - 0 1', titulo: 'Bispo bom e bispo ruim',
-      texto: 'Um bispo preso atrás dos próprios peões, na mesma cor de casa, é um <b>bispo ruim</b>. Coloque os peões na cor oposta à do seu bispo.' },
-    { tipo: 'texto', fen: 'r1bq1rk1/pp2bppp/2n1pn2/8/3P4/2NB1N2/PP3PPP/R1BQ1RK1 w - - 0 1', titulo: 'Peão isolado',
-      texto: 'Um <b>peão isolado</b> não tem peões amigos nas colunas vizinhas: precisa de peças para se defender, mas dá espaço e casas ativas. Quem joga contra ele troca peças e bloqueia a casa da frente.' },
-    { tipo: 'texto', fen: 'r4rk1/1p3ppp/p1n5/4p3/2P1P3/1PN5/P4PPP/R4RK1 w - - 0 1', titulo: 'Casas fracas', setas: ['c3d5'],
+    { tipo: 'lance', titulo: 'Prática: Avance o peão passado', fen: '6k1/5ppp/8/3P4/8/8/5PPP/6K1 w - - 0 1', aceitar: ['d6'],
+      texto: 'Empurre o peão passado para d6 para obrigar o rei preto a correr atrás dele.' },
+    { tipo: 'texto', fen: 'r5k1/5ppp/8/8/8/8/5PPP/2R3K1 w - - 0 1', titulo: 'Colunas abertas e 7ª fileira', setas: ['c1c7'],
+      texto: 'Torres querem <b>colunas abertas</b>, sem peões. Uma torre na <b>sétima fileira</b> ataca os peões na base e prende o rei adversário.' },
+    { tipo: 'lance', titulo: 'Prática: Invada a 7ª fileira', fen: 'r5k1/5ppp/8/8/8/8/5PPP/2R3K1 w - - 0 1', aceitar: ['Rc7'],
+      texto: 'Aproveite a coluna aberta e leve a torre para a 7ª fileira.' },
+    { tipo: 'texto', fen: '6k1/pp3ppp/2p5/3p4/3P4/1P2P3/PB3PPP/6K1 w - - 0 1', titulo: 'Bispo bom e bispo ruim', setas: ['b2a3'],
+      texto: 'Um bispo preso atrás dos próprios peões, na mesma cor de casa, é um <b>bispo ruim</b>. Libere-o para fora da corrente de peões ou coloque seus peões na cor oposta.' },
+    { tipo: 'lance', titulo: 'Prática: Ative o bispo ruim', fen: '6k1/pp3ppp/2p5/3p4/3P4/1P2P3/PB3PPP/6K1 w - - 0 1', aceitar: ['Ba3'],
+      texto: 'O bispo em b2 está travado pelos seus próprios peões em d4 e e3. Leve-o para a diagonal livre a3–f8.' },
+    { tipo: 'texto', fen: 'r1bq1rk1/pp2bppp/2n1pn2/8/3P4/2NB1N2/PP3PPP/R1BQ1RK1 b - - 0 1', titulo: 'Peão isolado', virado: true, setas: ['f6d5'],
+      texto: 'Um <b>peão isolado</b> (d4) não tem peões amigos nas colunas vizinhas. Quem joga <b>contra</b> ele bloqueia a casa imediatamente à frente (d5) para paralisá-lo.' },
+    { tipo: 'lance', titulo: 'Prática: Bloqueie o peão isolado', fen: 'r1bq1rk1/pp2bppp/2n1pn2/8/3P4/2NB1N2/PP3PPP/R1BQ1RK1 b - - 0 1', virado: true, aceitar: ['Nd5', 'Nxd4'],
+      texto: 'Você joga de pretas: instale um cavalo na casa de bloqueio <b>d5</b> à frente do peão isolado.' },
+    { tipo: 'texto', fen: 'r4rk1/1p3ppp/p1n5/4p3/2P1P3/1PN5/P4PPP/R4RK1 w - - 0 1', titulo: 'Casas fracas (Posto avançado)', setas: ['c3d5'],
       texto: 'Uma casa que nenhum peão inimigo pode atacar é um <b>posto avançado</b>: um cavalo instalado em d5 aqui não pode ser expulso por peões.' },
+    { tipo: 'lance', titulo: 'Prática: Ocupe o posto avançado', fen: 'r4rk1/1p3ppp/p1n5/4p3/2P1P3/1PN5/P4PPP/R4RK1 w - - 0 1', aceitar: ['Nd5'],
+      texto: 'Instale o seu cavalo no posto avançado em d5.' },
   ] },
+];
+
+// Posições práticas para treinar conversão de vantagem contra o computador
+const CONVERSOES = [
+  { id: 'conv_torre', titulo: 'Torre a mais com peões', desc: 'Simplifique trocando as torres quando possível e promova um peão.',
+    fen: 'r5k1/5ppp/8/8/8/8/5PPP/R3R1K1 w - - 0 1', objetivo: 'mate', limite: 35, guia: 'conversao' },
+  { id: 'conv_peca', titulo: 'Cavalo a mais no final', desc: 'Use o cavalo extra para capturar os peões pretos e abrir caminho para a dama.',
+    fen: '6k1/5ppp/8/8/4N3/8/5PPP/6K1 w - - 0 1', objetivo: 'promover', limite: 30, guia: 'conversao' },
+  { id: 'conv_dt', titulo: 'Dama contra Torre', desc: 'Aproxime seu rei, encurrale o rei inimigo e procure ataques duplos na torre.',
+    fen: '4k3/4r3/8/8/8/8/8/3QK3 w - - 0 1', objetivo: 'mate', limite: 35, guia: 'conversao' },
+  { id: 'conv_peao', titulo: 'Peão a mais no final de peões', desc: 'Ative o seu rei e crie um peão passado para promover.',
+    fen: '8/5pkp/6p1/8/4P3/5P2/5KPP/8 w - - 0 1', objetivo: 'promover', limite: 25, guia: 'oposicao' },
+  { id: 'conv_ataque', titulo: 'Vantagem decisiva no ataque', desc: 'Você tem dama e bispo ativos a mais: converta a posição em xeque-mate.',
+    fen: 'r4rk1/ppp2ppp/8/8/2B5/5Q2/PPP2PPP/4R1K1 w - - 0 1', objetivo: 'mate', limite: 30, guia: 'conversao' },
 ];
 // ================================================================ INFRAESTRUTURA
 const X = self.Xadrez;
@@ -1560,8 +1650,10 @@ function ler(k, padrao) { try { const s = localStorage.getItem(PREF + k); return
 function gravar(k, v) { try { localStorage.setItem(PREF + k, JSON.stringify(v)); } catch (e) { /* cheio ou bloqueado */ } }
 function apagar(k) { try { localStorage.removeItem(PREF + k); } catch (e) { /* ignora */ } }
 const cfg = Object.assign({ tema: 'madeira', notacao: 'pt', som: true, coords: true, alvos: true, ultima: null }, ler('cfg', {}));
-const prog = Object.assign({ rating: 800, partidasValendo: 0, porNivel: {}, problemas: {}, licoes: {}, historicas: {}, aberturas: {},
+const prog = Object.assign({ rating: 800, partidasValendo: 0, porNivel: {}, problemas: {}, licoes: {}, historicas: {}, aberturas: {}, meusErros: [], conversoes: {},
   coordRecorde: 0, relampagoRecorde: 0, dicas: 0, totalPartidas: 0 }, ler('progresso', {}));
+if (!Array.isArray(prog.meusErros)) prog.meusErros = [];
+if (!prog.conversoes) prog.conversoes = {};
 const salvarProg = () => gravar('progresso', prog);
 const salvarCfg = () => gravar('cfg', cfg);
 
@@ -1852,7 +1944,7 @@ function explicar(pos, m, nota) {
     if (tp === REI || X.VALOR[tp] > X.VALOR[tAgora] || (tp !== PEAO && !pos.atacantes(s, cor ^ 1).length)) alvos.push(s);
   }
   if (alvos.length >= 2) partes.push(`Garfo: ${peca(tAgora)} ataca ${alvos.map(s => (pos.b[s] & 7) === REI ? 'o rei' : peca(pos.b[s] & 7) + ' de ' + nomeCasa(s)).join(' e ')}.`);
-  // Cravada: peça de longo alcance, uma peça inimiga e atrás dela o rei ou a dama
+  // Cravada e Espeto: peça de longo alcance, uma peça inimiga e outra atrás na mesma linha
   if (tAgora === BISPO || tAgora === TORRE || tAgora === DAMA) {
     const dirs = tAgora === BISPO ? X.D_BIS : tAgora === TORRE ? X.D_TOR : X.D_REI;
     for (const d of dirs) {
@@ -1866,12 +1958,40 @@ function explicar(pos, m, nota) {
             const tp = p & 7, t1 = pos.b[primeira] & 7;
             if ((tp === REI || (tp === DAMA && t1 !== DAMA) || (tp === TORRE && t1 < TORRE)) && t1 !== REI)
               partes.push(`Crava ${peca(t1)} de ${nomeCasa(primeira)} contra ${tp === REI ? 'o rei' : peca(tp)}.`);
+            else if ((t1 === REI || (t1 === DAMA && tp >= CAVALO) || (t1 === TORRE && tp >= CAVALO)) && tp !== PEAO)
+              partes.push(`Espeto: ataca ${t1 === REI ? 'o rei' : peca(t1)} e expõe ${peca(tp)} atrás em ${nomeCasa(s)}.`);
             break;
           }
         }
         s += d;
       }
     }
+  }
+  // Ataque descoberto (xeque descoberto)
+  if (xeque && !pos.atacantes(pos.rei[cor ^ 1], cor).includes(z)) {
+    partes.push('Xeque descoberto: ao sair, abriu a linha para outra peça atacar o rei.');
+  }
+  // Torre na 7ª fileira ou coluna aberta
+  if (tAgora === TORRE && !alvo) {
+    const f = z & 7, r = z >> 4;
+    if ((cor === 0 && r === 6) || (cor === 1 && r === 1)) partes.push('Invade a 7ª fileira com a torre.');
+    else {
+      let temP = false;
+      for (let rr = 0; rr < 8; rr++) if ((pos.b[(rr << 4) | f] & 7) === PEAO) { temP = true; break; }
+      if (!temP) partes.push('Coloca a torre numa coluna aberta.');
+    }
+  }
+  // Peão passado avançando
+  if (tAgora === PEAO && !alvo && !promo(m)) {
+    const f = z & 7, r = z >> 4, dir = cor === 0 ? 1 : -1;
+    let livre = true;
+    for (let rr = r + dir; rr >= 0 && rr < 8; rr += dir) {
+      for (let df = -1; df <= 1; df++) {
+        const ff = f + df; if (ff < 0 || ff > 7) continue;
+        if (pos.b[(rr << 4) | ff] === (PEAO | ((cor ^ 1) << 3))) livre = false;
+      }
+    }
+    if (livre && ((cor === 0 && r >= 4) || (cor === 1 && r <= 3))) partes.push('Avança um peão passado.');
   }
   // Ameaça de mate: se o adversário passasse a vez, haveria mate?
   if (!xeque) {
@@ -1883,14 +2003,19 @@ function explicar(pos, m, nota) {
   const depoisPend = pendurados(pos, cor);
   pos.desfazer();
   const salvou = antesPend.filter(s => s !== a ? !depoisPend.includes(s) : !depoisPend.includes(z));
-  if (salvou.length && !alvo) partes.push(`Tira ${peca(pos.b[salvou[0]] & 7)} de ${nomeCasa(salvou[0])} do perigo.`);
+  if (salvou.length && !alvo) {
+    if (salvou[0] === a) partes.push(`Tira ${peca(pos.b[a] & 7)} de ${nomeCasa(a)} do perigo.`);
+    else partes.push(`Defende ${peca(pos.b[salvou[0]] & 7)} de ${nomeCasa(salvou[0])}.`);
+  }
   if (!partes.length && pos.lance <= 12) {
     const fila = a >> 4;
     if ((t === CAVALO || t === BISPO) && (fila === 0 || fila === 7)) partes.push('Desenvolve uma peça para a luta.');
     else if (t === PEAO && ((a & 7) === 3 || (a & 7) === 4)) partes.push('Ocupa o centro com um peão.');
+    else if (t === DAMA && pos.lance <= 6) partes.push('Sai cedo com a dama (cuidado para ela não virar alvo).');
   }
   if (!partes.length) {
     if (nota != null && ehMate(nota) && nota > 0) partes.push(`Leva a um mate forçado em ${Math.ceil((MATE - nota) / 2)}.`);
+    else if ((z & 7) >= 2 && (z & 7) <= 5 && (z >> 4) >= 2 && (z >> 4) <= 5 && t >= CAVALO && t <= BISPO) partes.push(`Centraliza ${peca(t)} em ${nomeCasa(z)}.`);
     else partes.push(t === PEAO ? 'Melhora a estrutura de peões.' : `Melhora a posição ${t === DAMA || t === TORRE ? 'da' : 'do'} ${NOME_PECA[t]}.`);
   }
   return partes.join(' ');
@@ -2055,6 +2180,63 @@ function guiaMateBasico(pos, ladoH, tipo) {
   if (tipo === 'lucena') {
     return { fase: 'Construir a ponte', texto: 'Afaste o rei preto da coluna do peão, leve sua torre para a 4ª fileira e use-a como escudo quando os xeques começarem.', area: null };
   }
+  if (tipo === 'conversao') {
+    if (pend.length) return { fase: 'Proteja sua vantagem!', texto: `Cuidado: ${peca(pos.b[pend[0]] & 7)} em ${nomeCasa(pend[0])} está em perigo. Não devolva material!`, area: null, alerta: true };
+    return { fase: 'Converta a vantagem', texto: 'Com material a mais, simplifique trocando peças (evitando trocar peões), ative o rei e avance um peão passado até promover.', area: null };
+  }
+  return null;
+}
+
+// Raio-X de Trocas: analisa quantos atacam e quantos defendem uma casa ocupada
+function analisarTrocas(pos, s) {
+  const p = pos.b[s];
+  if (!p) return null;
+  const corPeca = p >> 3, t = p & 7;
+  if (t === REI) return null;
+  const atacantes = pos.atacantes(s, corPeca ^ 1);
+  const defensores = pos.atacantes(s, corPeca);
+  const menorAt = atacantes.length ? Math.min(...atacantes.map(a => X.VALOR[pos.b[a] & 7])) : 99999;
+  const emPerigo = atacantes.length > 0 && (!defensores.length || menorAt < X.VALOR[t] || atacantes.length > defensores.length);
+  return { s, corPeca, t, atacantes, defensores, emPerigo };
+}
+
+// Detecta a ameaça mais grave que o adversário faria se jogasse de novo ("o que ele ameaçou?")
+function detectarAmeaca(pos) {
+  if (pos.emXeque()) return null;
+  const p = pos.clonar();
+  p.fazerNulo();
+  const leg = p.legais();
+  // 1. Ameaça de mate em 1
+  const mate = leg.find(m => { p.fazer(m); const ok = p.emXeque() && !p.legais().length; p.desfazer(); return ok; });
+  if (mate) {
+    return {
+      nivel: 'mate',
+      texto: `⚠ <b>Ameaça de mate!</b> Se você não impedir, o adversário dá mate com <b>${esc(notar(p.san(mate)))}</b>.`,
+      seta: { de: de(mate), para: para(mate), cor: '#d9534f', op: 0.78 },
+    };
+  }
+  // 2. Captura vantajosa de peça pendurada ou mal defendida
+  let melhorCap = null, melhorGanho = 0;
+  for (const m of leg) {
+    if (!(flags(m) & CAP)) continue;
+    const z = para(m), a = de(m);
+    const tAlvo = (flags(m) & EP) ? PEAO : (p.b[z] & 7);
+    const tAtac = p.b[a] & 7;
+    if (tAlvo === PEAO || tAlvo === REI) continue;
+    const def = p.atacantes(z, pos.lado).length;
+    const at = p.atacantes(z, pos.lado ^ 1).length;
+    const ganho = !def ? X.VALOR[tAlvo] : (X.VALOR[tAlvo] > X.VALOR[tAtac] ? X.VALOR[tAlvo] - X.VALOR[tAtac] : (at > def ? X.VALOR[tAlvo] - 100 : 0));
+    if (ganho > melhorGanho) { melhorGanho = ganho; melhorCap = m; }
+  }
+  if (melhorCap && melhorGanho >= 200) {
+    const z = para(melhorCap), a = de(melhorCap);
+    const tAlvo = p.b[z] & 7, tAtac = p.b[a] & 7;
+    return {
+      nivel: 'peca',
+      texto: `⚠ <b>Ameaça:</b> ${nomePecaCap(tAtac).toLowerCase()} de ${nomeCasa(a)} ameaça capturar ${peca(tAlvo)} em <b>${nomeCasa(z)}</b>.`,
+      seta: { de: a, para: z, cor: '#e07b22', op: 0.74 },
+    };
+  }
   return null;
 }
 
@@ -2064,7 +2246,7 @@ const Tab = {
   selecionada: -1, alvos: [], arr: null, interativo: false,
   podeMover: () => false, aoLance: () => {}, aoClicarCasa: null,
   ultimo: null, extra: {}, setas: [], estrelas: [], perigo: [], marcas: {},
-  raioXCor: -1, caixaCor: -1,
+  raioXCor: -1, caixaCor: -1, trocasAtivo: false, trocasAlvo: -1, aoTrocas: null,
 
   iniciar() {
     this.el = $('#tabuleiro'); this.camada = $('#camada');
@@ -2140,7 +2322,7 @@ const Tab = {
     this.ultimo = op.ultimo || (m ? [de(m), para(m)] : null);
     this.selecionada = -1; this.alvos = [];
     this.marcar();
-    if (this.raioXCor >= 0 || this.caixaCor >= 0) this.desenharCamada();
+    if (this.raioXCor >= 0 || this.caixaCor >= 0 || this.trocasAtivo) this.desenharCamada();
   },
   marcar() {
     const xq = this.pos && this.pos.emXeque() ? this.pos.rei[this.pos.lado] : -1;
@@ -2205,6 +2387,25 @@ const Tab = {
       for (let i = 0; i < 10; i++) { const r = i % 2 ? 15 : 34, a = -Math.PI / 2 + i * Math.PI / 5; pts.push((x + r * Math.cos(a)).toFixed(1) + ',' + (y + r * Math.sin(a)).toFixed(1)); }
       h += `<polygon points="${pts.join(' ')}" fill="#ffd34a" stroke="#a87b10" stroke-width="3" stroke-linejoin="round"/>`;
     }
+    if (this.trocasAtivo && this.pos) {
+      let foco = this.trocasAlvo >= 0 && this.pos.b[this.trocasAlvo] ? analisarTrocas(this.pos, this.trocasAlvo) : null;
+      let pior = null;
+      for (let s = 0; s < 128; s++) {
+        if (s & 0x88) { s += 7; continue; }
+        const tr = analisarTrocas(this.pos, s);
+        if (!tr || !tr.atacantes.length) continue;
+        const [c, l] = this.xy(s), x = c * 100, y = l * 100;
+        const corPill = tr.emPerigo ? '#c8362f' : '#3f8a36';
+        h += `<rect x="${x + 52}" y="${y + 4}" width="44" height="22" rx="11" fill="${corPill}" stroke="#15120e" stroke-width="2"/>`;
+        h += `<text x="${x + 74}" y="${y + 19}" text-anchor="middle" fill="#fff" font-size="13" font-weight="800" font-family="system-ui,sans-serif">${tr.atacantes.length}×${tr.defensores.length}</text>`;
+        if (tr.emPerigo && (!pior || X.VALOR[tr.t] > X.VALOR[pior.t] || (X.VALOR[tr.t] === X.VALOR[pior.t] && tr.atacantes.length > pior.atacantes.length))) pior = tr;
+      }
+      const alvoTr = (foco && foco.atacantes.length) ? foco : pior;
+      if (alvoTr) {
+        for (const a of alvoTr.atacantes) h += this.seta(a, alvoTr.s, '#d9534f', 0.72);
+        for (const d of alvoTr.defensores) h += this.seta(d, alvoTr.s, '#4eb849', 0.72);
+      }
+    }
     for (const st of this.setas) h += this.seta(st.de, st.para, st.cor || '#3f9e2c', st.op || 0.82);
     this.camada.innerHTML = h;
   },
@@ -2229,6 +2430,7 @@ const Tab = {
   definirEstrelas(est) { this.estrelas = est || []; this.desenharCamada(); },
   definirRaioX(cor) { this.raioXCor = cor == null ? -1 : cor; this.desenharCamada(); },
   definirCaixa(cor) { this.caixaCor = cor == null ? -1 : cor; this.desenharCamada(); },
+  definirTrocas(ativo, alvo = -1) { this.trocasAtivo = !!ativo; this.trocasAlvo = alvo; this.desenharCamada(); },
 
   // Entrada: clicar ou arrastar
   selecionar(s) {
@@ -2243,9 +2445,16 @@ const Tab = {
     const s = this.casaEm(e.clientX, e.clientY);
     if (s < 0) return;
     if (this.aoClicarCasa) { this.aoClicarCasa(s); return; }
-    if (!this.interativo || !this.pos) return;
+    if (!this.pos) return;
+    const pClick = this.pos.b[s];
+    if (this.trocasAtivo && pClick) {
+      this.trocasAlvo = s;
+      this.desenharCamada();
+      if (this.aoTrocas) this.aoTrocas(analisarTrocas(this.pos, s));
+    }
+    if (!this.interativo) return;
     if (this.selecionada >= 0 && this.selecionada !== s && this.alvos.some(m => para(m) === s)) { this.tentar(this.selecionada, s, true); return; }
-    const p = this.pos.b[s];
+    const p = pClick;
     if (p && (p >> 3) === this.pos.lado && this.podeMover(this.pos.lado)) {
       const jaSel = this.selecionada === s;
       this.selecionar(s);
@@ -2308,7 +2517,7 @@ const Tab = {
   fecharPromocao() { const b = $('#promocao'); if (b) b.style.display = 'none'; },
   limparTudo() {
     this.setas = []; this.estrelas = []; this.perigo = []; this.marcas = {}; this.ultimo = null;
-    this.raioXCor = -1; this.caixaCor = -1;
+    this.raioXCor = -1; this.caixaCor = -1; this.trocasAtivo = false; this.trocasAlvo = -1; this.aoTrocas = null;
     this.aoClicarCasa = null; this.interativo = false; this.podeMover = () => false; this.aoLance = () => {};
     this.desenharCamada();
   },
@@ -2530,7 +2739,7 @@ function modoPartida(conf, salvo) {
   let corHumano = conf.cor === 'aleatoria' ? (Math.random() < 0.5 ? 0 : 1) : conf.cor;
   if (salvo) corHumano = salvo.corHumano;
   const linha = new Linha(conf.fen);
-  const st = { gen: 0, fim: null, pensando: false, analises: [], dicaNivel: 0, ultNota: null, cpuNota: 0, dicasUsadas: 0, desfeitos: 0, relogio: null, intervalo: 0, pausado: false, raioX: false };
+  const st = { gen: 0, fim: null, pensando: false, analises: [], dicaNivel: 0, ultNota: null, cpuNota: 0, dicasUsadas: 0, desfeitos: 0, relogio: null, intervalo: 0, pausado: false, raioX: false, trocas: false };
   const P = {};
   const nomeCPU = cpu ? `${nivel.nome} (≈${nivel.elo})` : '';
   const ehHumano = cor => !cpu || cor === corHumano;
@@ -2583,8 +2792,8 @@ function modoPartida(conf, salvo) {
     const p = $('#painel');
     p.innerHTML = `
       <div class="caixa"><div class="abertura" id="pAbert"></div><div id="pStatus" class="fraco"></div></div>
-      ${treino ? `<div class="caixa treinador"><div class="tit">🎓 Treinador</div><div id="pAlertaMate"></div><div id="pTreino" class="comentario">Jogue. Depois de cada lance seu eu digo o que achei.</div>
-        <div class="linha-bts" style="margin-top:8px"><button class="bt pequeno" id="btDica" title="Dica (H)">💡 Dica</button><button class="bt pequeno" id="btDesf" title="Desfazer (Backspace)">↶ Desfazer</button><button class="bt pequeno" id="btRaioX" title="Mostrar fugas do rei adversário">👁 Fugas</button><button class="bt pequeno" id="btBarra">📊 Avaliação</button></div></div>` : ''}
+      ${treino ? `<div class="caixa treinador"><div class="tit">🎓 Treinador</div><div id="pAmeaca"></div><div id="pAlertaMate"></div><div id="pTreino" class="comentario">Jogue. Depois de cada lance seu eu digo o que achei.</div>
+        <div class="linha-bts" style="margin-top:8px"><button class="bt pequeno" id="btDica" title="Dica (H)">💡 Dica</button><button class="bt pequeno" id="btDesf" title="Desfazer (Backspace)">↶ Desfazer</button><button class="bt pequeno" id="btRaioX" title="Mostrar fugas do rei adversário">👁 Fugas</button><button class="bt pequeno" id="btTrocas" title="Contar atacantes × defensores em cada peça">⚔ Trocas</button><button class="bt pequeno" id="btBarra">📊 Avaliação</button></div></div>` : ''}
       <div id="lances"></div>
       <div class="nav" id="pNav"></div>
       <div class="linha-bts" id="pAcoes"></div>`;
@@ -2597,6 +2806,17 @@ function modoPartida(conf, salvo) {
         const corAdv = cpu ? (corHumano ^ 1) : (linha.pos.lado ^ 1);
         Tab.definirRaioX(st.raioX ? corAdv : -1);
         $('#btRaioX').classList.toggle('ativo', st.raioX);
+      };
+      $('#btTrocas').onclick = () => {
+        st.trocas = !st.trocas;
+        Tab.aoTrocas = tr => {
+          if (!tr) return;
+          const stTxt = tr.atacantes.length ? `${tr.atacantes.length} atacante(s) × ${tr.defensores.length} defensor(es)${tr.emPerigo ? ' — em perigo!' : ' — segura.'}` : 'nenhum atacante.';
+          $('#pTreino').innerHTML = `⚔ <b>${nomePecaCap(tr.t)}</b> em ${nomeCasa(tr.s)}: ${stTxt}`;
+        };
+        Tab.definirTrocas(st.trocas);
+        $('#btTrocas').classList.toggle('ativo', st.trocas);
+        if (st.trocas) avisar('Clique em qualquer peça atacada para ver atacantes (vermelho) × defensores (verde).');
       };
       $('#btBarra').onclick = () => {
         conf.barra = $('#barraAval').classList.contains('oculta');
@@ -2666,6 +2886,7 @@ function modoPartida(conf, salvo) {
     Tab.definirSetas([]);
     st.dicaNivel = 0;
     const am = $('#pAlertaMate'); if (am) am.innerHTML = '';
+    const pa = $('#pAmeaca'); if (pa) pa.innerHTML = '';
     if (st.raioX && !cpu) Tab.definirRaioX(linha.pos.lado ^ 1);
   }
 
@@ -2689,7 +2910,17 @@ function modoPartida(conf, salvo) {
     }
     if (!ehHumano(linha.pos.lado)) jogarCPU();
     else {
-      if (treino) analisar(linha.lances.length);
+      if (treino) {
+        analisar(linha.lances.length);
+        const pa = $('#pAmeaca');
+        if (pa && linha.lances.length) {
+          const amea = detectarAmeaca(linha.pos);
+          if (amea) {
+            pa.innerHTML = `<div class="alerta-ameaca"><span>${amea.texto}</span><button class="bt pequeno" id="btVerAmeaca" style="flex:none">👁 Ver</button></div>`;
+            $('#btVerAmeaca').onclick = () => Tab.definirSetas([amea.seta]);
+          } else pa.innerHTML = '';
+        }
+      }
       if (!cpu && conf.virarAuto) Tab.virar(linha.pos.lado === 1);
     }
   }
@@ -3003,7 +3234,10 @@ function modoRevisao(linhaOrig, cab, corHumano, cpu) {
   P.menuExtras = () => [['Copiar PGN', () => copiarPGN(linha, cab)], ['Analisar no tabuleiro livre', () => entrarModo(modoAnalise(linha.fen0, linha.ucis(), linha.ver))]];
   const brancaDe = i => res[i] ? (res[i].lado === 0 ? res[i].nota : -res[i].nota) : 0;
   const stats = [{}, {}], perdas = [[], []];
+  const fases = [{ ab: [], mj: [], fn: [] }, { ab: [], mj: [], fn: [] }];
+  let salvosErros = 0, matesPerdidosH = 0, capivaradasH = 0;
   function calcular() {
+    const candidatosErro = [];
     for (let i = 0; i < linha.lances.length; i++) {
       const a = res[i], b = res[i + 1], pa = linha.posEm(i), m = linha.lances[i];
       if (!a || !b) continue;
@@ -3016,23 +3250,70 @@ function modoRevisao(linhaOrig, cab, corHumano, cpu) {
       const cat = livro ? 'livro' : classificar(antes, depois, melhor, ehSacrificio(pa, m));
       linha.info[i] = { cat, melhor: a.lance, antes, depois };
       stats[cor][cat] = (stats[cor][cat] || 0) + 1;
-      perdas[cor].push(livro ? 0 : Math.max(0, chance(antes) - chance(depois)));
+      const perda = livro ? 0 : Math.max(0, chance(antes) - chance(depois));
+      perdas[cor].push(perda);
+      const bucket = i < 20 ? 'ab' : i < 56 ? 'mj' : 'fn';
+      fases[cor][bucket].push(perda);
+      if (!cpu || cor === corHumano) {
+        const perdeuMate = ehMate(antes) && antes > 0 && !(ehMate(depois) && depois > 0);
+        if (perdeuMate) matesPerdidosH++;
+        if (cat === 'capivarada') capivaradasH++;
+        if ((cat === 'capivarada' || perdeuMate) && a.lance && a.lance !== uci(m)) {
+          const mm = pa.deUci(a.lance);
+          if (mm) candidatosErro.push({
+            fen: pa.fen(), chave: chave4(pa), melhor: a.lance, sanMelhor: pa.san(mm), sanJogado: pa.san(m),
+            perdeuMate, kMate: perdeuMate ? Math.ceil((MATE - antes) / 2) : 0, perda,
+          });
+        }
+      }
+    }
+    // Salva até 3 erros mais graves no caderno "Meus erros"
+    if (candidatosErro.length) {
+      candidatosErro.sort((x, y) => (y.perdeuMate - x.perdeuMate) || (y.perda - x.perda));
+      for (const e of candidatosErro.slice(0, 3)) {
+        if (prog.meusErros.some(x => x.fen.split(' ').slice(0, 4).join(' ') === e.chave)) continue;
+        prog.meusErros.unshift({
+          id: 'err_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+          fen: e.fen, melhor: e.melhor, sanMelhor: e.sanMelhor, sanJogado: e.sanJogado,
+          perdeuMate: e.perdeuMate, kMate: e.kMate,
+          motivo: e.perdeuMate ? `Mate em ${e.kMate} perdido` : 'Erro da sua partida',
+          resolvido: false,
+        });
+        salvosErros++;
+      }
+      if (prog.meusErros.length > 20) prog.meusErros.length = 20;
+      if (salvosErros) salvarProg();
     }
   }
-  const precisao = cor => { const l = perdas[cor]; if (!l.length) return null; const media = l.reduce((a, b) => a + b, 0) / l.length; return Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * media) - 3.1669)); };
+  const calcPrec = l => { if (!l || !l.length) return null; const media = l.reduce((a, b) => a + b, 0) / l.length; return Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * media) - 3.1669)); };
+  const precisao = cor => calcPrec(perdas[cor]);
   function montar() {
     const ordem = ['brilhante', 'melhor', 'otimo', 'livro', 'bom', 'imprecisao', 'erro', 'capivarada'];
     const pb = precisao(0), pp = precisao(1);
+    const corFoco = cpu ? corHumano : 0;
+    const pAb = calcPrec(fases[corFoco].ab), pMj = calcPrec(fases[corFoco].mj), pFn = calcPrec(fases[corFoco].fn);
+    let recLic = 'defesa', recTexto = 'Treinar Defesa e segurança';
+    if (matesPerdidosH > 0) { recLic = 'padroes_mate'; recTexto = 'Treinar Padrões de mate'; }
+    else if (pAb != null && pAb < 72 && (pMj == null || pAb <= pMj)) { recLic = 'abertura'; recTexto = 'Revisar Princípios da abertura'; }
+    else if (pFn != null && pFn < 72) { recLic = 'finais'; recTexto = 'Treinar Finais essenciais'; }
+    else if (capivaradasH >= 2) { recLic = 'trocas'; recTexto = 'Treinar Trocas e contagem'; }
+    const resumoDiag = matesPerdidosH ? `Você deixou escapar <b>${matesPerdidosH} mate(s)</b>.` : capivaradasH ? `Houve <b>${capivaradasH} capivarada(s)</b> — foco em checar ameaças e trocas.` : 'Partida sólida! Continue praticando táticas e finais.';
     $('#painel').innerHTML = `
       <div class="caixa"><div class="estat"><span class="h"></span><span class="h">⚪ ${esc(cab.White)}</span><span class="h">⚫ ${esc(cab.Black)}</span>
         <span>Precisão</span><b>${pb == null ? '–' : pb.toFixed(0) + '%'}</b><b>${pp == null ? '–' : pp.toFixed(0) + '%'}</b>
-        ${ordem.map(k => `<span>${seloCat(k)} ${CATS[k].nome}</span><span>${stats[0][k] || 0}</span><span>${stats[1][k] || 0}</span>`).join('')}</div></div>
+        ${ordem.map(k => `<span>${seloCat(k)} ${CATS[k].nome}</span><span>${stats[0][k] || 0}</span><span>${stats[1][k] || 0}</span>`).join('')}</div>
+        <div class="diag-fases"><div>Abertura<strong>${pAb == null ? '–' : pAb.toFixed(0) + '%'}</strong></div><div>Meio-jogo<strong>${pMj == null ? '–' : pMj.toFixed(0) + '%'}</strong></div><div>Final<strong>${pFn == null ? '–' : pFn.toFixed(0) + '%'}</strong></div></div>
+        <p class="fraco" style="margin-top:6px">${resumoDiag}${salvosErros ? ` 📓 <b>${salvosErros}</b> erro(s) salvos em <b>Meus erros</b>.` : ''}</p>
+        <div class="linha-bts" style="margin-top:6px"><button class="bt pequeno" id="btRecLic">🎓 ${esc(recTexto)}</button>${salvosErros ? '<button class="bt pequeno" id="btIrErros">📓 Treinar meus erros</button>' : ''}</div>
+      </div>
       <svg id="grafico" viewBox="0 0 300 90" preserveAspectRatio="none"></svg>
       <div class="caixa treinador"><div id="rComent" class="comentario"></div></div>
       <div id="lances"></div><div class="nav" id="pNav"></div>
       <div class="linha-bts"><button class="bt pequeno" id="btProxErro">⏭ Próximo erro</button><button class="bt pequeno" id="btPGN">📋 PGN</button></div>`;
     botoesNav($('#pNav'), n => ir(n === 'ini' ? 0 : n === 'fim' ? linha.lances.length : linha.ver + +n));
     $('#btPGN').onclick = () => copiarPGN(linha, cab);
+    $('#btRecLic').onclick = () => { const l = LICOES.find(x => x.id === recLic); if (l) entrarModo(modoLicao(l, proximaEtapaLicao(l))); };
+    if ($('#btIrErros')) $('#btIrErros').onclick = () => telaProblemas('err');
     $('#btProxErro').onclick = () => {
       for (let i = linha.ver; i < linha.lances.length; i++) {
         const c = linha.info[i] && linha.info[i].cat;
@@ -3143,10 +3424,10 @@ function Resolvedor(pr, ao) {
   const linha = posicaoProblema(pr);
   const base = linha.lances.length, lado = linha.pos.lado;
   let passo = 0, erros = 0, ajudou = false, naLinha = true, ocupado = false, acabou = false, dica = 0, tErro = 0;
-  const R = { linha, lado, raioX: !!ao.raioXIni };
+  const R = { linha, lado, raioX: !!ao.raioXIni, trocas: !!ao.trocasIni };
   const restantes = () => Math.ceil((pr.sol.length - passo) / 2);
   const marcarRevisar = () => {
-    if (ao.semSalvar) return;
+    if (ao.semSalvar || pr.meuErro) return;
     const reg = prog.problemas[pr.id] || {};
     if (!reg.perfeito) { reg.revisar = true; prog.problemas[pr.id] = reg; salvarProg(); }
   };
@@ -3155,6 +3436,11 @@ function Resolvedor(pr, ao) {
     Tab.definirRaioX(R.raioX ? lado ^ 1 : -1);
     ao.aoRaioX && ao.aoRaioX(R.raioX);
   };
+  R.alternarTrocas = v => {
+    R.trocas = v === undefined ? !R.trocas : !!v;
+    Tab.definirTrocas(R.trocas);
+    ao.aoTrocas && ao.aoTrocas(R.trocas);
+  };
   R.cancelar = () => { acabou = true; clearTimeout(tErro); };
   R.iniciar = () => {
     Tab.virar(lado === 1);
@@ -3162,6 +3448,7 @@ function Resolvedor(pr, ao) {
     Tab.podeMover = cor => cor === lado && !ocupado && !acabou;
     Tab.aoLance = (m, animar) => jogar(m, animar);
     Tab.definirRaioX(R.raioX ? lado ^ 1 : -1);
+    Tab.definirTrocas(R.trocas);
     Tab.mostrar(linha.pos, { ultimo: base ? [de(linha.lances[base - 1]), para(linha.lances[base - 1])] : null });
     Tab.definirSetas([]);
   };
@@ -3192,20 +3479,38 @@ function Resolvedor(pr, ao) {
       }, 550);
       return;
     }
-    // Lance diferente: num problema de mate, o motor confere se ele também força o mate
-    if (pr.tipo === 'mate' && !ultimo) {
+    // Lance diferente: num problema de mate ou "Meu erro", o motor confere se o lance também resolve
+    if ((pr.tipo === 'mate' && !ultimo) || pr.meuErro) {
       ocupado = true;
       ao.info && ao.info('<span class="fraco">Conferindo o seu lance…</span>');
       const k = restantes();
-      treinador.pedir({ tipo: 'pensar', fen: linha.fen0, lances: linha.ucis().concat(uci(m)), op: { prof: 2 * k + 1, tempo: 2500 } }).then(r => {
+      const op = pr.meuErro ? { tempo: 500 } : { prof: 2 * k + 1, tempo: 2500 };
+      treinador.pedir({ tipo: 'pensar', fen: linha.fen0, lances: linha.ucis().concat(uci(m)), op }).then(r => {
         ocupado = false;
         if (!r || acabou) return;
-        if (r.nota <= -MATE + 2 * k + 2) {
+        if (pr.meuErro) {
+          // Compara contra o melhor lance da posição
+          const pBest = linha.pos.clonar();
+          const mBest = pBest.deSan(pr.sol[0]);
+          if (mBest) {
+            pBest.fazer(mBest);
+            treinador.pedir({ tipo: 'pensar', fen: pBest.fen(), op: { tempo: 400 } }).then(rb => {
+              if (!rb || acabou) return;
+              const notaJog = -r.nota, notaBest = -rb.nota;
+              if (chance(notaBest) - chance(notaJog) < 4) {
+                aplicar(m, animar); passo++; fim();
+              } else errar(m, animar);
+            });
+            return;
+          }
+        } else if (r.nota <= -MATE + 2 * k + 2) {
           naLinha = false;
           aplicar(m, animar); passo++; dica = 0;
           ao.info && ao.info('<span style="color:var(--verde)">✓ Também funciona!</span> Continue.');
           respostaMotor(r.lance);
-        } else errar(m, animar);
+          return;
+        }
+        errar(m, animar);
       });
       return;
     }
@@ -3347,13 +3652,18 @@ function modoProblema(lista, idx, opcoes = {}) {
       },
       resolvido: (erros, ajudou, mostrou) => {
         if (rel) { if (!mostrou) { st.pontos++; $('#relPontos').textContent = st.pontos; } setTimeout(() => { if (!st.encerrado) carregar(st.fila.shift()); }, 700); return; }
-        const reg = prog.problemas[pr.id] || {};
-        if (!mostrou) {
-          reg.ok = true;
-          if (!erros && !ajudou) { reg.perfeito = true; reg.revisar = false; }
-          else if (!reg.perfeito) reg.revisar = true;
-        } else if (!reg.perfeito) reg.revisar = true;
-        prog.problemas[pr.id] = reg; salvarProg();
+        if (pr.meuErro) {
+          const item = prog.meusErros.find(x => x.id === pr.id);
+          if (item && !mostrou && !erros && !ajudou) { item.resolvido = true; salvarProg(); }
+        } else {
+          const reg = prog.problemas[pr.id] || {};
+          if (!mostrou) {
+            reg.ok = true;
+            if (!erros && !ajudou) { reg.perfeito = true; reg.revisar = false; }
+            else if (!reg.perfeito) reg.revisar = true;
+          } else if (!reg.perfeito) reg.revisar = true;
+          prog.problemas[pr.id] = reg; salvarProg();
+        }
         $('#prInfo').innerHTML = `${mostrou ? '👁 Solução.' : erros || ajudou ? '✅ Resolvido.' : '🏅 Perfeito! De primeira.'} ${esc(pr.expl || '')}`;
         botoes(true);
         if (opcoes.aoResolver) opcoes.aoResolver(!mostrou);
@@ -3361,14 +3671,14 @@ function modoProblema(lista, idx, opcoes = {}) {
     });
     R.iniciar();
     atualizarLegenda(R.raioX);
-    $('#prVez').innerHTML = `<b>${R.lado === 0 ? 'Brancas' : 'Pretas'} jogam</b> ${pr.tipo === 'mate' ? `e dão mate${pr.sol.length > 1 ? ' em ' + Math.ceil(pr.sol.length / 2) : ''}.` : 'e ganham.'}`;
+    $('#prVez').innerHTML = `<b>${R.lado === 0 ? 'Brancas' : 'Pretas'} jogam</b> ${pr.tipo === 'mate' ? `e dão mate${pr.sol.length > 1 ? ' em ' + Math.ceil(pr.sol.length / 2) : ''}.` : pr.tipo === 'defesa' ? 'e defendem a posição.' : pr.meuErro ? '— ache um lance melhor!' : 'e ganham.'}`;
     $('#prInfo').innerHTML = pr.jogo ? `<span class="fraco">Da partida: ${esc(HISTORICAS.find(h => h.id === pr.jogo).nome)}.</span>` : '<span class="fraco">Ache o melhor lance.</span>';
     botoes(false);
   }
   function botoes(resolvido) {
     const b = $('#prBts');
     if (rel) { b.innerHTML = '<button class="bt" id="btPular">Pular ⏭</button>'; $('#btPular').onclick = () => { st.falhas++; $('#relFalhas').textContent = st.falhas; if (st.falhas >= 3) encerrar(); else carregar(st.fila.shift()); }; return; }
-    const btRx = pr && pr.tipo === 'mate' ? `<button class="bt${R && R.raioX ? ' ativo' : ''}" id="btRxP" title="Mostrar casas de fuga do rei">👁 Fugas</button>` : '';
+    const btRx = pr && pr.tipo === 'mate' ? `<button class="bt${R && R.raioX ? ' ativo' : ''}" id="btRxP" title="Mostrar casas de fuga do rei">👁 Fugas</button>` : `<button class="bt${R && R.trocas ? ' ativo' : ''}" id="btTrP" title="Mostrar atacantes × defensores">⚔ Trocas</button>`;
     if (opcoes.embutido) { b.innerHTML = resolvido ? '' : `<button class="bt" id="btDicaP">💡 Dica</button>${btRx}<button class="bt" id="btSol">👁 Solução</button>`; }
     else b.innerHTML = resolvido
       ? `<button class="bt" id="btRec">↺ De novo</button>${idx < lista.length - 1 ? '<button class="bt forte" id="btProx">Próximo ▶</button>' : '<button class="bt forte" id="btLista">Lista</button>'}`
@@ -3376,6 +3686,7 @@ function modoProblema(lista, idx, opcoes = {}) {
     const on = (id, f) => { const e = $('#' + id); if (e) e.onclick = f; };
     on('btDicaP', () => R.dica());
     on('btRxP', () => R.alternarRaioX());
+    on('btTrP', () => { R.alternarTrocas(); const e = $('#btTrP'); if (e) e.classList.toggle('ativo', R.trocas); });
     on('btSol', () => R.solucao());
     on('btRec', () => carregar(pr));
     on('btProx', () => { idx++; carregar(lista[idx]); });
@@ -3396,20 +3707,41 @@ function modoProblema(lista, idx, opcoes = {}) {
   return P;
 }
 
+function proximaEtapaLicao(lic) {
+  const reg = prog.licoes[lic.id];
+  if (!reg || !reg.feitas || !reg.feitas.length) return 0;
+  for (let i = 0; i < lic.etapas.length; i++) {
+    if (lic.etapas[i].tipo !== 'texto' && !reg.feitas.includes(i)) return i;
+  }
+  return 0;
+}
+
 // ================================================================ LIÇÕES
 function modoLicao(lic, etapaIni = 0) {
   const P = {};
-  let k = etapaIni, sub = null, st = {};
+  let k = Math.max(0, Math.min(etapaIni, lic.etapas.length - 1)), sub = null, st = {};
   P.iniciar = () => {
     $('#jogoTitulo').textContent = lic.titulo;
-    $('#painel').innerHTML = `<div class="caixa"><div class="fraco" id="lcPasso"></div><h3 id="lcTit"></h3><div id="lcTexto" class="comentario"></div></div>
+    $('#painel').innerHTML = `<div class="caixa"><div class="fraco etapa-link" id="lcPasso" title="Clique para pular para qualquer etapa"></div><h3 id="lcTit"></h3><div id="lcTexto" class="comentario"></div></div>
       <div class="caixa treinador" id="lcCaixaInfo"><div id="lcInfo" class="comentario"></div></div>
       <div class="linha-bts"><button class="bt" id="lcAnt">◀ Anterior</button><button class="bt" id="lcRec">↺ Recomeçar</button><button class="bt forte" id="lcProx">Próxima ▶</button></div>`;
     $('#lcAnt').onclick = () => { if (k > 0) { k--; etapa(); } };
     $('#lcRec').onclick = () => etapa();
     $('#lcProx').onclick = () => avancar();
+    $('#lcPasso').onclick = abrirIndiceEtapas;
     etapa();
   };
+  function abrirIndiceEtapas() {
+    const reg = prog.licoes[lic.id] || { feitas: [] };
+    const h = `<h2>${esc(lic.titulo)}</h2><p class="fraco">Escolha uma etapa para ir direto:</p><div style="margin-top:8px">${lic.etapas.map((et, idx) => {
+      const tit = et.titulo || (et.tipo === 'problema' ? (PROBLEMAS.find(p => p.id === et.id) || {}).titulo : 'Etapa ' + (idx + 1));
+      const feita = reg.feitas && reg.feitas.includes(idx);
+      return `<button class="item" data-idx="${idx}" style="${idx === k ? 'border-color:var(--ouro)' : ''}"><div class="txt"><h3>${idx + 1}. ${esc(tit || '')}</h3><p>${et.tipo === 'texto' ? 'Explicação' : et.tipo === 'vencer' ? 'Prática contra o computador' : 'Exercício'}</p></div><span class="estado">${feita ? '✅' : idx === k ? '◀' : ''}</span></button>`;
+    }).join('')}</div><div class="linha-bts" style="margin-top:10px"><button class="bt" onclick="fecharJanela()">Fechar</button></div>`;
+    abrirJanela(h, c => {
+      c.querySelectorAll('[data-idx]').forEach(b => b.onclick = () => { fecharJanela(); k = +b.dataset.idx; etapa(); });
+    });
+  }
   P.sair = () => { if (st.cancelar) st.cancelar(); if (sub && sub.cancelar) sub.cancelar(); };
   P.dica = () => sub && sub.dica && sub.dica();
   function info(h) { $('#lcInfo').innerHTML = h; }
@@ -3443,7 +3775,7 @@ function modoLicao(lic, etapaIni = 0) {
     $('#jogCima').style.visibility = 'hidden'; $('#jogBaixo').style.visibility = 'hidden';
     $('#lcProx').classList.remove('verde');
     let e = lic.etapas[k];
-    $('#lcPasso').textContent = `Etapa ${k + 1} de ${lic.etapas.length} · ${lic.nivel}`;
+    $('#lcPasso').textContent = `Etapa ${k + 1} de ${lic.etapas.length} · ${lic.nivel} ▾`;
     $('#lcAnt').disabled = k === 0;
     $('#lcCaixaInfo').style.display = '';
     if (e.tipo === 'problema') {
@@ -3457,17 +3789,21 @@ function modoLicao(lic, etapaIni = 0) {
       };
       sub = Resolvedor(pr, {
         raioXIni: !!e.raioX,
+        trocasIni: !!e.trocas,
         aoRaioX: syncRx,
         info: h => info(h),
         errou: (san, exp) => info(exp ? exp.texto : `❌ <b>${esc(san)}</b> não resolve. Tente de novo.`),
         resolvido: (er, aj, mostrou) => { if (mostrou) info('👁 ' + esc(pr.expl)); else concluiu(pr.expl); },
       });
       sub.iniciar();
-      const btRx = pr.tipo === 'mate' ? `<button class="bt pequeno${sub.raioX ? ' ativo' : ''}" id="lcRx">👁 Fugas</button>` : '';
-      $('#lcTexto').insertAdjacentHTML('beforeend', `<div class="linha-bts" style="margin-top:8px"><button class="bt pequeno" id="lcDica">💡 Dica</button>${btRx}<button class="bt pequeno" id="lcSol">👁 Solução</button></div>`);
+      const btAux = pr.tipo === 'mate'
+        ? `<button class="bt pequeno${sub.raioX ? ' ativo' : ''}" id="lcRx">👁 Fugas</button>`
+        : `<button class="bt pequeno${sub.trocas ? ' ativo' : ''}" id="lcTr">⚔ Trocas</button>`;
+      $('#lcTexto').insertAdjacentHTML('beforeend', `<div class="linha-bts" style="margin-top:8px"><button class="bt pequeno" id="lcDica">💡 Dica</button>${btAux}<button class="bt pequeno" id="lcSol">👁 Solução</button></div>`);
       syncRx(sub.raioX);
       $('#lcDica').onclick = () => sub.dica();
       if ($('#lcRx')) $('#lcRx').onclick = () => sub.alternarRaioX();
+      if ($('#lcTr')) $('#lcTr').onclick = () => { sub.alternarTrocas(); $('#lcTr').classList.toggle('ativo', sub.trocas); };
       $('#lcSol').onclick = () => sub.solucao();
       return;
     }
@@ -3479,6 +3815,14 @@ function modoLicao(lic, etapaIni = 0) {
     Tab.virar(e.virado || false);
     if (e.caixa != null) Tab.definirCaixa(e.caixa);
     if (e.raioX != null) Tab.definirRaioX(e.raioX);
+    if (e.trocas) {
+      Tab.aoTrocas = tr => {
+        if (!tr) return;
+        const stTxt = tr.atacantes.length ? `${tr.atacantes.length} atacante(s) × ${tr.defensores.length} defensor(es)${tr.emPerigo ? ' — em perigo!' : ' — segura.'}` : 'nenhum atacante.';
+        if ($('#lcCaixaInfo').style.display !== 'none') info(`⚔ <b>${nomePecaCap(tr.t)}</b> em ${nomeCasa(tr.s)}: ${stTxt}`);
+      };
+      Tab.definirTrocas(true, typeof e.trocas === 'string' ? casa(e.trocas) : -1);
+    }
     Tab.mostrar(pos, { ultimo: linha.lances.length ? [de(linha.lances.at(-1)), para(linha.lances.at(-1))] : null });
     if (e.setas) Tab.definirSetas(e.setas.map(u => ({ de: casa(u.slice(0, 2)), para: casa(u.slice(2, 4)), cor: '#e3a12f' })));
     if (e.tipo === 'texto') {
@@ -3699,7 +4043,7 @@ function modoLicao(lic, etapaIni = 0) {
 }
 function R_vez(pr) {
   const p = posicaoProblema(pr).pos;
-  return `<b>${p.lado === 0 ? 'Brancas' : 'Pretas'} jogam</b> ${pr.tipo === 'mate' ? 'e dão mate.' : 'e ganham.'}`;
+  return `<b>${p.lado === 0 ? 'Brancas' : 'Pretas'} jogam</b> ${pr.tipo === 'mate' ? 'e dão mate.' : pr.tipo === 'defesa' ? 'e defendem a posição.' : 'e ganham.'}`;
 }
 function contaPromovidas(pos, cor) { let n = 0; for (let s = 0; s < 128; s++) { if (s & 0x88) { s += 7; continue; } const p = pos.b[s]; if (p && (p >> 3) === cor && (p & 7) >= CAVALO && (p & 7) <= DAMA) n++; } return n; }
 function temPeao(pos, cor) { for (let s = 0; s < 128; s++) { if (s & 0x88) { s += 7; continue; } if (pos.b[s] === (PEAO | (cor << 3))) return true; } return false; }
@@ -3711,25 +4055,35 @@ function modoHistorica(h, tipo) {
   for (const s of h.l.split(' ')) { const m = linhaJ.pos.deSan(s); if (!m) break; linhaJ.jogar(m); }
   const total = linhaJ.lances.length;
   const vencedor = h.res === '1-0' ? 0 : h.res === '0-1' ? 1 : 0;
-  let auto = 0, pontos = 0, max = 0, tent = 0, nAcertos = 0;
-  const comentarioDe = i => { if (i <= 0) return ''; const p = new Posicao(linhaJ.fens[i - 1]); return h.c[p.lance + (p.lado === 0 ? '.' : '...')] || ''; };
+  const criticos = tipo === 'criticos';
+  const jogando = tipo === 'adivinhar' || criticos;
+  let auto = 0, pontos = 0, max = 0, tent = 0, nAcertos = 0, dicaUsada = false;
+  const chaveComent = i => { const p = new Posicao(linhaJ.fens[i]); return p.lance + (p.lado === 0 ? '.' : '...'); };
+  const comentarioDe = i => { if (i <= 0) return ''; return h.c[chaveComent(i - 1)] || ''; };
+  const ehCritico = i => {
+    if (i >= total) return false;
+    const p = linhaJ.posEm(i);
+    if (p.lado !== vencedor) return false;
+    return !!h.c[chaveComent(i)] || i === total - 1;
+  };
   P.iniciar = () => {
     $('#jogoTitulo').textContent = h.nome;
-    Tab.virar(tipo === 'adivinhar' ? vencedor === 1 : false);
+    Tab.virar(jogando ? vencedor === 1 : false);
     faixaJogador('cima', Tab.virado ? h.brancas : h.pretas, Tab.virado ? 0 : 1);
     faixaJogador('baixo', Tab.virado ? h.pretas : h.brancas, Tab.virado ? 1 : 0);
     $('#painel').innerHTML = `<div class="caixa"><div class="fraco">${esc(h.brancas)} × ${esc(h.pretas)} · ${esc(h.local)}, ${h.ano} · ${h.res.replace('1/2', '½')}</div><div class="abertura" id="hAbert"></div><p style="margin-top:6px">${esc(h.resumo)}</p></div>
-      ${tipo === 'adivinhar' ? '<div class="caixa" style="display:flex;justify-content:space-between"><span>Pontos</span><b id="hPontos">0</b></div>' : ''}
+      ${jogando ? `<div class="caixa" style="display:flex;justify-content:space-between"><span>${criticos ? '⚡ Momentos críticos' : 'Pontos'}</span><b id="hPontos">0</b></div>` : ''}
       <div class="caixa treinador"><div id="hComent" class="comentario"></div></div>
       <div id="lances"></div><div class="nav" id="pNav"></div>
-      <div class="linha-bts">${tipo === 'assistir' ? '<button class="bt" id="btAuto">▶ Reproduzir</button><button class="bt" id="btAvaliar">📊 Avaliar posição</button>' : '<button class="bt" id="btRevelar">👁 Mostrar o lance</button>'}</div>`;
-    if (tipo === 'assistir') {
+      <div class="linha-bts">${!jogando ? '<button class="bt" id="btAuto">▶ Reproduzir</button><button class="bt" id="btAvaliar">📊 Avaliar posição</button>' : '<button class="bt" id="btDicaH">💡 Dica</button><button class="bt" id="btRevelar">👁 Mostrar o lance</button>'}</div>`;
+    if (!jogando) {
       botoesNav($('#pNav'), n => { pararAuto(); ir(n === 'ini' ? 0 : n === 'fim' ? total : linhaJ.ver + +n); });
       $('#btAuto').onclick = () => { if (auto) pararAuto(); else { if (linhaJ.ver >= total) ir(0); auto = setInterval(() => { if (linhaJ.ver >= total) pararAuto(); else ir(linhaJ.ver + 1); }, 1500); $('#btAuto').textContent = '⏸ Pausar'; } };
       $('#btAvaliar').onclick = avaliar;
       ir(0);
     } else {
       $('#pNav').style.display = 'none';
+      $('#btDicaH').onclick = darDicaH;
       $('#btRevelar').onclick = revelar;
       linhaJ.ver = 0;
       Tab.mostrar(linhaJ.posEm(0));
@@ -3738,8 +4092,22 @@ function modoHistorica(h, tipo) {
     }
   };
   P.sair = () => pararAuto();
-  P.aoVirar = () => { const pos = linhaJ.posEm(tipo === 'assistir' ? linhaJ.ver : vista); faixaJogador('cima', Tab.virado ? h.brancas : h.pretas, Tab.virado ? 0 : 1, pos); faixaJogador('baixo', Tab.virado ? h.pretas : h.brancas, Tab.virado ? 1 : 0, pos); };
-  P.navegar = d => { if (tipo === 'assistir') { pararAuto(); ir(linhaJ.ver + d); } };
+  P.dica = () => jogando && darDicaH();
+  P.aoVirar = () => { const pos = linhaJ.posEm(!jogando ? linhaJ.ver : vista); faixaJogador('cima', Tab.virado ? h.brancas : h.pretas, Tab.virado ? 0 : 1, pos); faixaJogador('baixo', Tab.virado ? h.pretas : h.brancas, Tab.virado ? 1 : 0, pos); };
+  P.navegar = d => { if (!jogando) { pararAuto(); ir(linhaJ.ver + d); } };
+  function darDicaH() {
+    if (!jogando || vista >= total || linhaJ.posEm(vista).lado !== vencedor) return;
+    const m = linhaJ.lances[vista], pos = linhaJ.posEm(vista), t = pos.b[de(m)] & 7;
+    if (!dicaUsada) {
+      dicaUsada = true;
+      Tab.marcarCasa(de(m), 'sel');
+      $('#hComent').innerHTML = `💡 Pense ${ART[t] === 'a' ? 'na' : 'no'} <b>${NOME_PECA[t]}</b> de <b>${nomeCasa(de(m))}</b>.`;
+    } else {
+      delete Tab.marcas[de(m)]; Tab.marcar();
+      Tab.definirSetas([{ de: de(m), para: para(m), cor: '#3f9e2c' }]);
+      $('#hComent').innerHTML = `💡 O mestre jogou <b>${esc(notar(linhaJ.sans[vista]))}</b>.`;
+    }
+  }
   function pararAuto() { if (auto) { clearInterval(auto); auto = 0; const b = $('#btAuto'); if (b) b.textContent = '▶ Reproduzir'; } }
   function ir(i) {
     mostrarLinha(linhaJ, i);
@@ -3776,13 +4144,23 @@ function modoHistorica(h, tipo) {
     $('#hAbert').textContent = ab ? '📖 ' + ab.n : '';
     if (vista >= total) { terminarAdivinhar(); return; }
     const pos = linhaJ.posEm(vista);
-    if (pos.lado !== vencedor) {
+    if (pos.lado !== vencedor || (criticos && !ehCritico(vista))) {
       Tab.interativo = false;
-      setTimeout(() => { if (modo !== P) return; vista++; Tab.mostrar(linhaJ.posEm(vista), { lance: linhaJ.lances[vista - 1] }); somDoLance(linhaJ.posEm(vista), linhaJ.lances[vista - 1]); const c = comentarioDe(vista); if (c) $('#hComent').innerHTML = `<b>${linhaJ.numero(vista - 1)} ${esc(notar(linhaJ.sans[vista - 1]))}</b> — ${esc(c)}`; seguir(); }, vista === 0 ? 300 : 700);
+      const delay = criticos && !ehCritico(vista) ? 260 : (vista === 0 ? 300 : 700);
+      setTimeout(() => {
+        if (modo !== P) return;
+        vista++;
+        Tab.mostrar(linhaJ.posEm(vista), { lance: linhaJ.lances[vista - 1] });
+        if (!criticos || ehCritico(vista)) somDoLance(linhaJ.posEm(vista), linhaJ.lances[vista - 1]);
+        const c = comentarioDe(vista);
+        if (c && (!criticos || linhaJ.posEm(vista - 1).lado !== vencedor)) $('#hComent').innerHTML = `<b>${linhaJ.numero(vista - 1)} ${esc(notar(linhaJ.sans[vista - 1]))}</b> — ${esc(c)}`;
+        seguir();
+      }, delay);
       return;
     }
-    tent = 0;
-    if (!$('#hComent').innerHTML || vista === 0) $('#hComent').innerHTML = `Você joga com as <b>${vencedor === 0 ? 'brancas' : 'pretas'}</b> de ${esc(vencedor === 0 ? h.brancas : h.pretas)}. Adivinhe cada lance: 3 pontos de primeira, 2 na segunda, 1 na terceira.`;
+    tent = 0; dicaUsada = false; Tab.definirSetas([]); Tab.limparMarcas();
+    if (criticos) $('#hComent').innerHTML = `⚡ <b>Momento decisivo!</b> O que ${esc(vencedor === 0 ? h.brancas : h.pretas)} jogou aqui? (Use 💡 Dica se precisar.)`;
+    else if (!$('#hComent').innerHTML || vista === 0) $('#hComent').innerHTML = `Você joga com as <b>${vencedor === 0 ? 'brancas' : 'pretas'}</b> de ${esc(vencedor === 0 ? h.brancas : h.pretas)}. Adivinhe cada lance: 3 pontos de primeira, 2 na segunda, 1 na terceira.`;
     const posJ = pos.clonar();
     Tab.mostrar(posJ, { ultimo: vista ? [de(linhaJ.lances[vista - 1]), para(linhaJ.lances[vista - 1])] : null });
     Tab.interativo = true;
@@ -3838,18 +4216,23 @@ function modoHistorica(h, tipo) {
 }
 
 // ================================================================ ABERTURAS (explorador e treino)
-function modoAberturas(treinar) {
+function modoAberturas(treinar, corOpt, faseOpt) {
   const P = {};
   const linha = new Linha();
-  let corT = 0, idxT = 0, seqT = null, tent = 0;
+  const seqT = treinar ? treinar.l.split(' ') : null;
+  let corT = corOpt !== undefined ? corOpt : (seqT ? (seqT.length % 2 === 1 ? 0 : 1) : 0);
+  let faseT = faseOpt || 'guiada'; // 'guiada' ou 'memoria'
+  let idxT = 0, tent = 0, errosMem = 0;
   P.iniciar = () => {
     $('#jogoTitulo').textContent = treinar ? 'Treinar: ' + treinar.n : 'Explorador de aberturas';
     $('#jogCima').style.visibility = 'hidden'; $('#jogBaixo').style.visibility = 'hidden';
-    $('#painel').innerHTML = `<div class="caixa"><h3 id="abNome">Posição inicial</h3><p id="abIdeia" class="fraco"></p></div>
+    $('#painel').innerHTML = `<div class="caixa"><h3 id="abNome">Posição inicial</h3><p id="abIdeia" class="fraco"></p>
+      ${treinar ? `<div class="seg" style="margin-top:8px"><button data-cor="0" class="${corT === 0 ? 'sel' : ''}">⚪ De brancas</button><button data-cor="1" class="${corT === 1 ? 'sel' : ''}">⚫ De pretas</button></div>
+      <div class="seg" style="margin-top:6px"><button data-fs="guiada" class="${faseT === 'guiada' ? 'sel' : ''}">1. Guiada</button><button data-fs="memoria" class="${faseT === 'memoria' ? 'sel' : ''}">2. De memória</button></div>` : ''}</div>
       <div class="caixa treinador" id="abCaixa"><div id="abInfo" class="comentario"></div></div>
       <div id="lances"></div><div class="nav" id="pNav"></div>
-      <div class="linha-bts"><button class="bt" id="abIni">↺ Recomeçar</button>${treinar ? '' : '<button class="bt" id="abAnal">🔍 Analisar</button>'}</div>`;
-    $('#abIni').onclick = () => { if (treinar) entrarModo(modoAberturas(treinar)); else { linha.truncar(0); atualizar(); } };
+      <div class="linha-bts"><button class="bt" id="abIni">↺ Recomeçar</button>${treinar ? '<button class="bt" id="abDica">💡 Dica</button>' : '<button class="bt" id="abAnal">🔍 Analisar</button>'}</div>`;
+    $('#abIni').onclick = () => { if (treinar) entrarModo(modoAberturas(treinar, corT, faseT)); else { linha.truncar(0); atualizar(); } };
     if (!treinar) {
       $('#abAnal').onclick = () => entrarModo(modoAnalise(linha.fen0, linha.ucis()));
       botoesNav($('#pNav'), n => { const i = n === 'ini' ? 0 : n === 'fim' ? linha.lances.length : linha.ver + +n; mostrarLinha(linha, i); atualizar(true); });
@@ -3861,13 +4244,19 @@ function modoAberturas(treinar) {
       atualizar();
     } else {
       $('#pNav').style.display = 'none';
-      seqT = treinar.l.split(' ');
-      corT = seqT.length % 2 === 1 ? 0 : 1;
+      $$('#painel [data-cor]').forEach(b => b.onclick = () => entrarModo(modoAberturas(treinar, +b.dataset.cor, faseT)));
+      $$('#painel [data-fs]').forEach(b => b.onclick = () => entrarModo(modoAberturas(treinar, corT, b.dataset.fs)));
+      $('#abDica').onclick = () => {
+        if (idxT >= seqT.length || linha.pos.lado !== corT) return;
+        const certo = linha.pos.deSan(seqT[idxT]); if (!certo) return;
+        errosMem++;
+        Tab.definirSetas([{ de: de(certo), para: para(certo), cor: '#3f9e2c' }]);
+        $('#abInfo').innerHTML = `💡 O lance é <b>${esc(notar(linha.pos.san(certo)))}</b>. ${esc(explicar(linha.pos, certo, 0))}`;
+      };
       Tab.virar(corT === 1);
       Tab.mostrar(linha.pos);
       $('#abNome').textContent = treinar.n;
       $('#abIdeia').textContent = treinar.i;
-      $('#abInfo').innerHTML = `Você joga com as <b>${corT === 0 ? 'brancas' : 'pretas'}</b>. Faça os lances da abertura: ${esc(seqT.map(notar).join(' '))}. Depois, repita de memória.`;
       passoTreino();
     }
   };
@@ -3897,28 +4286,38 @@ function modoAberturas(treinar) {
     Tab.definirSetas([]);
     if (idxT >= seqT.length) {
       const reg = prog.aberturas[treinar.n] || {};
-      reg.vezes = (reg.vezes || 0) + 1; prog.aberturas[treinar.n] = reg; salvarProg();
+      reg.vezes = (reg.vezes || 0) + 1;
+      if (faseT === 'memoria' && errosMem === 0) reg.memoria = true;
+      prog.aberturas[treinar.n] = reg; salvarProg();
       Som.tocar('certo');
-      $('#abInfo').innerHTML = `✅ <b>Abertura completa!</b> ${esc(treinar.i)}<div class="linha-bts" style="margin-top:8px"><button class="bt pequeno" id="abJogar">Jogar daqui contra o computador</button></div>`;
+      const btMem = faseT === 'guiada' ? '<button class="bt forte pequeno" id="abMem">🧠 Agora repetir de memória</button>' : '';
+      $('#abInfo').innerHTML = `${faseT === 'memoria' && errosMem === 0 ? '🏅 <b>Perfeito de memória!</b>' : '✅ <b>Abertura completa!</b>'} ${esc(treinar.i)}<div class="linha-bts" style="margin-top:8px">${btMem}<button class="bt pequeno" id="abJogar">♟ Jogar daqui contra a CPU</button></div>`;
+      if ($('#abMem')) $('#abMem').onclick = () => entrarModo(modoAberturas(treinar, corT, 'memoria'));
       $('#abJogar').onclick = () => { apagar('partida'); entrarModo(modoPartida({ oponente: 'cpu', nivel: sugerirNivel(), cor: corT, tempo: 'livre', ajuda: 'treino', fen: linha.pos.fen() })); };
       Tab.interativo = false;
       return;
     }
     if (linha.pos.lado !== corT) {
       Tab.interativo = false;
-      setTimeout(() => { if (modo !== P) return; const m = linha.pos.deSan(seqT[idxT]); linha.jogar(m); idxT++; Tab.mostrar(linha.pos, { lance: m }); somDoLance(linha.pos, m); passoTreino(); }, 600);
+      setTimeout(() => { if (modo !== P) return; const m = linha.pos.deSan(seqT[idxT]); linha.jogar(m); idxT++; Tab.mostrar(linha.pos, { lance: m }); somDoLance(linha.pos, m); passoTreino(); }, 550);
       return;
     }
     tent = 0;
+    const certo = linha.pos.deSan(seqT[idxT]);
+    if (faseT === 'guiada' && certo) {
+      Tab.definirSetas([{ de: de(certo), para: para(certo), cor: '#3f9e2c', op: 0.6 }]);
+      $('#abInfo').innerHTML = `<b>Fase 1 (Guiada):</b> jogue <b>${esc(notar(linha.pos.san(certo)))}</b>. <span class="fraco">${esc(explicar(linha.pos, certo, 0))}</span>`;
+    } else {
+      $('#abInfo').innerHTML = `<b>Fase 2 (Memória):</b> faça o próximo lance da abertura (${corT === 0 ? 'brancas' : 'pretas'}) sem olhar a cola.`;
+    }
     Tab.interativo = true;
     Tab.podeMover = cor => cor === corT;
     Tab.aoLance = (m, animar) => {
-      const certo = linha.pos.deSan(seqT[idxT]);
       if (m === certo) { linha.jogar(m); idxT++; Tab.mostrar(linha.pos, { lance: m, animar }); somDoLance(linha.pos, m); Tab.marcarCasa(para(m), 'certo', 600); passoTreino(); }
       else {
-        tent++; Som.tocar('errado');
+        tent++; errosMem++; Som.tocar('errado');
         Tab.mostrar(linha.pos);
-        if (tent >= 2) { Tab.definirSetas([{ de: de(certo), para: para(certo), cor: '#3f9e2c' }]); $('#abInfo').innerHTML = `O lance da abertura é <b>${esc(notar(linha.pos.san(certo)))}</b>.`; }
+        if (tent >= 2 && certo) { Tab.definirSetas([{ de: de(certo), para: para(certo), cor: '#3f9e2c' }]); $('#abInfo').innerHTML = `O lance da abertura é <b>${esc(notar(linha.pos.san(certo)))}</b>. ${esc(explicar(linha.pos, certo, 0))}`; }
         else $('#abInfo').innerHTML = `❌ Não é esse. Tente de novo.`;
       }
     };
@@ -4030,15 +4429,26 @@ function copiarPGN(linha, cab) {
 // ================================================================ COORDENADAS
 function modoCoordenadas() {
   const P = {};
-  let alvo = -1, pontos = 0, fimEm = 0, intervalo = 0, jogando = false, pretas = false;
+  let alvo = -1, pontos = 0, fimEm = 0, intervalo = 0, jogando = false, pretas = false, livre = false, comPecas = false;
   P.iniciar = () => {
     $('#jogoTitulo').textContent = 'Treino de coordenadas';
     $('#jogCima').style.visibility = 'hidden'; $('#jogBaixo').style.visibility = 'hidden';
     $('#painel').innerHTML = `<div class="caixa"><div class="alvo-coord" id="coAlvo">?</div><div style="display:flex;justify-content:space-between;margin-top:8px"><span>Tempo <b id="coTempo">30</b></span><span>Acertos <b id="coPontos">0</b></span><span>Recorde <b>${prog.coordRecorde}</b></span></div></div>
-      <div class="caixa"><p>Clique na casa pedida o mais rápido que puder. As coordenadas somem do tabuleiro durante o treino.</p><div class="seg"><button data-l="b" class="sel">Ver de brancas</button><button data-l="p">Ver de pretas</button></div></div>
+      <div class="caixa"><p>Clique na casa pedida. As coordenadas somem do tabuleiro durante o treino.</p>
+        <div class="seg"><button data-l="b" class="sel">Ver de brancas</button><button data-l="p">Ver de pretas</button></div>
+        <div class="seg" style="margin-top:6px"><button data-m="30" class="sel">⏱ 30 segundos</button><button data-m="livre">🧘 Prática livre</button></div>
+        <label class="interruptor" style="margin-top:6px">Mostrar peças no tabuleiro<input type="checkbox" id="coPecas"></label></div>
       <div class="linha-bts"><button class="bt forte" id="coComecar">Começar (30 s)</button></div>`;
     $$('#painel [data-l]').forEach(b => b.onclick = () => { if (jogando) return; pretas = b.dataset.l === 'p'; $$('#painel [data-l]').forEach(x => x.classList.toggle('sel', x === b)); Tab.virar(pretas); });
-    $('#coComecar').onclick = comecar;
+    $$('#painel [data-m]').forEach(b => b.onclick = () => {
+      if (jogando) return;
+      livre = b.dataset.m === 'livre';
+      $$('#painel [data-m]').forEach(x => x.classList.toggle('sel', x === b));
+      $('#coTempo').textContent = livre ? '∞' : '30';
+      $('#coComecar').textContent = livre ? 'Começar prática livre' : 'Começar (30 s)';
+    });
+    $('#coPecas').onchange = e => { comPecas = e.target.checked; if (!jogando) Tab.mostrar(new Posicao(comPecas ? X.INICIAL : '8/8/8/8/8/8/8/8 w - - 0 1')); };
+    $('#coComecar').onclick = () => jogando && livre ? terminar() : comecar();
     Tab.virar(false);
     Tab.mostrar(new Posicao());
     Tab.aoClicarCasa = s => clicar(s);
@@ -4046,14 +4456,21 @@ function modoCoordenadas() {
   P.sair = () => { clearInterval(intervalo); Tab.el.classList.toggle('sem-coord', !cfg.coords); };
   function novoAlvo() { let s; do { s = (Math.floor(Math.random() * 8) << 4) | Math.floor(Math.random() * 8); } while (s === alvo); alvo = s; $('#coAlvo').textContent = nomeCasa(s); }
   function comecar() {
-    pontos = 0; jogando = true; fimEm = agora() + 30000;
+    pontos = 0; jogando = true;
     $('#coPontos').textContent = 0;
     Tab.el.classList.add('sem-coord');
-    Tab.mostrar(new Posicao('8/8/8/8/8/8/8/8 w - - 0 1'));
-    $('#coComecar').disabled = true;
+    Tab.mostrar(new Posicao(comPecas ? X.INICIAL : '8/8/8/8/8/8/8/8 w - - 0 1'));
     novoAlvo();
     clearInterval(intervalo);
-    intervalo = setInterval(() => { const r = fimEm - agora(); $('#coTempo').textContent = Math.max(0, Math.ceil(r / 1000)); if (r <= 0) terminar(); }, 100);
+    if (livre) {
+      $('#coTempo').textContent = '∞';
+      $('#coComecar').disabled = false;
+      $('#coComecar').textContent = 'Encerrar prática';
+    } else {
+      fimEm = agora() + 30000;
+      $('#coComecar').disabled = true;
+      intervalo = setInterval(() => { const r = fimEm - agora(); $('#coTempo').textContent = Math.max(0, Math.ceil(r / 1000)); if (r <= 0) terminar(); }, 100);
+    }
   }
   function clicar(s) {
     if (!jogando) return;
@@ -4063,13 +4480,13 @@ function modoCoordenadas() {
   function terminar() {
     jogando = false; clearInterval(intervalo);
     Tab.el.classList.toggle('sem-coord', !cfg.coords);
-    $('#coComecar').disabled = false; $('#coComecar').textContent = 'De novo';
+    $('#coComecar').disabled = false; $('#coComecar').textContent = livre ? 'Começar prática livre' : 'De novo';
     $('#coAlvo').textContent = pontos;
-    const rec = pontos > prog.coordRecorde;
+    const rec = !livre && pontos > prog.coordRecorde;
     if (rec) { prog.coordRecorde = pontos; salvarProg(); }
     Tab.mostrar(new Posicao());
     Som.tocar('fim');
-    avisar(rec ? `🏆 Recorde: ${pontos} casas!` : `${pontos} casas em 30 segundos.`, 3000);
+    avisar(livre ? `${pontos} casas acertadas na prática livre.` : rec ? `🏆 Recorde: ${pontos} casas!` : `${pontos} casas em 30 segundos.`, 3000);
   }
   return P;
 }
@@ -4083,7 +4500,7 @@ function abrirLista(titulo) {
 }
 function telaAprender() {
   const c = abrirLista('Aprender');
-  let h = '<p class="fraco">Do primeiro movimento aos finais de mestre. Cada lição tem explicações e exercícios no tabuleiro.</p>';
+  let h = '<p class="fraco">Do primeiro movimento aos finais de mestre. Cada lição retoma exatamente de onde você parou.</p>';
   for (const nivel of ['Iniciante', 'Intermediário', 'Avançado']) {
     h += `<div class="secao-titulo">${nivel}</div>`;
     for (const l of LICOES.filter(x => x.nivel === nivel)) {
@@ -4093,15 +4510,47 @@ function telaAprender() {
       h += `<button class="item" data-lic="${l.id}"><div class="txt"><h3>${esc(l.titulo)}</h3><p>${l.etapas.length} etapas · ${exerc} exercícios</p></div><span class="estado">${reg && reg.ok ? '✅' : feitas ? feitas + '/' + exerc : ''}</span></button>`;
     }
   }
-  h += '<div class="secao-titulo">Treinos</div>';
-  h += `<button class="item" data-x="coord"><div class="txt"><h3>🎯 Coordenadas</h3><p>Ache as casas em 30 segundos. Recorde: ${prog.coordRecorde}</p></div></button>`;
-  h += `<button class="item" data-x="abert"><div class="txt"><h3>📖 Aberturas</h3><p>Explore e treine ${new Set(ABERTURAS.map(a => a.n)).size} aberturas, com a ideia de cada uma.</p></div></button>`;
+  const convFeitas = CONVERSOES.filter(cv => prog.licoes['conv_' + cv.id] && prog.licoes['conv_' + cv.id].ok).length;
+  h += '<div class="secao-titulo">Treinos práticos</div>';
+  h += `<button class="item" data-x="conv"><div class="txt"><h3>⚔ Converter vantagem</h3><p>Pratique vencer finais reais com vantagem contra o computador (${convFeitas}/${CONVERSOES.length}).</p></div><span class="estado">${convFeitas === CONVERSOES.length ? '✅' : convFeitas ? convFeitas + '/' + CONVERSOES.length : ''}</span></button>`;
+  h += `<button class="item" data-x="coord"><div class="txt"><h3>🎯 Coordenadas</h3><p>30 segundos ou prática livre (com ou sem peças). Recorde: ${prog.coordRecorde}</p></div></button>`;
+  h += `<button class="item" data-x="abert"><div class="txt"><h3>📖 Aberturas</h3><p>Explore e treine ${new Set(ABERTURAS.map(a => a.n)).size} aberturas (guiada e de memória).</p></div></button>`;
   c.innerHTML = h;
-  c.querySelectorAll('[data-lic]').forEach(b => b.onclick = () => entrarModo(modoLicao(LICOES.find(l => l.id === b.dataset.lic))));
+  c.querySelectorAll('[data-lic]').forEach(b => b.onclick = () => {
+    const l = LICOES.find(x => x.id === b.dataset.lic);
+    entrarModo(modoLicao(l, proximaEtapaLicao(l)));
+  });
+  c.querySelector('[data-x=conv]').onclick = telaConversoes;
   c.querySelector('[data-x=coord]').onclick = () => entrarModo(modoCoordenadas());
   c.querySelector('[data-x=abert]').onclick = telaAberturas;
 }
+function telaConversoes() {
+  const c = abrirLista('Converter vantagem');
+  let h = '<p class="fraco">Treine transformar uma vantagem real de material em vitória contra o computador, com guia do treinador, dica e desfazer.</p>';
+  CONVERSOES.forEach((cv, i) => {
+    const reg = prog.licoes['conv_' + cv.id];
+    h += `<button class="item" data-cv="${i}"><span class="mini">${miniTab(cv.fen, 54, false)}</span><div class="txt"><h3>${esc(cv.titulo)}</h3><p>${esc(cv.desc)}</p></div><span class="estado">${reg && reg.ok ? '✅' : ''}</span></button>`;
+  });
+  c.innerHTML = h;
+  c.querySelectorAll('[data-cv]').forEach(b => b.onclick = () => {
+    const cv = CONVERSOES[+b.dataset.cv];
+    const licVirt = { id: 'conv_' + cv.id, nivel: 'Prática', titulo: cv.titulo, etapas: [
+      { tipo: 'vencer', titulo: cv.titulo, fen: cv.fen, objetivo: cv.objetivo, limite: cv.limite, guia: cv.guia, caixa: cv.objetivo === 'mate' ? 1 : null, texto: cv.desc },
+    ] };
+    entrarModo(modoLicao(licVirt, 0));
+  });
+}
 let filtroProb = 'todos';
+function erroParaProblema(e) {
+  return {
+    id: e.id, nivel: 2, tema: e.motivo,
+    titulo: `Na sua partida (você jogou ${notar(e.sanJogado)})`,
+    fen: e.fen, sol: [e.sanMelhor],
+    tipo: e.perdeuMate ? 'mate' : 'lance', meuErro: true,
+    dica: `Na sua partida você jogou ${notar(e.sanJogado)}. Procure um lance mais forte.`,
+    expl: `Em vez de ${notar(e.sanJogado)}, o melhor era ${notar(e.sanMelhor)}.`,
+  };
+}
 function telaProblemas(filtro) {
   if (filtro) filtroProb = filtro;
   const c = abrirLista('Problemas');
@@ -4109,29 +4558,41 @@ function telaProblemas(filtro) {
   const perfeitos = PROBLEMAS.filter(p => prog.problemas[p.id] && prog.problemas[p.id].perfeito).length;
   const paraRevisar = p => { const r = prog.problemas[p.id]; return !!(r && (r.revisar || (r.ok && !r.perfeito))); };
   const nRev = PROBLEMAS.filter(paraRevisar).length;
+  const meusPend = prog.meusErros.filter(e => !e.resolvido);
   const filtros = [
     ['todos', 'Todos', () => true],
     ['m1', 'Mate em 1', p => p.tipo === 'mate' && p.nivel === 1],
     ['m2d', 'Mate em 2 (diretos)', p => p.tipo === 'mate' && !!p.direto],
     ['m2s', 'Mate em 2+ (sacrifícios)', p => p.tipo === 'mate' && p.nivel >= 2 && !p.direto],
-    ['tat', 'Táticas e Mestres', p => p.tipo !== 'mate'],
+    ['tat', 'Táticas', p => p.tipo === 'lance' && p.nivel <= 2],
+    ['def', 'Defesa', p => p.tipo === 'defesa'],
+    ['mes', 'Mestres', p => p.nivel === 3],
     ['rev', `Para revisar (${nRev})`, paraRevisar],
+    ['err', `📓 Meus erros (${meusPend.length})`, null],
   ];
-  let h = `<p class="fraco">${resolvidos} de ${PROBLEMAS.length} resolvidos · ${perfeitos} de primeira (🏅). Mates progressivos, táticas e lances de mestres.</p>`;
+  let h = `<p class="fraco">${resolvidos} de ${PROBLEMAS.length} resolvidos · ${perfeitos} de primeira (🏅). Mates, táticas, defesa e erros das suas partidas.</p>`;
   h += `<button class="item" data-x="rel" style="border-color:var(--ouro)"><div class="txt"><h3>⚡ Relâmpago</h3><p>Três minutos, três erros: quantos problemas você resolve? Recorde: ${prog.relampagoRecorde}</p></div></button>`;
   h += `<div class="filtros">${filtros.map(([id, rot]) => `<button data-f="${id}" class="${filtroProb === id ? 'sel' : ''}">${esc(rot)}</button>`).join('')}</div>`;
   const renderItem = (p, listaIdx) => {
-    const reg = prog.problemas[p.id];
+    const reg = p.meuErro ? { perfeito: !!(prog.meusErros.find(x => x.id === p.id) || {}).resolvido } : prog.problemas[p.id];
     const fen = posicaoProblema(p).pos.fen();
     const estado = reg && reg.perfeito ? '🏅' : reg && reg.ok ? '✅' : reg && reg.revisar ? '↺' : '';
     return `<button class="item" data-p="${listaIdx}"><span class="mini">${miniTab(fen, 54, new Posicao(fen).lado === 1)}</span><div class="txt"><h3>${esc(p.titulo)}</h3><p>${esc(p.tema)}</p></div><span class="estado">${estado}</span></button>`;
   };
   let listaAtiva = [];
-  if (filtroProb === 'todos') {
+  if (filtroProb === 'err') {
+    listaAtiva = prog.meusErros.map(erroParaProblema);
+    if (!listaAtiva.length) {
+      h += '<div class="caixa" style="margin-top:12px"><p class="fraco">Nenhum erro salvo ainda! Quando você clicar em <b>🔎 Revisar partida</b> após jogar contra o computador, seus erros mais graves aparecerão aqui automaticamente para você treinar.</p></div>';
+    } else {
+      h += `<div class="secao-titulo">📓 Erros das suas partidas · ${listaAtiva.length}</div>`;
+      listaAtiva.forEach((p, i) => { h += renderItem(p, i); });
+    }
+  } else if (filtroProb === 'todos') {
     const grupos = [
-      ['Nível 1 · Primeiros mates e capturas', p => p.nivel === 1],
+      ['Nível 1 · Primeiros mates, capturas e defesa', p => p.nivel === 1],
       ['Nível 2A · Mates em 2 diretos (sem sacrifício)', p => p.nivel === 2 && !!p.direto],
-      ['Nível 2B · Mates com sacrifício e táticas', p => p.nivel === 2 && !p.direto],
+      ['Nível 2B · Mates com sacrifício, táticas e defesa', p => p.nivel === 2 && !p.direto],
       ['Nível 3 · Lances de mestre', p => p.nivel === 3],
     ];
     for (const [tit, fn] of grupos) {
@@ -4157,11 +4618,11 @@ function telaProblemas(filtro) {
 }
 function telaHistoricas() {
   const c = abrirLista('Partidas históricas');
-  let h = '<p class="fraco">Assista com comentários ou jogue no lugar do vencedor e veja quantos lances você adivinha.</p>';
+  let h = '<p class="fraco">Assista com comentários, jogue apenas os <b>momentos críticos</b> ou tente adivinhar a partida inteira.</p>';
   for (const p of HISTORICAS) {
     const reg = prog.historicas[p.id];
     h += `<div class="item" style="flex-wrap:wrap"><div class="txt" style="min-width:200px"><h3>${esc(p.nome)}</h3><p>${esc(p.brancas)} × ${esc(p.pretas)} · ${esc(p.local)}, ${p.ano} · ${'★'.repeat(p.nivel)}</p><p style="margin-top:4px">${esc(p.resumo)}</p></div>
-      <div class="linha-bts" style="flex:none"><button class="bt pequeno" data-h="${p.id}" data-t="assistir">▶ Assistir</button><button class="bt pequeno" data-h="${p.id}" data-t="adivinhar">🎯 Adivinhar${reg && reg.melhor != null ? ' (' + reg.melhor + '%)' : ''}</button></div></div>`;
+      <div class="linha-bts" style="flex:none"><button class="bt pequeno" data-h="${p.id}" data-t="assistir">▶ Assistir</button><button class="bt pequeno" data-h="${p.id}" data-t="criticos">⚡ Críticos</button><button class="bt pequeno" data-h="${p.id}" data-t="adivinhar">🎯 Tudo${reg && reg.melhor != null ? ' (' + reg.melhor + '%)' : ''}</button></div></div>`;
   }
   c.innerHTML = h;
   c.querySelectorAll('[data-h]').forEach(b => b.onclick = () => entrarModo(modoHistorica(HISTORICAS.find(x => x.id === b.dataset.h), b.dataset.t)));
@@ -4177,7 +4638,8 @@ function telaAberturas() {
       if (!f(a) || vistos.has(a.n) || a.l.split(' ').length < 2) return;
       vistos.add(a.n);
       const reg = prog.aberturas[a.n];
-      h += `<button class="item" data-a="${i}"><div class="txt"><h3>${esc(a.n)}${a.livro === false ? ' ⚠' : ''}</h3><p>${esc(a.l.split(' ').map(notar).join(' '))}</p><p>${esc(a.i)}</p></div><span class="estado">${reg ? '✅' + (reg.vezes > 1 ? ' ×' + reg.vezes : '') : ''}</span></button>`;
+      const selo = reg && reg.memoria ? '🏅' : reg ? '✅' + (reg.vezes > 1 ? ' ×' + reg.vezes : '') : '';
+      h += `<button class="item" data-a="${i}"><div class="txt"><h3>${esc(a.n)}${a.livro === false ? ' ⚠' : ''}</h3><p>${esc(a.l.split(' ').map(notar).join(' '))}</p><p>${esc(a.i)}</p></div><span class="estado">${selo}</span></button>`;
     });
   }
   c.innerHTML = h;
@@ -4205,15 +4667,42 @@ function telaEstatisticas() {
   c.innerHTML = h;
   $('#btZerar').onclick = () => confirmar('Apagar rating, problemas, lições e recordes?', 'Apagar', () => {
     for (const k of Object.keys(prog)) delete prog[k];
-    Object.assign(prog, { rating: 800, partidasValendo: 0, porNivel: {}, problemas: {}, licoes: {}, historicas: {}, aberturas: {}, coordRecorde: 0, relampagoRecorde: 0, dicas: 0, totalPartidas: 0 });
+    Object.assign(prog, { rating: 800, partidasValendo: 0, porNivel: {}, problemas: {}, licoes: {}, historicas: {}, aberturas: {}, meusErros: [], conversoes: {}, coordRecorde: 0, relampagoRecorde: 0, dicas: 0, totalPartidas: 0 });
     salvarProg(); apagar('partida'); telaEstatisticas();
   });
+}
+
+function sugerirProximoPasso() {
+  const errosPend = prog.meusErros.filter(e => !e.resolvido);
+  if (errosPend.length) {
+    return { rot: 'Caderno de erros', tit: `Treine ${errosPend.length} erro(s) das suas partidas`, desc: 'Corrigir os próprios erros é o caminho mais rápido para evoluir.', bt: 'Treinar ▶', acao: () => telaProblemas('err') };
+  }
+  const licAndamento = LICOES.find(l => { const r = prog.licoes[l.id]; return r && !r.ok && r.feitas && r.feitas.length > 0; });
+  if (licAndamento) {
+    const et = proximaEtapaLicao(licAndamento);
+    return { rot: 'Continuar lição', tit: licAndamento.titulo, desc: `Retome na etapa ${et + 1} de ${licAndamento.etapas.length}.`, bt: 'Continuar ▶', acao: () => entrarModo(modoLicao(licAndamento, et)) };
+  }
+  const rev = PROBLEMAS.filter(p => { const r = prog.problemas[p.id]; return r && (r.revisar || (r.ok && !r.perfeito)); });
+  if (rev.length >= 2) {
+    return { rot: 'Reforço de padrões', tit: `${rev.length} problemas para revisar`, desc: 'Refaça até acertar de primeira e conquistar 🏅.', bt: 'Revisar ▶', acao: () => telaProblemas('rev') };
+  }
+  const proxLic = LICOES.find(l => !(prog.licoes[l.id] && prog.licoes[l.id].ok));
+  if (proxLic) {
+    return { rot: 'Próxima lição recomendada', tit: proxLic.titulo, desc: `${proxLic.nivel} · ${proxLic.etapas.length} etapas interativas.`, bt: 'Começar ▶', acao: () => entrarModo(modoLicao(proxLic, 0)) };
+  }
+  return { rot: 'Treino do dia', tit: 'Pratique converter vantagem contra o computador', desc: 'Transforme finais ganhos em vitória real.', bt: 'Praticar ▶', acao: telaConversoes };
 }
 
 function montarInicio() {
   $('#chipRating').textContent = prog.rating;
   $('#chipProb').textContent = PROBLEMAS.filter(p => prog.problemas[p.id] && prog.problemas[p.id].ok).length + '/' + PROBLEMAS.length;
   $('#chipLic').textContent = LICOES.filter(l => prog.licoes[l.id] && prog.licoes[l.id].ok).length + '/' + LICOES.length;
+  const pp = sugerirProximoPasso();
+  const boxPP = $('#proxPasso');
+  if (boxPP && pp) {
+    boxPP.innerHTML = `<div class="prox-passo"><div class="txt"><div class="rot">✨ Seu próximo passo · ${esc(pp.rot)}</div><h3>${esc(pp.tit)}</h3><p>${esc(pp.desc)}</p></div><button class="bt forte" id="btProxPasso">${esc(pp.bt)}</button></div>`;
+    $('#btProxPasso').onclick = pp.acao;
+  }
   const salvo = ler('partida', null);
   const itens = [];
   if (salvo && salvo.lances) itens.push({ ic: '⏯', t: 'Continuar partida', d: `${salvo.conf.oponente === 'cpu' ? 'Contra ' + (NIVEIS.find(n => n.id === salvo.conf.nivel) || {}).nome : 'Entre amigos'} · ${salvo.lances.length} lances`, f: () => entrarModo(modoPartida(salvo.conf, salvo)), destaque: true });
