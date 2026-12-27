@@ -1,10 +1,17 @@
 # Bocha do Clube
 
-Bocha numa cancha de grama sintética, no gramado do clube, ao lado do campo de golfe. Um `index.html` só: three.js por CDN; cenário, texturas e sons feitos por código.
+Bocha numa cancha de grama sintética, no gramado do clube, ao lado do campo de golfe. O jogo está no `index.html`: three.js por CDN; cenário, texturas e sons feitos por código. Os personagens são modelos do Blender, em `modelos/`.
 
 ## Jogadores
 
-A mesma turma do Campos Tennis: Leonardo, Ricardo, Beatriz e Lícia. No menu se escolhe quem você é e quem é o adversário (a CPU, ou o segundo jogador). Os bonecos, rostos e cabelos vêm de `tenis/index.html` (`drawFace`, `buildHair`, `bakeGroups`, `poseCelebrate`, `poseDefeat`); as poses do arremesso são próprias da bocha. Quem faz uma bochada ou encosta no bolim comemora, e no fim da partida o vencedor pula e o perdedor lamenta.
+A mesma turma do Campos Tennis: Leonardo, Ricardo, Beatriz e Lícia. No menu se escolhe quem você é e quem é o adversário (a CPU, ou o segundo jogador). O rosto e as poses de comemorar e lamentar vêm de `tenis/index.html`; as poses do arremesso são próprias da bocha. Quem faz uma bochada ou encosta no bolim comemora, e no fim da partida o vencedor pula e o perdedor lamenta.
+
+## Modelos do Blender
+
+- `blender/turma.py` gera os quatro personagens em `modelos/*.glb`, com os scripts de `tenis/blender/` (corpo, cabelos e esqueleto), que ele só lê. Diferenças para o tênis: nada escrito nas costas e, na Lícia, nem viseira, nem mecha grisalha, nem detalhes na cor da viseira.
+- Para refazer, rode `blender/gerar.bat` (ou `gerar.bat licia` para um só). Mudou o corpo ou o cabelo no tênis, rode aqui também.
+- As juntas são as mesmas do boneco montado por código, e por isso as poses servem aos dois. O rosto, que muda de expressão, e as lentes dos óculos continuam no `index.html`.
+- O jogo baixa primeiro quem está escolhido no menu, depois o resto da turma. Quem não carregar (ou demorar mais de 6 s) aparece com o boneco por código, e a troca acontece quando o modelo chega. Aberto direto do disco, ou com `?classico` na URL, o jogo usa só os bonecos por código.
 
 ## Regras
 

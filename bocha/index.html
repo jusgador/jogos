@@ -12,7 +12,7 @@
 <title>Bocha do Clube</title>
 <!--
   Bocha numa cancha de grama sintética, ao lado do campo de golfe e do clube.
-  Um arquivo só: three.js por CDN, cenário, texturas e sons feitos por código.
+  three.js por CDN; cenário, texturas e sons feitos por código; personagens feitos no Blender (modelos/).
   Dados salvos com o prefixo "bocha-".
 -->
 <style>
@@ -332,6 +332,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // ============================================================
 // Utilidades
@@ -388,6 +389,18 @@ const stats = ler('stats', {
   seq: 0, seqMelhor: 0, melhorEncostada: null, bochadas: 0, rodadasLimpas: 0,
 });
 const estrelasDesafio = ler('desafios', {});
+
+// Personagens feitos no Blender (bocha/blender -> bocha/modelos). O que não carregar, ou com ?classico na URL,
+// aparece com o boneco montado por código. Quem está no menu baixa primeiro; o resto da turma, depois.
+const ARQUIVOS = { leo: 'leonardo', ric: 'ricardo', bia: 'beatriz', lic: 'licia' }, MODELOS = {}, baixando = {};
+const CLASSICO = /classico/i.test(location.search);
+function carregarModelo(id) {
+  if (CLASSICO || !ARQUIVOS[id]) return Promise.resolve(false);
+  return (baixando[id] ??= new GLTFLoader().loadAsync(`modelos/${ARQUIVOS[id]}.glb`).then(
+    g => { MODELOS[id] = g.scene; return true; },
+    e => { console.warn('Modelo não carregado:', id, e); delete baixando[id]; return false; }));
+}
+const doMenu = Promise.all([config.eu, config.rival].map(carregarModelo));
 
 // ============================================================
 // A cancha e a física
@@ -2052,11 +2065,25 @@ const PERSONAGENS = [
 ];
 const personagem = id => PERSONAGENS.find(p => p.id === id) || PERSONAGENS[1];
 const NP = 22;
-// Como o buildCharacter do tênis (Miniatura Vinyl Premium), sem a raquete
-function montarPersonagem(def) {
-  const root = new THREE.Group(), s = def.height / 2.04;
-  const body = grp(root);
-  body.scale.setScalar(s);
+// Personagem do Blender: malha única com as mesmas juntas do boneco por código. O rosto, que muda de expressão, é montado aqui.
+const BALDE = { pele: 'skin', tecido: 'cloth', cabelo: 'hair', brilho: 'gloss', metal: 'gloss' };
+function corpoModelo(def) {
+  const body = new THREE.Group(), j = {};
+  body.add(MODELOS[def.id]);
+  body.traverse(o => {
+    if (o.isBone) j[o.name] = o;
+    if (o.isSkinnedMesh) { o.material = CHAR_MATS[BALDE[o.material.name]]; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; }
+  });
+  const faceRig = buildFace3D(j.head, def);
+  if (def.style === 'swoopGray') { // lentes dos óculos (a armação vem no modelo)
+    const lente = new THREE.MeshBasicMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.1, depthWrite: false });
+    for (const sx of [-1, 1]) { const l = new THREE.Mesh(new THREE.CircleGeometry(0.06, 20), lente); l.position.set(sx * 0.094, 0.298, 0.256); l.rotation.y = sx * 0.12; j.head.add(l); }
+  }
+  return { body, j, faceRig };
+}
+// Boneco por código, como o buildCharacter do tênis (Miniatura Vinyl Premium), sem a raquete
+function corpoClassico(def) {
+  const body = new THREE.Group();
   const M = {
     skin: charMat('skin', def.skin), skinDark: charMat('skin', tintHex(def.skin, -0.09)),
     shirt: charMat('cloth', def.shirt), shorts: charMat('cloth', def.shorts),
@@ -2103,7 +2130,7 @@ function montarPersonagem(def) {
   const sleevePts = [[0.001, -0.106], [0.075, -0.106], [0.080, -0.065], [0.082, -0.015]];
   for (let i = 0; i <= 7; i++) { const a = (i / 7) * (Math.PI / 2); sleevePts.push([Math.max(0.001, Math.cos(a) * 0.082), -0.005 + Math.sin(a) * 0.078]); }
   const sleeveGeo = new THREE.LatheGeometry(sleevePts.map(([x, y]) => new THREE.Vector2(x, y)), 18);
-  const shX = def.fem ? 0.194 : 0.240;
+  const shX = OMBRO(def);
 
   for (const lado of ['r', 'l']) {
     const sx = lado === 'r' ? -1 : 1;
@@ -2134,17 +2161,31 @@ function montarPersonagem(def) {
     buildSneaker(kn, def, M);
     j[lado + 'Hip'] = hp; j[lado + 'Knee'] = kn;
   }
-  bakeCharByBucket(root);
+  bakeCharByBucket(body);
+  return { body, j, faceRig };
+}
+const OMBRO = def => def.fem ? 0.194 : 0.240;
+function vestir(f) { // põe o corpo no personagem; de novo, na mesma pose, quando o modelo chega com ele já em cena
+  if (f.body) f.g.remove(f.body);
+  Object.assign(f, MODELOS[f.def.id] ? corpoModelo(f.def) : corpoClassico(f.def));
+  f.body.scale.setScalar(f.def.height / 2.04);
+  f.g.add(f.body);
+  f.j.rHand.add(f.naMao);
+  applyPose(f);
+}
+function montarPersonagem(def) {
+  const root = new THREE.Group(), s = def.height / 2.04;
   const naMao = new THREE.Mesh(geoBola, matsBola[0]); // a bola, no tamanho de verdade, dentro da mão direita
   naMao.scale.setScalar(1 / s);
   naMao.position.set(0, -0.115, 0.035);
   naMao.castShadow = true;
   naMao.visible = false;
-  j.rHand.add(naMao);
   root.visible = false;
   cena.add(root);
-  return { def, g: root, j, faceRig, blinkT: 1.5 + Math.random() * 3, blinkProg: 0, naMao, dx: shX * s, pose: new Float32Array(NP), T: new Float32Array(NP),
+  const f = { def, g: root, blinkT: 1.5 + Math.random() * 3, blinkProg: 0, naMao, dx: OMBRO(def) * s, pose: new Float32Array(NP), T: new Float32Array(NP),
     humor: null, humorAte: 0, fase: Math.random() * 10 };
+  vestir(f);
+  return f;
 }
 
 // Poses (índices como no tênis): 0 alturaQuadril 2 giroTronco 3 inclinaTronco 4 cabeçaX 5 cabeçaY
@@ -2219,7 +2260,11 @@ function animarFiguras(dt) {
     if (swing || f.humor) sombraSuja = true;
   }
 }
+await Promise.race([doMenu, new Promise(r => setTimeout(r, 6000))]); // internet lenta: começa com o boneco por código e troca depois
 const figurasPorId = Object.fromEntries(PERSONAGENS.map(d => [d.id, montarPersonagem(d)]));
+doMenu.then(async () => {
+  for (const f of Object.values(figurasPorId)) if (await carregarModelo(f.def.id) && f.body !== MODELOS[f.def.id].parent) { vestir(f); sombraSuja = true; }
+});
 let figuras = [figurasPorId.ric, figurasPorId.bia];
 function escolherFiguras(ids) {
   for (const f of Object.values(figurasPorId)) f.g.visible = false;
