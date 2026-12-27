@@ -84,7 +84,7 @@
 
   /* Tela de jogo */
   #telaJogo { padding-top: calc(4px + var(--seguro-topo)); }
-  #areaJogo { flex: 1; display: flex; gap: 14px; min-height: 0; justify-content: center; align-items: flex-start; }
+  #areaJogo { flex: 1; display: flex; gap: 14px; min-height: 0; justify-content: center; align-items: flex-start; overflow-y: auto; -webkit-overflow-scrolling: touch; }
   #colTab { display: flex; flex-direction: column; gap: 6px; flex: none; }
   .jogador { display: flex; align-items: center; gap: 8px; height: 34px; padding-left: 24px; }
   .jogador .nome { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -131,14 +131,15 @@
   .faixa { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); z-index: 15; text-align: center; pointer-events: none;
     font: 700 calc(var(--tam) / 7) Georgia, serif; color: #fff; text-shadow: 0 3px 12px rgba(0,0,0,.8); }
 
-  #painel { width: 340px; flex: none; display: flex; flex-direction: column; gap: 8px; min-height: 0; max-height: 100%; }
+  #painel { width: 340px; flex: none; display: flex; flex-direction: column; gap: 8px; min-height: 0; max-height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  #painel > * { flex-shrink: 0; }
   .caixa { background: var(--painel); border: 1px solid var(--borda); border-radius: 11px; padding: 10px 12px; }
   .caixa h3 { margin: 0 0 6px; font-size: 15px; }
   .caixa p { margin: 0 0 6px; }
   .caixa p:last-child { margin-bottom: 0; }
   .fraco { color: var(--fraco); font-size: 13px; }
   .abertura { color: var(--ouro); font-size: 13px; min-height: 18px; }
-  #lances { flex: 1; min-height: 80px; overflow-y: auto; background: var(--painel); border: 1px solid var(--borda); border-radius: 11px; padding: 6px; font-size: 14px; }
+  #lances { flex: 1 1 80px; min-height: 80px; overflow-y: auto; background: var(--painel); border: 1px solid var(--borda); border-radius: 11px; padding: 6px; font-size: 14px; }
   .par { display: grid; grid-template-columns: 34px 1fr 1fr; align-items: center; }
   .par .n { color: var(--fraco); font-size: 12px; }
   .lc { padding: 2px 6px; border-radius: 5px; cursor: pointer; white-space: nowrap; display: flex; align-items: center; gap: 4px; }
@@ -183,7 +184,7 @@
   /* Janela modal */
   #janela { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.6); padding: 16px; }
   #janela.ver { display: flex; }
-  #janela .corpo { background: var(--painel); border: 1px solid var(--borda); border-radius: 14px; padding: 18px; width: min(520px, 100%); max-height: 92vh; overflow-y: auto; }
+  #janela .corpo { background: var(--painel); border: 1px solid var(--borda); border-radius: 14px; padding: 18px; width: min(520px, 100%); max-height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; }
   #janela h2 { margin: 0 0 10px; font: 700 22px Georgia, serif; color: var(--ouro); }
   #janela .grupo { margin: 12px 0; }
   #janela .grupo > label, #janela .rot { display: block; color: var(--fraco); font-size: 13px; margin-bottom: 6px; }
@@ -198,8 +199,8 @@
 
   /* Celular em pé: painel embaixo do tabuleiro */
   @media (max-aspect-ratio: 1/1), (max-width: 760px) {
-    #areaJogo { flex-direction: column; align-items: center; gap: 6px; overflow-y: auto; }
-    #painel { width: var(--larg-painel, 100%); max-width: 640px; max-height: none; flex: none; }
+    #areaJogo { flex-direction: column; justify-content: flex-start; align-items: center; gap: 6px; overflow-y: auto; padding-bottom: 12px; }
+    #painel { width: var(--larg-painel, 100%); max-width: 640px; max-height: none; flex: none; overflow-y: visible; }
     #lances { max-height: 150px; min-height: 60px; flex: none; }
     .jogador { height: 30px; }
     .relogio { font-size: 17px; padding: 5px 8px; min-width: 72px; }
@@ -2591,6 +2592,8 @@ function entrarModo(m) {
   $('#painel').innerHTML = '';
   for (const j of ['#jogCima', '#jogBaixo']) { const e = $(j); e.style.visibility = ''; e.querySelector('.relogio').style.display = 'none'; e.querySelector('.pensando').textContent = ''; e.querySelector('.cap').innerHTML = ''; }
   mostrarTela('telaJogo');
+  $('#areaJogo').scrollTop = 0;
+  $('#painel').scrollTop = 0;
   m.iniciar();
   posicionar();
 }
@@ -3760,10 +3763,18 @@ function modoLicao(lic, etapaIni = 0) {
       const reg = prog.licoes[lic.id] || (prog.licoes[lic.id] = { feitas: [] });
       reg.ok = true; salvarProg();
       const i = LICOES.indexOf(lic);
-      abrirJanela(`<h2>Lição concluída!</h2><p>${esc(lic.titulo)}</p><div class="linha-bts" style="margin-top:14px">${i < LICOES.length - 1 ? '<button class="bt forte" data-a="prox">Próxima lição ▶</button>' : ''}<button class="bt" data-a="lista">Lições</button></div>`, c => {
-        const b = c.querySelector('[data-a=prox]'); if (b) b.onclick = () => entrarModo(modoLicao(LICOES[i + 1]));
-        c.querySelector('[data-a=lista]').onclick = telaAprender;
-      });
+      const ci = i < 0 ? CONVERSOES.findIndex(cv => 'conv_' + cv.id === lic.id) : -1;
+      if (ci >= 0) {
+        abrirJanela(`<h2>Treino concluído!</h2><p>${esc(lic.titulo)}</p><div class="linha-bts" style="margin-top:14px">${ci < CONVERSOES.length - 1 ? '<button class="bt forte" data-a="prox">Próximo treino ▶</button>' : ''}<button class="bt" data-a="lista">Converter vantagem</button></div>`, c => {
+          const b = c.querySelector('[data-a=prox]'); if (b) b.onclick = () => abrirConversao(CONVERSOES[ci + 1]);
+          c.querySelector('[data-a=lista]').onclick = telaConversoes;
+        });
+      } else {
+        abrirJanela(`<h2>Lição concluída!</h2><p>${esc(lic.titulo)}</p><div class="linha-bts" style="margin-top:14px">${i >= 0 && i < LICOES.length - 1 ? '<button class="bt forte" data-a="prox">Próxima lição ▶</button>' : ''}<button class="bt" data-a="lista">Lições</button></div>`, c => {
+          const b = c.querySelector('[data-a=prox]'); if (b) b.onclick = () => entrarModo(modoLicao(LICOES[i + 1]));
+          c.querySelector('[data-a=lista]').onclick = telaAprender;
+        });
+      }
     }
   }
   function etapa() {
@@ -3772,6 +3783,8 @@ function modoLicao(lic, etapaIni = 0) {
     st = {}; sub = null;
     motorCPU.cancelar(); treinador.cancelar();
     Tab.limparTudo();
+    $('#areaJogo').scrollTop = 0;
+    $('#painel').scrollTop = 0;
     $('#jogCima').style.visibility = 'hidden'; $('#jogBaixo').style.visibility = 'hidden';
     $('#lcProx').classList.remove('verde');
     let e = lic.etapas[k];
@@ -4493,6 +4506,10 @@ function modoCoordenadas() {
 
 // ================================================================ LISTAS E MENU
 function abrirLista(titulo) {
+  if (modo && modo.sair) modo.sair();
+  modo = null;
+  motorCPU.cancelar(); treinador.cancelar();
+  fecharJanela();
   $('#listaTitulo').textContent = titulo;
   mostrarTela('telaLista');
   $('#telaLista').scrollTop = 0;
@@ -4524,6 +4541,12 @@ function telaAprender() {
   c.querySelector('[data-x=coord]').onclick = () => entrarModo(modoCoordenadas());
   c.querySelector('[data-x=abert]').onclick = telaAberturas;
 }
+function abrirConversao(cv) {
+  const licVirt = { id: 'conv_' + cv.id, nivel: 'Prática', titulo: cv.titulo, etapas: [
+    { tipo: 'vencer', titulo: cv.titulo, fen: cv.fen, objetivo: cv.objetivo, limite: cv.limite, guia: cv.guia, caixa: cv.objetivo === 'mate' ? 1 : null, texto: cv.desc },
+  ] };
+  entrarModo(modoLicao(licVirt, 0));
+}
 function telaConversoes() {
   const c = abrirLista('Converter vantagem');
   let h = '<p class="fraco">Treine transformar uma vantagem real de material em vitória contra o computador, com guia do treinador, dica e desfazer.</p>';
@@ -4532,13 +4555,7 @@ function telaConversoes() {
     h += `<button class="item" data-cv="${i}"><span class="mini">${miniTab(cv.fen, 54, false)}</span><div class="txt"><h3>${esc(cv.titulo)}</h3><p>${esc(cv.desc)}</p></div><span class="estado">${reg && reg.ok ? '✅' : ''}</span></button>`;
   });
   c.innerHTML = h;
-  c.querySelectorAll('[data-cv]').forEach(b => b.onclick = () => {
-    const cv = CONVERSOES[+b.dataset.cv];
-    const licVirt = { id: 'conv_' + cv.id, nivel: 'Prática', titulo: cv.titulo, etapas: [
-      { tipo: 'vencer', titulo: cv.titulo, fen: cv.fen, objetivo: cv.objetivo, limite: cv.limite, guia: cv.guia, caixa: cv.objetivo === 'mate' ? 1 : null, texto: cv.desc },
-    ] };
-    entrarModo(modoLicao(licVirt, 0));
-  });
+  c.querySelectorAll('[data-cv]').forEach(b => b.onclick = () => abrirConversao(CONVERSOES[+b.dataset.cv]));
 }
 let filtroProb = 'todos';
 function erroParaProblema(e) {
