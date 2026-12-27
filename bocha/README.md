@@ -8,7 +8,7 @@ A mesma turma do Campos Tennis: Leonardo, Ricardo, Beatriz e Lícia. No menu se 
 
 ## Modelos do Blender
 
-- `blender/turma.py` gera os quatro personagens em `modelos/*.glb`, com os scripts de `tenis/blender/` (corpo, cabelos e esqueleto), que ele só lê. Diferenças para o tênis: nada escrito nas costas e, na Lícia, nem viseira, nem mecha grisalha, nem detalhes na cor da viseira.
+- `blender/turma.py` gera os quatro personagens em `modelos/*.glb`, com os scripts de `tenis/blender/` (corpo, cabelos e esqueleto), que ele só lê. Diferenças para o tênis: nada escrito nas costas e, na Lícia, nem viseira, nem mecha grisalha, nem detalhes na cor da viseira. O cós da bermuda é mais fino, para não furar a camisa quando o tronco se inclina.
 - Para refazer, rode `blender/gerar.bat` (ou `gerar.bat licia` para um só). Mudou o corpo ou o cabelo no tênis, rode aqui também.
 - As juntas são as mesmas do boneco montado por código, e por isso as poses servem aos dois. O rosto, que muda de expressão, e as lentes dos óculos continuam no `index.html`.
 - O jogo baixa primeiro quem está escolhido no menu, depois o resto da turma. Quem não carregar (ou demorar mais de 6 s) aparece com o boneco por código, e a troca acontece quando o modelo chega. Aberto direto do disco, ou com `?classico` na URL, o jogo usa só os bonecos por código.
