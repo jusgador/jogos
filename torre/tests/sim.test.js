@@ -49,6 +49,19 @@ test('melhorar, reparar e desmontar', () => {
   const c = s.money.ax; assert.equal(s.sell(o), null); assert.ok(s.money.ax > c); s.step(STEP); assert.ok(!s.structs.includes(o));
 });
 
+test('toda tropa que chega à torre a machuca, menos o médico', () => {
+  for (const type in UNITS) if (UNITS[type].side === 'al' && type !== 'medic') for (const lane in map.lanes) {
+    const s = mk('attack'), u = s.spawn(type, lane, map.lanes[lane].len - 20, 0); u.hp = u.maxHp = 1e9;
+    run(s, 40); assert.ok(s.tower.hp < s.tower.maxHp, `${type} em ${lane}`);
+  }
+});
+
+test('Shermans em fila atiram todos na torre', () => {
+  const s = mk('attack'), L = map.lanes.C.len, q = [-1.7, 1.7, 0].map((off, i) => s.spawn('sherman', 'C', L - 20 - i * 9, off));
+  for (const u of q) u.hp = u.maxHp = 1e9;
+  run(s, 60); for (const u of q) assert.equal(u.target, s.tower);
+});
+
 test('lancha desembarca a tropa, que marcha até a torre', () => {
   const s = mk('attack'); s.deploy('rifle', 'W'); run(s, 20); assert.equal(s.units.length, CARDS.rifle.n);
   run(s, 60); assert.ok(s.tower.hp < s.tower.maxHp);

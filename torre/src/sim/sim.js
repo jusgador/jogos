@@ -272,7 +272,7 @@ export class Sim {
     if (w.type === 'ap' && e.cls === 'tank') v += 60;
     if (w.elite && ['bazooka', 'mortarman', 'medic', 'engineer'].includes(e.type)) v += 70;
     if (w.structOnly && e.kind !== 'struct') v -= 40;
-    if (e.type === 'tower') v -= 25;
+    if (e.type === 'tower') v = Math.max(0, v - 25);   // último recurso, mas sempre alvo
     if (e.side === AX && e.kind === 'unit') v += 25;
     if (e.cls === 'ship') v -= 80;
     if (w.big && e.cls === 'boat' && e.state === 'in') v += 90;
@@ -400,7 +400,7 @@ export class Sim {
     if (U.heal) { if (tg && tg.hp > 0 && tg.hp < tg.maxHp && Math.hypot(tg.x - u.x, tg.z - u.z) < 9) { tg.hp = Math.min(tg.maxHp, tg.hp + U.heal * dt); k = U.move; if (u.cd <= 0) { u.cd = 1; this.ev('heal', { x: tg.x, y: tg.y, z: tg.z }); } } }
     else if (this.valid(u, tg, w, w.range)) {
       const mob = tg.kind === 'unit';
-      k = mob && Math.hypot(tg.x - u.x, tg.z - u.z) < w.range * .7 ? 0 : tg.type === 'tower' && w.range > 9 && u.cls !== 'inf' ? 0 : U.move;
+      k = mob && Math.hypot(tg.x - u.x, tg.z - u.z) < w.range * .7 ? 0 : U.move;
       const want = Math.atan2(tg.x - u.x, tg.z - u.z) - (u.cls === 'tank' ? u.rot : 0);
       u.aim = turnTo(u.aim, want, (u.cls === 'tank' ? 2 : 8) * dt);
       if (u.cd <= 0 && Math.abs(wrap(want - u.aim)) < .25) {
