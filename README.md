@@ -22,8 +22,9 @@ Página inicial e jogos, publicados no GitHub Pages: https://jusgador.github.io/
 | Golf Ville | `golfe/` |
 | Bastião do Norte | `bastiao/` |
 | Caderno da Forca | `forca/` |
+| A Torre da Normandia | `torre/` |
 
-Cada jogo é desenvolvido direto na sua pasta, num único `index.html`. Os jogos começaram em repositórios próprios, e o histórico de cada um veio junto (`git log --follow asas/index.html`).
+Cada jogo é desenvolvido direto na sua pasta, num único `index.html` (exceção: A Torre da Normandia, dividida em módulos, também sem build). Os jogos começaram em repositórios próprios, e o histórico de cada um veio junto (`git log --follow asas/index.html`).
 
 ## Testar
 
@@ -83,12 +84,13 @@ Roteiro para uma sessão aberta em `D:\dev\jogos` para criar um jogo novo, do co
   | `golfe-` | Golf Ville |
   | `bastiao-` | Bastião do Norte |
   | `forca-` | Caderno da Forca |
+  | `torre.` | A Torre da Normandia |
 
 ### 2. O arquivo do jogo
 
 Crie `<pasta>/index.html`, como nos outros jogos:
 - um arquivo só, com HTML, CSS e JavaScript puros, sem etapa de build;
-- gráficos e sons feitos por código, sem imagens nem áudio externos (exceção: o Campos Tennis, a Bocha do Clube e o Golf Ville usam modelos do Blender, na pasta `modelos/` de cada um; os da bocha e do golfe são gerados com os scripts de `tenis/blender/`);
+- gráficos e sons feitos por código, sem imagens nem áudio externos (exceção: o Campos Tennis, a Bocha do Clube e o Golf Ville usam modelos do Blender, na pasta `modelos/` de cada um; os da bocha e do golfe são gerados com os scripts de `tenis/blender/`; A Torre da Normandia usa os de `torre/src/assets/`, gerados por `torre/blender/`);
 - se uma biblioteca for indispensável, carregue-a por CDN, como o three.js do tênis;
 - controles de teclado no computador e de toque no celular, se o jogo funcionar nele.
 

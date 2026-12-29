@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/sim.test.js",
+    "balance": "node tests/balance.js"
+  }
+}
