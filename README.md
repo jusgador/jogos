@@ -116,14 +116,15 @@ Os jogos de exemplo mais simples são `lander/index.html` (procure por `voltarAo
 
 ### 4. Cartão na página inicial
 
-Inclua uma linha no array `JOGOS`, no topo do `index.html` da raiz, na ordem em que o cartão deve aparecer:
+Inclua uma linha no array `JOGOS`, no topo do `index.html` da raiz, na ordem em que o cartão deve aparecer dentro do grupo dele:
 
 ```js
-{ nome: 'Nome do Jogo', url: '<pasta>/', compat: 'Computador e celular',
+{ nome: 'Nome do Jogo', url: '<pasta>/', tipo: 'acao', compat: 'Computador e celular',
   descricao: 'Uma frase que diga o que se faz no jogo.',
   desenho: '<rect width="160" height="100" fill="#123"/>…' },
 ```
 
+- `tipo`: o grupo da página em que o cartão entra: `esportes` (Esportes e sinuca), `acao` (Ação e arcade), `torres` (Defesa de torre), `mesa` (Cartas e tabuleiro) ou `mente` (Palavras e lógica). Os grupos e a ordem deles estão no array `TIPOS`, logo acima; sem um `tipo` que exista lá, o cartão não aparece.
 - `compat`: "Computador e celular", ou "Melhor no computador · funciona no celular".
 - `desenho`: o miolo de um SVG de 160x100, sem a tag `<svg>`. Siga o estilo dos outros cartões: fundo de cor chapada e formas simples.
 
@@ -136,7 +137,7 @@ Inclua uma linha no array `JOGOS`, no topo do `index.html` da raiz, na ordem em 
 ### 6. Teste
 
 Com o servidor de teste no ar, confira em `http://localhost:8765/`:
-- o cartão aparece e abre o jogo;
+- o cartão aparece no grupo certo e abre o jogo;
 - o botão "Jogos" volta para a página inicial;
 - o jogo funciona no celular, pelo IP do PC na mesma rede Wi-Fi;
 - todas as chaves salvas começam com o prefixo (veja nas ferramentas do navegador, em Armazenamento).
