@@ -13,6 +13,9 @@ Página inicial e jogos, publicados no GitHub Pages: https://jusgador.github.io/
 | Sinuca3D | `sinuca3d/` |
 | Bocha do Clube | `bocha/` |
 | Truco do Clube | `truco/` |
+| Paciência | `paciencia/` |
+| Spider | `spider/` |
+| FreeCell | `freecell/` |
 | Xadrez do Clube | `xadrez/` |
 | Baduk (Go) | `go/` |
 | Bolhas Arcanas | `bolhas/` |
@@ -75,6 +78,9 @@ Roteiro para uma sessão aberta em `D:\dev\jogos` para criar um jogo novo, do co
   | `sinuca3d-` | Sinuca3D |
   | `bocha-` | Bocha do Clube |
   | `truco-` | Truco do Clube |
+  | `paciencia-` | Paciência |
+  | `spider-` | Spider |
+  | `freecell-` | FreeCell |
   | `xadrez-` | Xadrez do Clube |
   | `go-` | Baduk (Go) |
   | `bolhas-` | Bolhas Arcanas |
