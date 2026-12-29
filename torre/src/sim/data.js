@@ -85,7 +85,7 @@ export const SHIP_HP = 1500;
 export const DIFFS = {
   recruta:  { money: 720, income: 4.4, waveMul: .7, unitHp: .82, tower: 5200, atkMoney: 700, atkIncome: 13, aiStart: 1350, aiIncome: 5, aiTower: 7000, limit: 900, strikes: .5 },
   veterano: { money: 640, income: 4.8, waveMul: .9, unitHp: .87, tower: 4800, atkMoney: 640, atkIncome: 12.5,   aiStart: 1450, aiIncome: 5.6, aiTower: 6000, limit: 840, strikes: 1 },
-  heroi:    { money: 600, income: 4.8, waveMul: 1.05, unitHp: .92, tower: 4600, atkMoney: 600, atkIncome: 12.5,  aiStart: 1650, aiIncome: 6.4, aiTower: 6600, limit: 780, strikes: 1.4 },
+  heroi:    { money: 640, income: 4.8, waveMul: 1.05, unitHp: .92, tower: 4800, atkMoney: 600, atkIncome: 12.5,  aiStart: 1650, aiIncome: 6.4, aiTower: 6600, limit: 780, strikes: 1.4 },
 };
 
 /** Ondas do modo defesa: [atraso, carta, quantas, setor]. Setor '*' = sorteado, 'R' = retaguarda. */

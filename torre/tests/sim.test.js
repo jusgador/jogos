@@ -62,6 +62,14 @@ test('Shermans em fila atiram todos na torre', () => {
   run(s, 60); for (const u of q) assert.equal(u.target, s.tower);
 });
 
+test('Crocodile alcança a torre mesmo com Shermans na frente', () => {
+  for (const lane of SEA_LANES) for (const q of [1, -1]) for (const col of [['sherman', 'sherman', 'croc', 'croc'], ['croc', 'sherman', 'sherman', 'croc']]) {
+    const s = mk('attack'), L = map.lanes[lane].len, us = col.map((t, i) => s.spawn(t, lane, L - 22 - i * 7.5, (i % 2 ? 1.7 : -1.7) * (i > 1 ? -q : q)));
+    s.tower.hp = s.tower.maxHp = 1e8; for (const u of us) u.hp = u.maxHp = 1e9;
+    run(s, 90); for (const u of us) assert.equal(u.target, s.tower, `${u.type} em ${lane}`);
+  }
+});
+
 test('lancha desembarca a tropa, que marcha até a torre', () => {
   const s = mk('attack'); s.deploy('rifle', 'W'); run(s, 20); assert.equal(s.units.length, CARDS.rifle.n);
   run(s, 60); assert.ok(s.tower.hp < s.tower.maxHp);

@@ -412,28 +412,66 @@ export class Sim {
     if (U.w2 && u.cd2 <= 0 && this.valid(u, u.target2, U.w2, U.w2.range)) { u.cd2 = U.w2.cd * this.r(.8, 1.3); u.fired2 = this.t; this.shoot(u, U.w2, u.target2, 1.7); }
     if (u.dir > 0) {
       const left = L - u.s;
-      if (left <= (u.cls === 'tank' ? 4 : 1.2) + u.phase * .25) {
+      if (left <= (u.cls !== 'tank' ? 1.2 : w.range > 20 ? 7 : 4) + u.phase * .25) {      // o canhão para antes e deixa a frente para o lança-chamas
         k = 0;
         if (U.siege && this.tower.hp > 0) {
           this.damage(this.tower, U.siege * dt / MULT.he.bunker, 'he', u);
           if (u.cd <= 0) { u.cd = 2; this.fire({ kind: 'grenade', from: { x: u.x, y: u.y + 1.4, z: u.z }, to: { x: this.tower.x + this.r(-3, 3), y: this.tower.y + 1, z: this.tower.z + Math.sign(u.z - this.tower.z) * 5 }, T: .8, arc: 2.5, w: { type: 'he', dmg: 0, splash: 0 }, side: AL }); }
         }
       }
-      if (u.cls === 'tank') for (const o of this.units) if (o !== u && o.cls === 'tank' && o.side === u.side && o.lane === u.lane && o.hp > 0 && o.s > u.s && o.s - u.s < 8 && Math.abs(o.off - u.off) < 2.6) { k = 0; break; }
+      if (u.cls === 'tank') for (const o of this.units) if (o !== u && o.cls === 'tank' && o.side === u.side && o.lane === u.lane && o.hp > 0 && o.s > u.s && o.s - u.s < 7 && Math.abs(o.off - u.off) < 2.6) { k = 0; if (!u.shift) this.giveWay(o, u); break; }
       if (!this.lines.wall && u.z < 3 && !u.lane.startsWith('R')) this.line('wall');
       if (!this.lines.crest && u.z < -25 && !u.lane.startsWith('R')) this.line('crest');
     } else if (u.s <= u.hold) k = 0;
     else if (k === 0 && u.s > L - 12) k = .5;
+    if (u.aside || u.shift) k = 0;
     u.vel += (U.speed * u.var * k * (u.slow ?? 1) - u.vel) * Math.min(1, dt * 5);
     u.slow = 1;
     if (u.vel < .03) u.vel = 0;
     u.s += u.vel * u.dir * dt;
-    u.off += (u.toOff - u.off) * Math.min(1, dt * .35) * (u.vel > .2 ? 1 : 0);
+    if (!u.shift) u.off += (u.toOff - u.off) * Math.min(1, dt * .35) * (u.vel > .2 ? 1 : 0);
     const p = M.at(u.lane, u.s, u.off, this._p ||= {});
-    const face = Math.atan2(p.tx * u.dir, p.tz * u.dir);
+    let face = Math.atan2(p.tx * u.dir, p.tz * u.dir);
+    if (u.shift) {      // vira, sai de lado e endireita
+      const d = u.toOff - u.off, q = Math.sign(d), side = Math.atan2(-p.tz * q, p.tx * q);
+      if (Math.abs(d) < .05) { u.off = u.toOff; u.shift = false; }
+      else { face = side; u.off += q * Math.min(Math.abs(d), U.speed * .6 * dt * Math.max(0, Math.cos(wrap(side - u.rot)))); }
+    }
     u.x = p.x; u.z = p.z; u.y = M.height(u.x, u.z);
     u.rot = turnTo(u.rot, u.cls === 'inf' && this.t - u.fired < .9 ? u.aim : face, (u.cls === 'tank' ? 1.3 : 7) * dt);
     u.phase += u.cls === 'inf' ? 0 : 0;
+  }
+
+  /** Há lugar para o tanque u ir até off, sem sair do ponto do caminho em que está? */
+  sideFree(u, off) {
+    const p = this.map.at(u.lane, u.s, off), near = (o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + 1.4;
+    if (this.map.solid.some(near) || this.structs.some((o) => o.cls !== 'obst' && near(o))) return false;
+    const a = Math.min(u.off, off), b = Math.max(u.off, off);
+    return !this.units.some((o) => o !== u && o.cls === 'tank' && o.lane === u.lane && o.hp > 0 && Math.abs(o.s - u.s) < 5 && (Math.abs(o.off - off) < 2.6 || (o.off > a && o.off < b)));
+  }
+
+  /** O ponto p, na beira do caminho em s, atrapalha as duas filas de tanques? Acontece por dentro das curvas. */
+  onRoad(lane, s, p) {
+    for (let k = -8; k <= 8; k++) for (const off of [-1.7, 1.7]) { const q = this.map.at(lane, s + k, off); if (Math.hypot(q.x - p.x, q.z - p.z) < 2.6) return true; }
+    return false;
+  }
+
+  /** O tanque o parou para atacar a torre e u, de alcance curto, está preso atrás: o sai para a beira ou, se não pode, u troca de fila. */
+  giveWay(o, u) {
+    const T = this.tower, reach = (e) => UNITS[e.type].w.range;
+    if (o.target !== T || u.target === T || o.shift || reach(u) >= 20) return;
+    const yields = (e) => {
+      if (reach(e) <= reach(u) || e.aside || e.shift || e.target !== T) return false;
+      const q = Math.sign(e.off - u.off) || Math.sign(e.off) || 1, side = [q, -q].find((k) => this.sideFree(e, k * 4.5));
+      if (!side) return false;
+      const p = this.map.at(e.lane, e.s, side * 4.5);
+      if (Math.hypot(p.x - T.x, p.z - T.z) - T.r < reach(e) - .5 && !this.onRoad(e.lane, e.s, p)) { e.toOff = side * 4.5; e.shift = e.aside = true; }
+      return true;      // longe da torre ou numa curva, espera ele avançar
+    };
+    if (yields(o) || u.swapped) return;
+    const to = u.off > 0 ? -1.7 : 1.7, row = this.units.filter((e) => e !== u && e.cls === 'tank' && e.lane === u.lane && e.hp > 0 && Math.abs(e.off - to) < 2.6);
+    if (row.some((e) => e.s > u.s && reach(e) <= reach(u))) return;
+    if (this.sideFree(u, to)) { u.toOff = to; u.shift = u.swapped = true; } else for (const e of row) if (Math.abs(e.s - u.s) < 5) yields(e);
   }
 
   line(k) {
@@ -456,7 +494,7 @@ export class Sim {
       if ((b.wait -= dt) <= 0) {
         if (b.cargo.length) {
           const ty = b.cargo.pop(), inf = UNITS[ty].cls === 'inf';
-          this.spawn(ty, b.lane, 0, 0, { off: b.off + (inf ? this.r(-1, 1) : 0), toOff: inf ? this.r(-2.4, 2.4) : (b.off > 0 ? 1.7 : b.off < 0 ? -1.7 : 0) });
+          this.spawn(ty, b.lane, 0, 0, { off: b.off + (inf ? this.r(-1, 1) : 0), toOff: inf ? this.r(-2.4, 2.4) : (b.off < 0 ? -1.7 : 1.7) });
           this.stats.landed++; b.wait = inf ? .28 : 1.4;
         } else { b.state = 'back'; b.wait = 1; }
       }
