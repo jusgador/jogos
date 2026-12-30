@@ -130,7 +130,7 @@ Inclua uma linha no array `JOGOS`, no topo do `index.html` da raiz, na ordem em 
   desenho: '<rect width="160" height="100" fill="#123"/>…' },
 ```
 
-- `tipo`: o grupo da página em que o cartão entra: `esportes` (Esportes e sinuca), `acao` (Ação e arcade), `torres` (Defesa de torre), `mesa` (Cartas e tabuleiro) ou `mente` (Palavras e lógica). Os grupos e a ordem deles estão no array `TIPOS`, logo acima; sem um `tipo` que exista lá, o cartão não aparece.
+- `tipo`: o grupo da página em que o cartão entra: `esportes` (Esportes e sinuca), `acao` (Ação e arcade), `torres` (Defesa de torre), `cartas` (Cartas), `tabuleiro` (Tabuleiro) ou `mente` (Palavras e lógica). Os grupos e a ordem deles estão no array `TIPOS`, logo acima; sem um `tipo` que exista lá, o cartão não aparece.
 - `compat`: "Computador e celular", ou "Melhor no computador · funciona no celular".
 - `desenho`: o miolo de um SVG de 160x100, sem a tag `<svg>`. Siga o estilo dos outros cartões: fundo de cor chapada e formas simples.
 
