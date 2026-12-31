@@ -207,18 +207,104 @@
   #coach-banner { grid-column: 1; grid-row: 2; align-self: start; max-height: 100%; }
   #dice-pill { grid-column: 1; grid-row: 3; justify-self: start; align-self: end; }
   #actions-bar { grid-column: 2; grid-row: 2 / 4; justify-self: end; align-self: end; justify-content: flex-end; }
+  #eval-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  #eval-row:empty { display: none; }
+  #bt-coach-toggle { display: none; pointer-events: auto; position: relative; }
+  #bt-coach-toggle[data-status="danger"]::after,
+  #bt-coach-toggle[data-status="warn"]::after,
+  #bt-coach-toggle[data-status="ok"]::after {
+    content: ""; width: 7px; height: 7px; border-radius: 50%; flex: none;
+  }
+  #bt-coach-toggle[data-status="danger"]::after { background: #ff5a4e; }
+  #bt-coach-toggle[data-status="warn"]::after { background: var(--amber); }
+  #bt-coach-toggle[data-status="ok"]::after { background: var(--green); }
+  .cb-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .cb-close { display: none; width: 26px; height: 26px; font-size: 13px; border-radius: 7px; flex: none; }
+  @media (min-aspect-ratio: 1/1) {
+    #bt-rotate { display: none; }
+  }
   @media (max-aspect-ratio: 1/1) {
-    #hud { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 6px; }
-    #hud-left, #hud-tools, #coach-banner, #actions-bar, #dice-pill { grid-column: 1; max-width: none; }
-    #hud-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; flex-wrap: wrap; grid-row: 1; }
-    #coach-banner { grid-row: 3; align-self: end; max-height: clamp(120px, 24vh, 210px); }
-    #hud-bottom { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; grid-row: 4; }
+    #hud {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      gap: 5px;
+      padding: max(6px, var(--safe-top)) max(6px, var(--safe-right)) max(6px, var(--safe-bottom)) max(6px, var(--safe-left));
+    }
+    #hud-left, #hud-tools, #actions-bar, #dice-pill { grid-column: 1; max-width: none; }
+    #hud-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 5px; flex-wrap: wrap; grid-row: 1; }
+    #hud-left { display: flex; flex-direction: column; gap: 5px; flex: 1 1 auto; }
+    #eval-row { margin-top: 0; }
+    #bt-coach-toggle { display: inline-flex; padding: 5px 9px; font-size: 11.5px; border-radius: 99px; }
+    #coach-banner {
+      position: absolute; z-index: 22;
+      left: max(8px, var(--safe-left)); right: max(8px, var(--safe-right));
+      bottom: calc(max(8px, var(--safe-bottom)) + 52px);
+      max-height: min(44vh, 260px);
+      box-shadow: 0 14px 36px rgba(0,0,0,0.68);
+    }
+    #coach-banner .cb-close { display: inline-flex; }
+    #hud-bottom { display: flex; align-items: center; justify-content: space-between; gap: 5px; flex-wrap: wrap; grid-row: 3; }
     #dice-pill, #actions-bar { grid-row: auto; }
   }
-  @media (max-height: 480px) and (min-aspect-ratio: 1/1) {
-    #hud { gap: 5px; padding-top: max(6px, var(--safe-top)); padding-bottom: max(6px, var(--safe-bottom)); }
-    #hud-tools, #actions-bar { max-width: 170px; }
-    #coach-banner { grid-row: 2 / 4; padding: 8px 10px; }
+  @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+    #hud {
+      gap: 5px;
+      padding: max(5px, var(--safe-top)) max(8px, var(--safe-right)) max(5px, var(--safe-bottom)) max(8px, var(--safe-left));
+      grid-template-columns: clamp(124px, 16.5vw, 156px) minmax(0, 1fr) clamp(104px, 13.8vw, 132px);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+    }
+    #hud-left {
+      grid-column: 1; grid-row: 1 / 3; max-width: none; width: 100%;
+      display: flex; flex-direction: column; gap: 5px; align-items: stretch;
+    }
+    #hud-left .score-pill {
+      flex-direction: column; align-items: stretch; gap: 3px;
+      padding: 5px 6px; width: 100%; border-radius: 10px;
+    }
+    #hud-left .player-box { padding: 2px 4px; gap: 5px; }
+    #hud-left .stone-dot { width: 14px; height: 14px; }
+    #hud-left .p-name { font-size: 11px; }
+    #hud-left .p-cap { font-size: 10px; }
+    #hud-left .vs-sep { width: 100%; height: 1px; }
+    #hud-left #sep-cube { display: none; }
+    #hud-left .cube-badge { align-self: center; height: 20px; font-size: 11px; }
+    #eval-row { margin-top: 0; flex-direction: column; align-items: stretch; gap: 5px; }
+    #hud-left #eval-wrap {
+      width: 100%; padding: 4px 6px; gap: 4px;
+      border-radius: 8px; flex-direction: column; align-items: stretch;
+    }
+    #hud-left #eval-track { width: 100%; height: 6px; }
+    #hud-left #eval-txt { font-size: 10px; text-align: center; }
+    #hud-left #bt-coach-toggle {
+      display: inline-flex; width: 100%; justify-content: center;
+      padding: 6px 8px; font-size: 11.5px; border-radius: 9px;
+    }
+    #dice-pill {
+      grid-column: 1; grid-row: 3; width: 100%;
+      flex-direction: column; align-items: center; gap: 4px;
+      padding: 5px 6px; border-radius: 10px; font-size: 10.5px; text-align: center;
+    }
+    #dice-pill .die-chip { width: 22px; height: 22px; font-size: 12px; }
+    #hud-tools {
+      grid-column: 3; grid-row: 1; width: 100%; max-width: none;
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px;
+    }
+    #hud-tools .bt { width: 100%; height: 32px; padding: 0 3px; font-size: 10px; white-space: nowrap; border-radius: 8px; }
+    #actions-bar {
+      grid-column: 3; grid-row: 2 / 4; width: 100%; max-width: none;
+      flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 5px;
+    }
+    #actions-bar .bt { width: 100%; padding: 6px 6px; font-size: 11.5px; border-radius: 8px; }
+    #coach-banner {
+      position: absolute; z-index: 22;
+      left: calc(max(8px, var(--safe-left)) + clamp(124px, 16.5vw, 156px) + 8px);
+      top: max(8px, var(--safe-top));
+      width: min(300px, calc(100vw - 266px));
+      max-height: calc(100% - 16px);
+      padding: 9px 11px;
+      box-shadow: 0 14px 36px rgba(0,0,0,0.68);
+    }
+    #coach-banner .cb-close { display: inline-flex; }
   }
   .hud-group { display: flex; align-items: center; gap: 6px; pointer-events: auto; flex-wrap: wrap; }
 
@@ -257,7 +343,7 @@
 
   /* Evaluation bar (Training mode) */
   #eval-wrap {
-    display: flex; align-items: center; gap: 8px; margin-top: 6px;
+    display: flex; align-items: center; gap: 8px;
     padding: 4px 10px; border-radius: 99px;
     background: var(--panel); border: 1px solid var(--border);
     backdrop-filter: blur(8px); pointer-events: auto; width: fit-content;
@@ -518,14 +604,18 @@
             </div>
           </div>
         </div>
-        <div id="eval-wrap" hidden>
-          <div id="eval-track"><div id="eval-white"></div></div>
-          <span id="eval-txt">Equilibrado</span>
+        <div id="eval-row">
+          <div id="eval-wrap" hidden>
+            <div id="eval-track"><div id="eval-white"></div></div>
+            <span id="eval-txt">Equilibrado</span>
+          </div>
+          <button class="bt sm" id="bt-coach-toggle" hidden title="Abrir ou recolher o painel do Treinador">🎓 Treinador</button>
         </div>
       </div>
 
       <div class="hud-group" id="hud-tools">
         <button class="bt sm" id="bt-view" title="Alternar câmera 3D / Vista de cima (V)">3D / Topo</button>
+        <button class="bt icon" id="bt-rotate" title="Girar tabuleiro 90° no retrato">↻</button>
         <button class="bt icon" id="bt-resetcam" title="Centralizar câmera (R)">⌖</button>
         <button class="bt icon" id="bt-sound" title="Som (M)">🔊</button>
         <button class="bt icon" id="bt-pause" title="Menu e pausa (Esc)">☰</button>
@@ -533,7 +623,10 @@
     </div>
 
     <div id="coach-banner" hidden aria-live="polite">
-      <span class="cb-title" id="cb-title"></span>
+      <div class="cb-head">
+        <span class="cb-title" id="cb-title"></span>
+        <button class="bt icon cb-close" id="cb-close" title="Recolher">✕</button>
+      </div>
       <div class="cb-note" id="cb-note" hidden></div>
       <div class="cb-text" id="cb-text"></div>
       <div class="cb-actions" id="cb-actions"></div>
@@ -822,7 +915,8 @@ const cfg = Object.assign({
   quickMove: true,
   confirmTurn: false,
   showPips: true,
-  sound: true
+  sound: true,
+  portraitRotate: false
 }, store.get('cfg', {}));
 
 const progress = Object.assign({
@@ -3150,8 +3244,13 @@ const camState = {
 let baseYaw = 0;
 let autoFit = true;
 let layoutDirty = true;
+let lastFitDist = 3.8;
 const freeRect = { l: 0, t: 0, r: 800, b: 600 };
 const viewShift = { x: 0, y: 0, tx: 0, ty: 0 };
+
+const mqPortrait = matchMedia('(max-aspect-ratio: 1/1)');
+const mqMobileLand = matchMedia('(max-height: 520px) and (min-aspect-ratio: 1/1)');
+const isCompactCoachUI = () => mqPortrait.matches || mqMobileLand.matches;
 
 const boardCorners = [
   new THREE.Vector3(-TOTAL_W / 2, 0, -TOTAL_D / 2),
@@ -3162,14 +3261,42 @@ const boardCorners = [
   new THREE.Vector3( TOTAL_W / 2, RIM_H,  TOTAL_D / 2)
 ];
 
+const NO_LEFT_BAY_X = -(PLAY_EDGE_X + DIV_W);
+const boardCornersNoLeftBay = [
+  new THREE.Vector3(NO_LEFT_BAY_X, 0, -TOTAL_D / 2),
+  new THREE.Vector3(TOTAL_W / 2,   0, -TOTAL_D / 2),
+  new THREE.Vector3(NO_LEFT_BAY_X, 0,  TOTAL_D / 2),
+  new THREE.Vector3(TOTAL_W / 2,   0,  TOTAL_D / 2),
+  new THREE.Vector3(NO_LEFT_BAY_X, RIM_H, -TOTAL_D / 2),
+  new THREE.Vector3(TOTAL_W / 2,   RIM_H,  TOTAL_D / 2)
+];
+
 let canvasW = canvas.clientWidth || window.innerWidth || 1;
 let canvasH = canvas.clientHeight || window.innerHeight || 1;
+let lastIsPortrait = canvasW <= canvasH;
 let lastViewW = -1, lastViewH = -1, lastViewX = 1e9, lastViewY = 1e9;
 let menuCamDist = 3.8;
 const _projCam = new THREE.PerspectiveCamera(camera.fov, 1, 0.05, 40);
 const _projVec = new THREE.Vector3();
 
-function projectBoard(dist, pitch, tz, yaw = baseYaw) {
+function isPortraitView() { return canvasW <= canvasH; }
+function isPortraitRotated() { return isPortraitView() && !!cfg.portraitRotate; }
+function getTargetYaw() { return isPortraitRotated() ? Math.PI / 2 : baseYaw; }
+function getTargetCenter(isTop) {
+  if (isTop) return { x: 0, z: 0 };
+  if (isPortraitRotated()) return { x: 0.04, z: 0 };
+  return { x: 0, z: baseYaw === 0 ? 0.04 : -0.04 };
+}
+function shortestYawTarget(target) {
+  const diff = Math.atan2(Math.sin(target - camState.yaw), Math.cos(target - camState.yaw));
+  return camState.yaw + diff;
+}
+function getBoardCornersForFit() {
+  if (isPortraitView() && !isPortraitRotated() && !cubeMesh.visible) return boardCornersNoLeftBay;
+  return boardCorners;
+}
+
+function projectBoard(dist, pitch, tx, tz, yaw = getTargetYaw(), corners = boardCorners) {
   const W = canvasW, H = canvasH;
   if (_projCam.aspect !== W / H || _projCam.fov !== camera.fov) {
     _projCam.fov = camera.fov;
@@ -3177,11 +3304,11 @@ function projectBoard(dist, pitch, tz, yaw = baseYaw) {
     _projCam.updateProjectionMatrix();
   }
   const rH = dist * Math.cos(pitch);
-  _projCam.position.set(rH * Math.sin(yaw), dist * Math.sin(pitch), tz + rH * Math.cos(yaw));
-  _projCam.lookAt(0, 0.02, tz);
+  _projCam.position.set(tx + rH * Math.sin(yaw), dist * Math.sin(pitch), tz + rH * Math.cos(yaw));
+  _projCam.lookAt(tx, 0.02, tz);
   _projCam.updateMatrixWorld();
   let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
-  for (const c of boardCorners) {
+  for (const c of corners) {
     _projVec.copy(c).project(_projCam);
     const px = (_projVec.x * 0.5 + 0.5) * W, py = (-_projVec.y * 0.5 + 0.5) * H;
     if (px < minX) minX = px; if (px > maxX) maxX = px;
@@ -3190,16 +3317,15 @@ function projectBoard(dist, pitch, tz, yaw = baseYaw) {
   return { w: maxX - minX, h: maxY - minY, cx: (minX + maxX) / 2 - W / 2, cy: (minY + maxY) / 2 - H / 2 };
 }
 
-function fitCameraDistance(isTop) {
+function fitCameraDistance(isTop, yaw = getTargetYaw(), corners = getBoardCornersForFit(), fill = 0.96, ctr = getTargetCenter(isTop)) {
   const pitch = isTop ? PITCH_TOP : PITCH_3D;
-  const tz = isTop ? 0 : (baseYaw === 0 ? 0.04 : -0.04);
   const rw = Math.max(120, freeRect.r - freeRect.l);
   const rh = Math.max(120, freeRect.b - freeRect.t);
-  let lo = 1.6, hi = 9.5;
-  for (let i = 0; i < 16; i++) {
+  let lo = 1.6, hi = 13.0;
+  for (let i = 0; i < 18; i++) {
     const mid = (lo + hi) * 0.5;
-    const p = projectBoard(mid, pitch, tz);
-    if (p.w <= rw * 0.96 && p.h <= rh * 0.96) hi = mid;
+    const p = projectBoard(mid, pitch, ctr.x, ctr.z, yaw, corners);
+    if (p.w <= rw * fill && p.h <= rh * fill) hi = mid;
     else lo = mid;
   }
   return hi;
@@ -3214,26 +3340,41 @@ function updateLayout() {
   if ($('hud').hidden || !$('menu-overlay').hidden) {
     freeRect.l = 16; freeRect.t = 16; freeRect.r = W - 16; freeRect.b = H - 16;
     viewShift.tx = viewShift.ty = 0;
-    menuCamDist = fitCameraDistance(false);
+    menuCamDist = fitCameraDistance(false, baseYaw, boardCorners, 0.96, { x: 0, z: baseYaw === 0 ? 0.04 : -0.04 });
     return;
   }
-  const gap = 8;
+  const isPort = mqPortrait.matches;
+  const isMobLand = mqMobileLand.matches;
+  const gap = isPort ? 4 : (isMobLand ? 4 : 8);
+  const sideGap = isPort ? 2 : gap;
+  const fill = isPort ? 0.992 : (isMobLand ? 0.985 : 0.96);
+
   const box = id => {
     const el = $(id);
     if (!el || el.hidden) return null;
     const r = el.getBoundingClientRect();
     return r.width && r.height ? r : null;
   };
-  const score = box('hud-left'), tools = box('hud-tools'), acts = box('actions-bar'), coach = box('coach-banner'), dp = box('dice-pill');
+  const score = box('hud-left'), tools = box('hud-tools'), acts = box('actions-bar'), dp = box('dice-pill');
+  const coach = isCompactCoachUI() ? null : box('coach-banner');
   const isTop = camState.topMode, pitch = isTop ? PITCH_TOP : PITCH_3D;
-  const tz = isTop ? 0 : (baseYaw === 0 ? 0.04 : -0.04);
-  const shape = projectBoard(4, pitch, tz);
+  const yaw = getTargetYaw();
+  const ctr = getTargetCenter(isTop);
+  const corners = getBoardCornersForFit();
+  const shape = projectBoard(4, pitch, ctr.x, ctr.z, yaw, corners);
   const size = r => Math.min((r.r - r.l) / Math.max(1, shape.w), (r.b - r.t) / Math.max(1, shape.h));
   const top = Math.max(score ? score.bottom : 0, tools ? tools.bottom : 0) + gap;
   let best;
-  if (matchMedia('(max-aspect-ratio: 1/1)').matches) {
-    const low = Math.min(acts ? acts.top : H, coach ? coach.top : H, dp ? dp.top : H);
-    best = { l: gap, t: top, r: W - gap, b: low - gap };
+  if (isPort) {
+    const low = Math.min(acts ? acts.top : H, dp ? dp.top : H);
+    best = { l: sideGap, t: top, r: W - sideGap, b: low - gap };
+  } else if (isMobLand) {
+    const railL = Math.max(score ? score.right : 0, dp ? dp.right : 0) + gap;
+    const railR = Math.min(tools ? tools.left : W, acts ? acts.left : W) - gap;
+    const sideRect = { l: railL, t: gap, r: railR, b: H - gap };
+    const bot = Math.min(acts ? acts.top : H, dp ? dp.top : H) - gap;
+    const midRect = { l: gap, t: top, r: W - gap, b: bot };
+    best = (sideRect.r - sideRect.l >= 120 && size(sideRect) >= size(midRect)) ? sideRect : midRect;
   } else {
     const left = coach ? coach.right + gap : gap;
     const bot = Math.min(acts ? acts.top : H, dp ? dp.top : H) - gap;
@@ -3246,8 +3387,9 @@ function updateLayout() {
   }
   if (best.r - best.l < 80 || best.b - best.t < 80) return;
   Object.assign(freeRect, best);
-  const dist = fitCameraDistance(isTop);
-  const p = projectBoard(dist, pitch, tz);
+  const dist = fitCameraDistance(isTop, yaw, corners, fill, ctr);
+  lastFitDist = dist;
+  const p = projectBoard(dist, pitch, ctr.x, ctr.z, yaw, corners);
   viewShift.tx = W / 2 + p.cx - (best.l + best.r) / 2;
   viewShift.ty = H / 2 + p.cy - (best.t + best.b) / 2;
   if (autoFit) camState.tDist = dist;
@@ -3257,33 +3399,52 @@ function resetCamera(instant = false) {
   camState.topMode = false;
   autoFit = true;
   requestLayout();
-  camState.tYaw = baseYaw;
+  const yaw = getTargetYaw();
+  const ctr = getTargetCenter(false);
+  camState.tYaw = instant ? yaw : shortestYawTarget(yaw);
   camState.tPitch = PITCH_3D;
-  camState.tTx = 0;
-  camState.tTz = baseYaw === 0 ? 0.04 : -0.04;
-  camState.tDist = fitCameraDistance(false);
+  camState.tTx = ctr.x;
+  camState.tTz = ctr.z;
+  camState.tDist = fitCameraDistance(false, yaw);
   if (instant) {
     camState.yaw = camState.tYaw; camState.pitch = camState.tPitch;
     camState.dist = camState.tDist; camState.tx = camState.tTx; camState.tz = camState.tTz;
   }
   $('bt-view').classList.remove('active');
+  $('bt-rotate').classList.toggle('active', !!cfg.portraitRotate);
   markDirty();
 }
 
 function toggleTopView() {
   camState.topMode = !camState.topMode;
   if (camState.topMode) {
-    camState.tYaw = baseYaw;
+    const yaw = getTargetYaw();
+    camState.tYaw = shortestYawTarget(yaw);
     autoFit = true;
     requestLayout();
     camState.tPitch = PITCH_TOP;
     camState.tTx = 0; camState.tTz = 0;
-    camState.tDist = fitCameraDistance(true);
+    camState.tDist = fitCameraDistance(true, yaw);
     $('bt-view').classList.add('active');
     markDirty();
   } else {
     resetCamera(false);
   }
+}
+
+function togglePortraitRotate() {
+  if (!isPortraitView()) return;
+  cfg.portraitRotate = !cfg.portraitRotate;
+  saveCfg();
+  autoFit = true;
+  const yaw = getTargetYaw();
+  const ctr = getTargetCenter(camState.topMode);
+  camState.tYaw = shortestYawTarget(yaw);
+  camState.tTx = ctr.x;
+  camState.tTz = ctr.z;
+  $('bt-rotate').classList.toggle('active', cfg.portraitRotate);
+  requestLayout();
+  showToast(cfg.portraitRotate ? 'Tabuleiro na vertical (90°)' : 'Tabuleiro na horizontal', 1800);
 }
 
 function resizeRenderer() {
@@ -3293,9 +3454,29 @@ function resizeRenderer() {
   camera.aspect = canvasW / canvasH;
   camera.updateProjectionMatrix();
   lastViewW = -1;
+  const nowPortrait = canvasW <= canvasH;
+  if (nowPortrait !== lastIsPortrait) {
+    lastIsPortrait = nowPortrait;
+    if ($('menu-overlay').hidden) {
+      autoFit = true;
+      const yaw = getTargetYaw();
+      const ctr = getTargetCenter(camState.topMode);
+      camState.tYaw = shortestYawTarget(yaw);
+      camState.tTx = ctr.x;
+      camState.tTz = ctr.z;
+    }
+  }
+  syncCoachDrawer();
   requestLayout();
 }
 window.addEventListener('resize', resizeRenderer);
+window.addEventListener('orientationchange', () => setTimeout(resizeRenderer, 120));
+if (screen.orientation && screen.orientation.addEventListener) {
+  screen.orientation.addEventListener('change', () => setTimeout(resizeRenderer, 120));
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', () => setTimeout(resizeRenderer, 60));
+}
 document.addEventListener('fullscreenchange', () => setTimeout(resizeRenderer, 60));
 
 // ========================================================================
@@ -3823,18 +4004,46 @@ function updateHud() {
   requestLayout();
 }
 
+let coachHasContent = false;
+let coachDrawerOpen = false;
+let coachStatusCls = '';
+
+function syncCoachDrawer() {
+  const banner = $('coach-banner');
+  const toggle = $('bt-coach-toggle');
+  if (!banner || !toggle) return;
+  if (!coachHasContent) {
+    banner.hidden = true;
+    toggle.hidden = true;
+    return;
+  }
+  if (isCompactCoachUI()) {
+    toggle.hidden = false;
+    toggle.classList.toggle('active', coachDrawerOpen);
+    toggle.dataset.status = coachStatusCls;
+    banner.hidden = !coachDrawerOpen;
+  } else {
+    toggle.hidden = true;
+    banner.hidden = false;
+  }
+}
+
 function updateCoachBanner() {
   const banner = $('coach-banner');
+  const toggle = $('bt-coach-toggle');
   const title = $('cb-title'), note = $('cb-note'), text = $('cb-text'), acts = $('cb-actions');
   banner.classList.remove('danger', 'ok', 'warn');
   acts.innerHTML = '';
   note.hidden = true;
+  coachStatusCls = '';
 
   if (sessionMode === 'lesson' && activeLesson) {
-    banner.hidden = false;
+    coachHasContent = true;
+    toggle.textContent = '📘 Lição';
     title.textContent = `Lição ${activeLesson.num}: ${activeLesson.title}`;
     if (didacticFeedback) {
       banner.classList.add(didacticFeedback.cls);
+      coachStatusCls = didacticFeedback.cls;
       text.innerHTML = didacticFeedback.html;
       for (const act of didacticFeedback.actions) {
         const bt = document.createElement('button');
@@ -3848,14 +4057,17 @@ function updateCoachBanner() {
       btReset.onclick = () => startLesson(activeLesson);
       acts.appendChild(btReset);
     }
+    syncCoachDrawer();
     return;
   }
 
   if (sessionMode === 'puzzle' && activePuzzle) {
-    banner.hidden = false;
+    coachHasContent = true;
+    toggle.textContent = '🧩 Desafio';
     title.textContent = `Desafio ${activePuzzle.num}: ${activePuzzle.title}`;
     if (didacticFeedback) {
       banner.classList.add(didacticFeedback.cls);
+      coachStatusCls = didacticFeedback.cls;
       text.innerHTML = didacticFeedback.html;
       for (const act of didacticFeedback.actions) {
         const bt = document.createElement('button');
@@ -3869,15 +4081,18 @@ function updateCoachBanner() {
       btReset.onclick = () => startPuzzle(activePuzzle);
       acts.appendChild(btReset);
     }
+    syncCoachDrawer();
     return;
   }
 
   if (!trainMode || game.phase === 'over') {
-    banner.hidden = true;
+    coachHasContent = false;
+    syncCoachDrawer();
     return;
   }
 
-  banner.hidden = false;
+  coachHasContent = true;
+  toggle.textContent = '🎓 Treinador';
   title.textContent = 'Treinador · Modo Treino';
   const lines = [];
   const p = sessionMode === 'pvp' ? game.turn : humanColor;
@@ -3885,9 +4100,11 @@ function updateCoachBanner() {
 
   if (game.bar[p] > 0) {
     banner.classList.add('danger');
+    coachStatusCls = 'danger';
     lines.push(`<p class="danger">Você tem <strong>${game.bar[p]}</strong> peça(s) na barra — é obrigatório entrar antes de mover outras peças.</p>`);
   } else if (game.bar[e] > 0) {
     banner.classList.add('ok');
+    coachStatusCls = 'ok';
     lines.push(`<p class="good">Adversário na barra! Fechar casas na sua área interna impede o retorno dele.</p>`);
   }
 
@@ -3900,6 +4117,7 @@ function updateCoachBanner() {
     for (let pt = 1; pt <= 24; pt++) if (ownCount(game, p, pt) === 1) blots++;
     if (blots >= 3) {
       banner.classList.add('warn');
+      if (!coachStatusCls) coachStatusCls = 'warn';
       lines.push(`<p class="warn">Atenção: você tem <strong>${blots}</strong> peças isoladas (blots). Procure cobri-las ou fechar casas.</p>`);
     }
     const pr = longestPrime(game, p);
@@ -3918,6 +4136,7 @@ function updateCoachBanner() {
 
   if (!lines.length) lines.push('<p class="mute">Posição equilibrada. Busque fechar a casa 5 e manter boa distribuição.</p>');
   text.innerHTML = lines.join('');
+  syncCoachDrawer();
 }
 
 // ========================================================================
@@ -4165,6 +4384,9 @@ function requestHint() {
   const note = $('cb-note');
   note.hidden = false;
   note.textContent = `💡 Dica: ${pathTxt} — ${reason}`;
+  if (isCompactCoachUI() && !coachDrawerOpen) {
+    showToast(`💡 ${pathTxt} — ${reason}`, 4500);
+  }
   refreshMarkers();
   playSoftTick(0, 0.30);
 }
@@ -4319,6 +4541,7 @@ function checkLessonResult() {
       actions: [{ label: '↺ Tentar de novo', cls: 'bt gold sm', fn: () => startLesson(L) }]
     };
   }
+  coachDrawerOpen = true;
   updateHud();
 }
 
@@ -4345,6 +4568,7 @@ function checkPuzzleResult() {
       actions: [{ label: '↺ Tentar de novo', cls: 'bt gold sm', fn: () => startPuzzle(P) }]
     };
   }
+  coachDrawerOpen = true;
   updateHud();
 }
 
@@ -4568,6 +4792,7 @@ function startNewMatch(mode) {
     game = createInitialState({ useCube: !!cfg.pvpCube, matchTarget: cfg.pvpMatch });
   }
   baseYaw = (mode === 'cpu' && humanColor === BLACK) ? Math.PI : 0;
+  coachDrawerOpen = false;
   $('menu-overlay').hidden = true;
   $('result-overlay').hidden = true;
   $('pause-overlay').hidden = true;
@@ -4583,6 +4808,7 @@ function startLesson(L) {
   sessionMode = 'lesson';
   activeLesson = L; activePuzzle = null; didacticFeedback = null;
   humanColor = WHITE; trainMode = true; baseYaw = 0;
+  coachDrawerOpen = true;
   aiBusy = false;
   game = createInitialState({ useCube: false, matchTarget: 1 });
   restoreCore(game, L.setup());
@@ -4601,6 +4827,7 @@ function startPuzzle(P) {
   sessionMode = 'puzzle';
   activePuzzle = P; activeLesson = null; didacticFeedback = null;
   humanColor = WHITE; trainMode = true; baseYaw = 0;
+  coachDrawerOpen = true;
   aiBusy = false;
   game = createInitialState({ useCube: false, matchTarget: 1 });
   restoreCore(game, P.setup());
@@ -4640,6 +4867,7 @@ function resumeSavedMatch() {
   game.turnStartSnap = snapState(game);
 
   baseYaw = (sessionMode === 'cpu' && humanColor === BLACK) ? Math.PI : 0;
+  coachDrawerOpen = false;
   $('menu-overlay').hidden = true;
   $('hud').hidden = false;
   if (game.phase === 'over') {
@@ -5132,7 +5360,8 @@ canvas.addEventListener('pointermove', e => {
     const d = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
     if (pinchDist0 > 10) {
       autoFit = false;
-      camState.tDist = Math.max(1.8, Math.min(7.5, pinchCamDist0 * (pinchDist0 / d)));
+      const maxZoom = Math.max(7.8, lastFitDist * 1.45);
+      camState.tDist = Math.max(1.8, Math.min(maxZoom, pinchCamDist0 * (pinchDist0 / d)));
     }
     camState.tYaw -= dx * 0.004;
     camState.tPitch = Math.max(0.42, Math.min(PITCH_TOP, camState.tPitch + dy * 0.004));
@@ -5225,7 +5454,8 @@ canvas.addEventListener('wheel', e => {
   if (!$('menu-overlay').hidden) return;
   e.preventDefault();
   autoFit = false;
-  camState.tDist = Math.max(1.75, Math.min(7.8, camState.tDist * (1 + Math.sign(e.deltaY) * 0.09)));
+  const maxZoom = Math.max(7.8, lastFitDist * 1.45);
+  camState.tDist = Math.max(1.75, Math.min(maxZoom, camState.tDist * (1 + Math.sign(e.deltaY) * 0.09)));
   markDirty();
 }, { passive: false });
 
@@ -5344,6 +5574,7 @@ function syncSettingsUI() {
   $('cfg-pips').textContent = cfg.showPips ? 'Ligado' : 'Desligado';
   $('cfg-sound').textContent = cfg.sound ? 'Ligado' : 'Mudo';
   $('bt-sound').textContent = cfg.sound ? '🔊' : '🔇';
+  $('bt-rotate').classList.toggle('active', !!cfg.portraitRotate);
 }
 
 function openPause(fromMenu = false) {
@@ -5412,7 +5643,18 @@ $('bt-show-result').addEventListener('click', () => {
 });
 
 $('bt-view').addEventListener('click', toggleTopView);
+$('bt-rotate').addEventListener('click', togglePortraitRotate);
 $('bt-resetcam').addEventListener('click', () => resetCamera(false));
+$('bt-coach-toggle').addEventListener('click', () => {
+  coachDrawerOpen = !coachDrawerOpen;
+  syncCoachDrawer();
+  requestLayout();
+});
+$('cb-close').addEventListener('click', () => {
+  coachDrawerOpen = false;
+  syncCoachDrawer();
+  requestLayout();
+});
 $('bt-sound').addEventListener('click', () => { cfg.sound = !cfg.sound; saveCfg(); syncSettingsUI(); });
 $('bt-pause').addEventListener('click', () => openPause(false));
 
