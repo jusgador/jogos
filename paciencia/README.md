@@ -10,11 +10,12 @@ Paciência, [Spider](../spider/) e [FreeCell](../freecell/) são da mesma famíl
 - **Dica:** o resolvedor roda num Web Worker, conhece as cartas viradas e mostra um caminho até a vitória. Se percorrer todas as posições sem achar, avisa que daquela mesa não dá mais para vencer; se só parar no limite, diz que não achou o caminho e sugere uma jogada possível.
 - **Completar:** aparece quando não há mais cartas viradas nas colunas (virando 3, também é preciso ter acabado o monte).
 
-## Tela
+## Tela e aparência
 
 - **Em pé e no computador:** monte, descarte e fundações em cima. No celular, a barra de baixo tem o botão de virar o monte, ao alcance do polegar.
 - **Celular deitado:** monte e fundações vão para as laterais, e as colunas usam a altura toda.
 - Carta com menos de 74 px de largura usa a face compacta: valor e naipe grandes, lado a lado no topo.
+- **Aparência (em Ajustes):** 7 temas de mesa (*Salão Azul*, *Veludo Bordô*, *Grafite*, *Feltro*, *Nogueira*, *Noite OLED* e *Linho Claro*), 5 estilos de face (*Clássico*, *Moderno*, *Jumbo*, *Noturno* e *Vintage*), 6 versos de carta (incluindo *Do tema*, que acompanha as cores da mesa) e cores dos naipes (2, 4 ou daltônico), com prévia ao vivo e salvamento separado por jogo.
 
 ## Controles
 
