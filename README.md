@@ -23,7 +23,6 @@ Página inicial e jogos, publicados no GitHub Pages: https://jusgador.github.io/
 | Scrabble do Clube | `scrabble/` |
 | Gamão | `gamao/` |
 | Golf Ville | `golfe/` |
-| Bastião do Norte | `bastiao/` |
 | Caderno da Forca | `forca/` |
 | A Torre da Normandia | `torre/` |
 
@@ -88,7 +87,6 @@ Roteiro para uma sessão aberta em `D:\dev\jogos` para criar um jogo novo, do co
   | `scrabble-` | Scrabble do Clube |
   | `gamao-` | Gamão |
   | `golfe-` | Golf Ville |
-  | `bastiao-` | Bastião do Norte |
   | `forca-` | Caderno da Forca |
   | `torre.` | A Torre da Normandia |
 
